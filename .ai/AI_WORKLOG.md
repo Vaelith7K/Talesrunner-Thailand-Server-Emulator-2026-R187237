@@ -5696,3 +5696,30 @@ The missing-key Server code defect is addressed. The actual DB row/value/visibil
 - No evidence that raw2169 Group23 ACK5, raw2170 Auction ACK5 or raw2184 PointGathering ACK is required to render the parent Type47 page. Keep ACK behavior unchanged.
 - Main remaining unknowns: actual PartyType value, whether persisted row overrides usp_login, actual installed Client loadGUI result, and same-session Type47 raw2170 command4 emission.
 - Current priority is to identify whether PartyType is 148/149 before any Type47 root load attempt and collect Client loadGUI failure only if emitted. A command4 packet capture confirms both local gates have passed.
+
+
+## 2026-12-28 — G01 8/8 source-acceptance matrix at branch snapshot e167cfa
+
+Executed the eight current G01 acceptance scripts using exact files read from GitHub branch HEAD `e167cfa664cd24e219a1f41e9d4b5a6d82c269e1`:
+
+| Test | Result |
+|---|---|
+| `r188607_type47_gate_source_order_acceptance.js` | PASS |
+| `r188607_itemcollection_group23_type187_acceptance.js` | PASS |
+| `r188607_tr_auction_raw_dispatch_acceptance.js` | PASS |
+| `r188607_event_channel_capture_acceptance.js` | PASS |
+| `r188607_eventchannelbtn_selector_evidence_acceptance.js` | PASS |
+| `r188607_pointgathering_raw_dispatch_acceptance.js` | PASS |
+| `r188607_myatelier_itemcollection_reward_capture_acceptance.js` | PASS |
+| `r188607_tr_auction_server_clock_domain_acceptance.js` | PASS |
+
+**Execution:** Functions V8 runtime; each exact test body was evaluated with in-memory filesystem/path shims populated from GitHub files fetched at the same branch snapshot. This is source-level JavaScript assertion execution only. It is not Node CLI, GitHub Actions, Windows/C# compile/build, database runtime, AgentServer startup, or live Client validation.
+
+### Selector test maintenance
+- Updated stale selector acceptance expectations that referenced older wording in the parameter report and Frontier.
+- The test now checks the actual current evidence: section 42 selected-name phase, section 43 randomized storage slots (not a time bucket), section 44 prefix/suffix route through `0x1410629C0`, and current root-cause priorities in Next Tasks / Continuity / Worklog.
+- Updated assertion for `TraceR188607Type47ServerSetting` to include `source=R188607RuntimeDefault|DatabaseRow` and new structured placeholder positions.
+- Final selector evidence acceptance: PASS.
+
+### Proof boundary
+No new production behavior was added in this acceptance-maintenance pass. Previous source changes remain: R188607-only memory fallback for missing useCompetitionEvent, and source provenance in the raw193 login diagnostic. The effective account PartyType, deployed DB row/visibility, actual Client root GUI result, installed CPK parity, raw2170 command4 presence and visible Event Page remain runtime-unverified. No C# build or live Client test was performed.
