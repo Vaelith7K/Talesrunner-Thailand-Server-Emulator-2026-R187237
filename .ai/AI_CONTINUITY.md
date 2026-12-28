@@ -972,3 +972,13 @@ Frontier §49 supersedes the provisional view that the GUI factory context+0x10 
 - CCommandTarget ctor independently stores its generation/slot ID at object+8. CTRLobbyUI inherits this base, so an owner-context+8 → button+0x208 direct-target route is plausible when the context dynamic type is CTRLobbyUI.
 - The dynamic this identity at the specific Lobby resource-load call remains unproven. The base and Lobby virtual +0x90 methods differ (0x1413E1AB0 vs 0x141246C30); the factory invokes this slot at 0x14002E57F.
 - Static test passes 107 checks. No Server/protocol/database/build/live-client changes.
+
+
+## 2026-12-28 — G01 GUI resolver versus factory-owner boundary
+
+Frontier §50 adds the Lobby constructor callsites and corrects the context distinction:
+- CTRLobbyUI constructor 0x14123C0A0 calls GUI resolver 0x1413E1CA0 for Main_Frame and Lobby roots. Both calls pass a local ControlID holder as RCX, not the CTRLobbyUI pointer. The Lobby holder is derived from Main_Frame root control+0x50.
+- Resolver 0x1413E1CA0 forwards the holder/path/output to 0x1416EBC10. This does not establish the incoming `this` of generic control factory 0x14002E520.
+- Factory 0x14002E520 has a separate incoming RCX preserved as RSI and calls its virtual slot+0x90. It writes created control+0x50 to context+0x10 and copies context+0x08 to CGUIButton+0x208.
+- The actual factory RCX owner for the Lobby ImageButton remains open. Do not infer that context+0x08 is the CTRLobbyUI CTarget ID.
+- New `tools/tests/r188607_gui_factory_context_owner_boundary_acceptance.js`: PASS 21 checks against Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No Server/protocol/DB/build/live-click changes.
