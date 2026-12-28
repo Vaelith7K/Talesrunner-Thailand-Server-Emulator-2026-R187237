@@ -982,3 +982,39 @@ Frontier §50 adds the Lobby constructor callsites and corrects the context dist
 - Factory 0x14002E520 has a separate incoming RCX preserved as RSI and calls its virtual slot+0x90. It writes created control+0x50 to context+0x10 and copies context+0x08 to CGUIButton+0x208.
 - The actual factory RCX owner for the Lobby ImageButton remains open. Do not infer that context+0x08 is the CTRLobbyUI CTarget ID.
 - New `tools/tests/r188607_gui_factory_context_owner_boundary_acceptance.js`: PASS 21 checks against Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No Server/protocol/DB/build/live-click changes.
+
+
+## 2026-12-28 — Active frontier: G01 Event Page first-failure diagnosis (raw193 Gate A)
+
+### Branch snapshot and implementation
+- Main branch: work/r187237-room-inner-opcode-compat
+- Last verified milestone before this note: commit 3e15b89b7ea9c33f4cea8b485597e95e64634f3c (prompt refocus commit; later commits in this batch must be checked from current GitHub HEAD).
+- R188607 Type47 Gate A: Client setting map is rooted at CNetClientManager+0x93C8. Client Type47 code requires atoi(useCompetitionEvent)==34.
+- Previous Server source had no missing-key fallback. BuildClientSettingPacket serializes only !OnlyServerSetting rows. The separate competitionEventOn default is Server-only and does not supply the Type47 Client gate.
+- Implemented in ServerSettingHolder: when Conf.ClientProfileId is R188607 and the loaded settings list has no useCompetitionEvent key, add an in-memory Client-visible runtime setting with value "34". It is memory-only to avoid writing an R188607-specific default into the shared database and affecting a later R187237 runtime. Existing DB rows, values and visibility settings are left intact.
+- raw193 packet build and LoadDBInfo happen after the runtime fallback. The existing R188607 per-login snapshot diagnostic remains immediately before send.
+- PartyType gate remains independent: Client +0x9788 accepts 148/149. Server PartyType still comes from usp_login.partyType with positive persisted fdPartyType override. LOGIN_OK gate slot stays zero; PartyUserInfo is sent only when effective Account.PartyType is positive.
+
+### Files updated in this milestone
+- AgentServer/AgentServer.Holders/ServerSettingHolder.cs — R188607 missing-key runtime-only default, Client-visible, profile-isolated.
+- tools/tests/r188607_type47_gate_source_order_acceptance.js — verifies Client gate requirement, missing-only/profile-scoped/memory-only default, raw193 ordering and unchanged PartyType path.
+- reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md — §9 records raw193 setting key/value, source provenance, effect, isolation and open runtime evidence.
+- reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md — §20 records the failure hypothesis, narrow fix and next runtime discriminator.
+- CONTINUOUS_RESEARCH_AGENT_PROMPT.md — rewritten to prioritize actual Event Page root cause and larger cohesive work batches.
+
+### Validation boundary
+- Source-level acceptance executed successfully in Functions V8 against GitHub-read files from the same branch snapshot.
+- No Node CLI, Windows build, Actions workflow, deployed DB query, server startup log, raw193 Client receive/parser capture, or live Client test was run.
+- The branch fix closes the missing-row code path, but does not prove the deployed instance had a missing row. Existing ServerOnly or wrong-value rows are preserved and would still prevent the Client Type47 setting gate from receiving 34.
+- The client map value and PartyType at activation still need session-correlated runtime proof.
+
+### Next diagnostic frontier
+Use one login/activation session to correlate:
+1. TraceR188607Type47ServerSetting: state/value/fdOnlyServerSetting/cached raw193 bytes.
+2. R188607 Type47 PartyType resolution: usp_login initial value, persisted row lookup state, final effective PartyType and source.
+3. R188607 Type47 gate context queued: whether PartyUserInfo was sent and why.
+4. Protocol capture of raw193 and Type47 activation requests raw2169 inner2/theme23 and raw2170 command4.
+5. If both gates pass and the requests are seen, trace exact response parser(s), prioritizing the TR Auction command4 path, not generic GUI Factory ownership.
+6. Maintain separation from raw2184 PointGathering, GoToPark_169, Emblem Event, SeasonPass, and other event systems.
+
+Do not force PartyType, do not alter LOGIN_OK reserve bytes, do not create speculative ACKs, and do not reopen broad GUI reverse engineering without a direct first-failure edge.
