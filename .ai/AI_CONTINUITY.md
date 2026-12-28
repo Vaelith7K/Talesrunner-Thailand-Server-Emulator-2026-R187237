@@ -1174,3 +1174,10 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - PartyUserInfo success inserts type-1 IDs/values (48,1),(27,1),(28,1),(93,1). Type 1 increments ID-indexed state, then map replay routes type16 to a nested-state matcher that marks matching slots and may send type17 update. Meanings of IDs are unknown.
 - Optional listener remains unresolved: CTRLobbyUI+0x2D00+0x30, calls +0x40 in PartyUserInfo wrapper and +0x88 in lifecycle method 0x14123F350. Destructor clears +0x2D00; no direct non-destructor field writer found, but helper/alias registrations are not ruled out.
 - Next: verify IDs against current R188607 condition/Atelier definitions; follow indirect listener registration paths; obtain live usp_competitionEvent_partyUserInfo body/results before serializer design. No production code, DB, build or Client change/test.
+
+
+### PartyUserInfo GroupList crosswalk frontier — 2026-12-29
+- Mission resources are loaded by Client wrappers: ConditionGroup descriptor at 0x141722EFF -> 0x14171DA90; GroupList descriptor 0x141722FF8 -> 0x14171E8E0; MissionInfo descriptor 0x1417231D6 -> 0x141720480.
+- GroupList loader indexes by first column fdNum. PartyUserInfo values 27/28/48/93 map to mission/group 52/52, 53/53, 86/86, 135/135. All four corresponding mission entries are explicitly valid only on 2021-01-01; do not treat as 2025 Atelier content.
+- GroupDesc fdGroupNum 48/93 rows are separate numeric collisions; do not confuse with GroupList fdNum 48/93.
+- Next: resolve exact runtime type16 map owner/loader population, optional CTRLobbyUI listener registration, and deployed usp_competitionEvent_partyUserInfo definition plus sample rows before serializer design. No production C#, DB, build or live Client test.

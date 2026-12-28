@@ -593,3 +593,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - PartyUserInfo success inserts type-1 ID/value pairs (48,1),(27,1),(28,1),(93,1); type1 handler increments ID-indexed state and notifies. It then replays map through type16; type16 looks up supplied IDs in nested state maps, marks matching slots 1 and may send type17 changed-ID notification. Business names of IDs unknown; no Event Map UI linkage assumed.
 - Optional CTRLobbyUI listener +0x2D00+0x30 remains unresolved. Lifecycle caller uses slot +0x88 too; destructor clears field, no direct non-destructor writer identified in literal offset xrefs, but helper/alias registration cannot be excluded.
 - Next: resource/mission table crosswalk for IDs 48/27/28/93, deeper optional listener registration trace, then request live stored-procedure body/sample rows to map populated PartyUserInfo wire. No C#/DB patch/build/client test.
+
+
+### 2026-12-29 — Four PartyUserInfo MissionMsgDispatcher keys mapped to legacy GroupList rows
+- Client loads `EssenMissionConditionGroup.txt`, `EssenMissionConditionGroupList.txt` and `EssenMissionInfo.txt`; GroupList loader inserts by first column `fdNum`. PartyUserInfo IDs 27/28/48/93 map to mission/group pairs 52/52, 53/53, 86/86 and 135/135.
+- These MissionInfo entries have an explicit 2021-01-01 only validity period. Their descriptions are TR item gift, Lucky Item gift, Triathlon completion, and Four Easy Map completion. Do not assign fdNum as mission/group number; GroupDesc separately has numeric group 48/93 records that are unrelated.
+- The crosswalk supports the MissionMsgDispatcher interpretation but does not show that these are current Atelier Event Map records. Exact live dispatcher map instance and optional CTRLobbyUI listener remain unresolved.
+- Next: trace loader output into type16 state map; continue indirect listener writer hunt; obtain deployed PartyUserInfo stored-procedure body/sample rows before any populated serializer edit. No C#/DB change/build/client test.

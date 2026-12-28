@@ -402,3 +402,87 @@ Next:
 4. No production serializer/DB patch until the database row schema and captured Client wire grammar can be aligned.
 
 No Server C#, SQL/DB, or Client resource was changed. No Release build, live DB call, Server startup or live Client test was performed.
+
+
+## 15. PartyUserInfo's four hard-coded mission IDs crosswalk to GroupList fdNum — 2026-12-29
+
+Client artifact: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, ImageBase `0x140000000`. Research source: `Vaelith7K/TalesRunner-R188607-Server-Research`, main branch files and the blob revisions listed below.
+
+### 15.1 Client loader path proves the relevant tables are read
+
+The Client code constructs three distinct table descriptors and calls these loaders:
+
+| Resource | Descriptor created in the loader wrapper | Row parser/loader |
+|---|---:|---:|
+| `script/mission/EssenMissionConditionGroup.txt` | `0x141722EFF` onward | `0x14171DA90` |
+| `script/mission/EssenMissionConditionGroupList.txt` | `0x141722FF8` onward | `0x14171E8E0` |
+| `script/mission/EssenMissionInfo.txt` | `0x1417231D6` onward | `0x141720480` |
+
+The GroupList loader parses each row, extracts the first DWORD in its row structure, and calls the keyed insertion helper `0x141721AF0` with its map container at the loader context's `+0x30` (callsite `0x14171F1ED–0x14171F206`). The insertion helper looks up/creates a tree node using the first DWORD supplied in R8 and stores that key in the node. The source table header is `fdNum,fdMissionNum,fdGroupNum`. This establishes that GroupList rows are indexed in the Client by the first column `fdNum`; it is not the same column as mission number or group number.
+
+Separately, the type-16 mission-state handler `0x14171ABD0` consumes incoming DWORD IDs and performs keyed lookups through mission-state maps before setting the matched nested state slot to 1. This behavior is consistent with the GroupList-index key contract. The exact runtime map instance passed to every dispatcher call is still not directly proven to be the same allocation as the loader's GroupList container, so the ID crosswalk below is a strongly supported data correspondence, not an assertion that every ID lookup succeeds at runtime.
+
+### 15.2 Exact rows for the four PartyUserInfo-inserted IDs
+
+Research source `script/mission/essenmissionconditiongrouplist.txt`, blob `63760bde61c1836a1bbe0880357c5fddbc4286bb`, header `fdNum,fdMissionNum,fdGroupNum`:
+
+| ID inserted by PartyUserInfo | fdMissionNum | fdGroupNum | Mission name / description in EssenMissionInfo |
+|---:|---:|---:|---|
+| 27 | 52 | 52 | ส่งของขวัญ [TR ไอเทม] |
+| 28 | 53 | 53 | ส่งของขวัญ [ไอเทม (โชค)] |
+| 48 | 86 | 86 | พลังของชาวเมืองนิทาน |
+| 93 | 135 | 135 | 1 ใจ 4 คน (Easy) |
+
+The respective group descriptions from `script/mission/essenmissionconditiongroupdesc.txt`, blob `d7e8c5b938f7d69339f04da4e0677497b8bd8d86`, are:
+- group 52: `아이템 선물` (item gift);
+- group 53: `행운아이템 선물` (lucky item gift);
+- group 86: `체력은 국력`;
+- group 135: `넷이서 한마음 이지 완주`.
+
+Corresponding condition rows from `script/mission/essenmissionconditiongroup.txt`, blob `153ac214aa96134edf33c6b3d32bf4758f303804`, header `fdConditionNum,fdGroupNum,fdType,fdOperatorType,fdGoalPoint,fdAccumulative`:
+
+| Group | ConditionNum | fdType | Operator | GoalPoint | Accumulative |
+|---:|---:|---:|---:|---:|---|
+| 52 | 73 | 18 | 2 | 10 | true |
+| 53 | 74 | 8 | 2 | 5 | true |
+| 86 | 203 | 1 | 0 | 5014 | false |
+| 86 | 347 | 0 | 4 | 0 | false |
+| 86 | 348 | 2 | 1 | 1 | false |
+| 135 | 302 | 1 | 0 | 701 | false |
+| 135 | 303 | 0 | 4 | 0 | false |
+| 135 | 304 | 2 | 1 | 1 | false |
+
+The mission definitions from `script/mission/essenmissioninfo.txt`, blob `adcd2afaf3971d40261bd04ce7c2b0b61eef3851`, set `fdUsePeriod=true` and use the same explicit period for all four records: `2021-01-01 00:00:00` through `2021-01-01 23:59:59`.
+
+### 15.3 Avoid the numeric-column collision
+
+The same group-description table independently has rows for `fdGroupNum=48` and `fdGroupNum=93`, with different descriptions (including `서둘러라 암산왕 완주` and `세번째 혼돈의 조각을 찾기`). Those are **group numbers**, not the `fdNum` keys hard-coded into PartyUserInfo. For example, the PartyUserInfo literal 48 maps through GroupList to mission/group 86, not group 48; literal 93 maps to mission/group 135, not group 93.
+
+Do not directly translate the four message IDs as mission numbers or group numbers. Their crosswalk uses the separate GroupList key column `fdNum`.
+
+### 15.4 What this means for G01
+
+The four pairs inserted by the PartyUserInfo success wrapper are now tied to four actual Client-loaded GroupList entries. However, all four definitions are legacy one-day missions with a 2021-01-01 validity window. They describe gift-giving, a Triathlon completion, and a Four Easy Map completion; they are not evidence of 2025 Atelier mission definitions or the current Event Map catalogue.
+
+This strengthens the interpretation that PartyUserInfo success deliberately kicks generic MissionMsgDispatcher state/update paths using legacy GroupList keys. It does **not** prove these four entries are responsible for loading the 2025 Atelier map or that they contain the PartyUserInfo points/reward values. Keep the MissionMsgDispatcher side effect separate from the PartyUserInfo first/second collection wire contract and from the outstanding optional CTRLobbyUI listener callback.
+
+### 15.5 Updated proof boundary and next action
+
+Confirmed:
+- The Client loads all three Mission resources through the three loader paths listed in §15.1.
+- The GroupList loader indexes rows by their first column `fdNum`.
+- The four PartyUserInfo literals match GroupList fdNum rows 27/28/48/93 and resolve to fdMissionNum/fdGroupNum 52/53/86/135.
+- These four mission definitions are valid only for 2021-01-01 according to their explicit resource period.
+
+Still unproven:
+- Whether each type-16 lookup in the live dispatcher map resolves to those exact GroupList-derived objects in every context.
+- Whether a separate current Atelier mapping reuses those GroupList IDs or the optional CTRLobbyUI listener bridges to the Event Map UI.
+- Deployed `usp_competitionEvent_partyUserInfo` result rows and their exact correspondence to the two nested Client collections, footer values and the first collection's scalar pair.
+
+Next:
+1. Trace how the three Mission resources are transformed into the maps read by `0x14171ABD0`, including the runtime owner passed to type-16.
+2. Continue the indirect writer/registration search for `CTRLobbyUI+0x2D00+0x30`.
+3. Obtain deployed `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and representative rows before writing a captured-wire acceptance fixture or changing production serialization.
+4. Do not reuse these 2021 mission rows as speculative Atelier seeds and do not change the populated serializer yet.
+
+No Server C#, SQL/DB, Client resource or runtime state was changed. No Release build, live DB query, Server startup or Client test was performed.
