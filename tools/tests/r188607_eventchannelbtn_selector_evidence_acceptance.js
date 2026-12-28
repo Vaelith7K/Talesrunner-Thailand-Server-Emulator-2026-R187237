@@ -136,7 +136,7 @@ ok(native.includes('## 24. 2026-12-26 — Research selector descriptor') &&
    'native trace must record the found descriptor but preserve the open callback edge');
 ok(selector.includes('## 11. 2026-12-26 — Selector GUI descriptor cross-check') &&
    selector.includes('`2025Atelier,45,47`') &&
-   selector.includes('which duplicate descriptor is active'),
+   selector.includes('Which duplicate record is instantiated/hit-tested'),
    'selector parameter report must record exact new values and runtime uncertainty');
 ok(matrix.includes('The selector descriptor now exists') &&
    matrix.includes('`2025Atelier,45,47`') &&
