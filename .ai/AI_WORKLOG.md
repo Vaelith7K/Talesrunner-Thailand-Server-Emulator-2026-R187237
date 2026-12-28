@@ -5643,3 +5643,29 @@ Proof boundary: native root control lookup, callback implementation and generic 
 - Added Frontier §50 and a separate 21-check acceptance test for the Lobby resolver callsites and factory-owner boundary. Updated labels in the existing 107-check dispatch test to stop calling context fields serialized descriptor fields.
 - New test result: PASS 21 checks on the exact Client binary. No Server/handler/opcode/ACK/DB/config/profile changes. No Windows build or live click.
 - Next: trace the factory callback registration/dispatch that supplies RCX to 0x14002E520; identify its runtime class and +0x08 provenance before mapping the two EventChannelBtn records.
+
+
+## 2026-12-28 — G01 Type47 raw193 setting gate: root-cause candidate and scoped fallback
+
+**Investigation direction correction:** The active question is why Lobby Event / Event Page does not open, not generic GUI Factory reverse engineering. Reordered work to establish the earliest Type47 activation gates and only continue into request/ACK paths once those pass.
+
+### Evidence read from current branch
+- ServerSettingHolder.cs (pre-change blob 8eac19a16e38e6f8958f842eaa03ddb4886b4706): loads tblserversettinginfo; adds competitionEventOn=true as Server-only; has no default for useCompetitionEvent; BuildClientSettingPacket excludes OnlyServerSetting rows; LoadDBInfo parses useCompetitionEvent only if the key exists.
+- LoginTrafficManager.cs blob 40a604d97c117baee5d691c09f748c30207ebbc5: logs Missing/ServerOnly/ClientVisible/value/visibility and cached raw193 bytes immediately before sending GameServerSetting; sends raw193 before LOGIN_OK; sends PartyUserInfo after LOGIN_OK if effective PartyType is positive.
+- CompetitionEventHandle.cs blob b86830822ffa69fa0b026a6ad04ca3d5b6b12d67: effective PartyType starts from usp_login.partyType and is overridden only by a positive latest UserCompetitionEventPartyInfo.fdPartyType.
+- Client static evidence (R188607 binary SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4): useCompetitionEvent Client setting value is parsed by atoi and Type47 requires 34; map root CNetClientManager+0x93C8. PartyType gate is separate at +0x9788 and accepts 148/149.
+- ServerSettingManager edits persistent DB rows but does not rebuild the in-memory holder/packet. Runtime setting edits require AgentServer restart.
+
+### Implementation
+- ServerSettingHolder now adds useCompetitionEvent="34" only when selected Conf.ClientProfileId is R188607 and no case-insensitive matching setting row was loaded.
+- The synthetic entry is Client-visible (OnlyServerSetting=false) and memory-only. This preserves all existing operator DB values/visibility and avoids a persistent R188607 default leaking into a later R187237 server using the same database.
+- competitionEventOn remains a distinct Server-only Boolean. No PartyType or LOGIN_OK field changed; no shared opcode map or generic ACK changed.
+- Updated the Type47 source acceptance script to validate these guarantees and preserve existing PartyType/login ordering constraints.
+
+### Test execution
+- Executed the exact updated test body through the Functions V8 runtime with in-memory fs/path shims populated by files fetched from the selected GitHub Branch.
+- Result: PASS — source-level JavaScript assertions.
+- Not performed: Node CLI; GitHub Actions; Windows/C# build; deployed DB or stored procedure query; AgentServer runtime; Client receive/parser memory trace; live R188607 Client test.
+
+### Remaining proof boundary
+The missing-key Server code defect is addressed. The actual DB row/value/visibility in the user's running environment has not been inspected. The existing diagnostic and one correlated R188607 login/activation capture are required to determine whether the deployed process was using Missing, ServerOnly, ClientVisible wrong value, or ClientVisible 34, and to verify the independent PartyType gate. If both gates pass and raw2169/raw2170 are emitted, continue directly into the activation-time response/parser chain. Do not resume unrelated GUI factory exploration.
