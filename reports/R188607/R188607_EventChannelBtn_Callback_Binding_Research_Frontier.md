@@ -1520,3 +1520,50 @@ Proof boundary: this is a strong direct-target explanation for the common UI-loa
 4. Keep the 2025Atelier row callback → CTREventModeChannelUI → TypeID47 path separate until its owner/control context is proven. Do not assume that its row uses the same parent or CTarget ID.
 
 Verification: tools/tests/r188607_commandtarget_button_dispatch_acceptance.js passes 107 static checks against Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. The new checks assert the factory's virtual +0x90 call, UI-load helper edge, control+0x50 → context+0x10, context+0x08 → button+0x208, Manager registration, and the distinct +0x90 vtable targets. No live click, Windows build, Server runtime or DB test. No Server code, opcode, ACK, DB, runtime config or profile changed.
+
+
+## 50. 2026-12-28 — GUI resolver input versus control-factory owner context
+
+### A. Exact Lobby GUI load callsites
+
+The SHA-verified R188607 Client executable is:
+`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+The Lobby constructor at 0x14123C0A0 calls the generic GUI resolver 0x1413E1CA0 for both the main frame and Lobby resource:
+
+- Main_Frame: 0x14123C226 loads the GUIControlID sentinel into the local DWORD at `[rbp-0x60]`; 0x14123C22F–0x14123C23B prepares R8=output, RDX=resource path and RCX=&local DWORD; 0x14123C23F calls 0x1413E1CA0. The returned root is stored at CTRLobbyUI+0x18 (0x14123C244).
+- Lobby resource: 0x14123C4D6 reads the current Main_Frame root at CTRLobbyUI+0x18, then reads its +0x50 GUIControlID and stores it in the local DWORD at `[rbp-0x60]` (0x14123C4DA–0x14123C4DD). 0x14123C4E0–0x14123C4EC prepares output/path/local-ID arguments; 0x14123C4F0 calls 0x1413E1CA0. The returned Lobby root is stored at CTRLobbyUI+0xF90 (0x14123C4F5).
+
+### B. The resolver's first argument is not the UI object
+
+At 0x1413E1CCA–0x1413E1CD0, 0x1413E1CA0 preserves its three incoming arguments separately as RDI=output, RSI=resource path and RBX=the first context pointer. At 0x1413E1D1D–0x1413E1D27 it calls 0x1416EBC10 with RCX=&temporary parser context, RDX=path and R8=output. Therefore the resolver's RCX at the Lobby callsites is the local ControlID holder, not the CTRLobbyUI pointer.
+
+This closes a potentially misleading inference: the 0x1413E1CA0 RCX argument cannot be used as proof that the generic ImageButton factory's `this` is CTRLobbyUI. The helper's local ID-holder context and the factory's own RCX/`this` are distinct call arguments in different routines.
+
+### C. Control-factory context remains a separate dynamic object
+
+The generic factory callback at 0x14002E520 preserves its own incoming RCX as RSI at 0x14002E569 and invokes that object's virtual slot+0x90 at 0x14002E57F. It separately calls 0x1413E1CA0 at 0x14002E87B for a nested GUI resource. After the child control is created, it copies the created control's +0x50 into factory context+0x10 (0x14002E927/0x14002E92A), and copies the pre-existing context+0x08 into CGUIButton+0x208 (0x14002E95C/0x14002E95F).
+
+The two writes remain proven. The identity and lifetime of the factory's incoming RCX object at the specific `gui/lobby/lobby.gui` ImageButton creation remain unproven. Its +0x08 value must not yet be called the CTRLobbyUI CTarget ID. The dynamic vtable targets 0x141246C30 (CTRLobbyUI slot+0x90) and 0x1413E1AB0 (CTRUserInterface base slot+0x90) show that the virtual call can distinguish runtime types, but do not identify which type was passed at this exact callback.
+
+### D. Regression coverage
+
+Added `tools/tests/r188607_gui_factory_context_owner_boundary_acceptance.js`. It verifies the exact Client SHA, the two Lobby constructor resolver callsites and their local ControlID-holder argument shape, resolver forwarding into 0x1416EBC10, factory context preservation and virtual call, the distinct +0x08/+0x10 writes, and the base/Lobby vtable targets.
+
+Result against the exact Client binary: **PASS 21 GUI factory/context-owner boundary checks**.
+
+### E. Updated proof boundary and next action
+
+Confirmed:
+- Main_Frame and Lobby root load use a local ControlID holder as the resolver's first argument.
+- Lobby root load derives that holder from Main_Frame root control+0x50.
+- The generic factory callback has a separate incoming `this` object; context+0x08 is copied to button+0x208 and context+0x10 receives the created control's generated GUIControlID.
+- Base and CTRLobbyUI virtual slot+0x90 implementations differ.
+
+Still open:
+1. Trace the actual call/registration path that invokes 0x14002E520 for ImageButton and identify the dynamic object passed in RCX.
+2. Resolve that object's constructor/vtable and determine whether its +0x08 is a CTarget ID, a command ID or another factory dispatch value.
+3. Correlate the resulting button+0x208 value and GUIControlID to both EventChannelBtn records and identify which duplicate is selected.
+4. Keep the 2025Atelier row → CTREventModeChannelUI → TypeID47 trace independent.
+
+No Server, handler, opcode map, ACK, database, runtime config or profile was changed. No Windows build or live Client click was performed.
