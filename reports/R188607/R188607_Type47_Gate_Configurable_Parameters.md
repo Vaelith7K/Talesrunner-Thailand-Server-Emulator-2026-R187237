@@ -619,3 +619,44 @@ Still unverified:
 The next root-cause check is a single login-correlated capture of `TraceR188607Type47ServerSetting`, the PartyType resolution/send diagnostics, the raw193 receive/Client parse boundary, and the activation-time raw2169/raw2170 requests. If the setting value is 34 and PartyType is accepted, continue to the specific activation-time request/response path instead of returning to generic GUI factory research.
 
 **Cross-references:** [R188607_Lobby_Event_Control_Separation_Type47.md](R188607_Lobby_Event_Control_Separation_Type47.md), [../../.ai/NEXT_TASKS.md](../../.ai/NEXT_TASKS.md), [../../tools/tests/r188607_type47_gate_source_order_acceptance.js](../../tools/tests/r188607_type47_gate_source_order_acceptance.js).
+
+
+## 10. 2026-12-28 — Distinguish DB setting rows from the R188607 runtime fallback
+
+The R188607 Type47 per-login diagnostic now includes an explicit `source` field. This addresses an observability gap: because the log is emitted after the memory-only default has been applied, the state/value alone would otherwise look identical to a stored Client-visible DB row.
+
+### Source field
+
+| Log field | Values | Confirmed meaning |
+|---|---|---|
+| `source` | `R188607RuntimeDefault` | The DB settings list had no matching `useCompetitionEvent` key; the R188607-only memory fallback was inserted for this AgentServer process |
+| `source` | `DatabaseRow` | A matching key existed in the DB-loaded settings list; its value and visibility were preserved |
+| `state` | `ClientVisible` / `ServerOnly` | Whether the effective settings-list entry is eligible for raw193 serialization |
+| `value` | Exact string | Effective setting-list value used by the raw193 builder |
+| `fdOnlyServerSetting` | `False` / `True` | Effective entry visibility flag |
+| `clientWireSettingCount` | Integer count | Number of non-server-only settings used by the cached packet builder |
+| `packetBytes` | Byte count | Cached raw193 packet length |
+
+The effective log format is:
+
+```
+TraceR188607Type47ServerSetting ... key=useCompetitionEvent state={state} source={source} value={value} fdOnlyServerSetting={flag} clientWireSettingCount={count} logicalOpcode=1200 expectedRaw=193 packetBytes={bytes}
+```
+
+Implementation provenance at the current source snapshot:
+- `AgentServer/AgentServer.Holders/ServerSettingHolder.cs`, Blob SHA `a965a73b440a1112d4ee03aa0d042f64dd32f073`: resets `R188607UseCompetitionEventRuntimeDefaultApplied` at load start; sets it only when the R188607 missing-key helper adds the memory-only entry.
+- `AgentServer/AgentServer.Holders/LoginTrafficManager.cs`, Blob SHA `08901f8f232027e624882199c93a148a925dca2b`: includes the source distinction in the same-connection, same-session log immediately before raw193 is queued.
+- `tools/tests/r188607_type47_gate_source_order_acceptance.js`, Blob SHA `d4f80fa5e25b25a89001f0f4e805265c8af65ad7`: asserts that the fallback provenance flag is reset, set from the helper's return value, and included in the login diagnostic.
+
+This source field does not change the Client packet bytes, setting precedence, visibility, or profile behavior. A `DatabaseRow` with `state=ServerOnly` still remains excluded from raw193; a `DatabaseRow` with a Client-visible value other than 34 still fails the Client Type47 configuration comparison. The memory fallback is used only when no matching DB row exists.
+
+### Runtime interpretation
+
+| Observed log | Interpretation / next check |
+|---|---|
+| `source=R188607RuntimeDefault state=ClientVisible value=34` | Server used the missing-key fallback and built a Client-visible 34 entry; still verify Client receipt/parser and PartyType |
+| `source=DatabaseRow state=ClientVisible value=34` | Stored row supplies the required Client value; still verify Client receipt/parser and PartyType |
+| `source=DatabaseRow state=ServerOnly` | Existing operator row is not serialized to Client; do not silently override it |
+| `source=DatabaseRow state=ClientVisible value` other than 34 | Existing operator value is preserved; check the intended DB configuration before changing it |
+
+**Evidence boundary:** these are Server startup-snapshot and per-login source diagnostics. They do not prove that the Client received or parsed raw193, nor do they provide the actual value from a deployment unless the corresponding log is captured.
