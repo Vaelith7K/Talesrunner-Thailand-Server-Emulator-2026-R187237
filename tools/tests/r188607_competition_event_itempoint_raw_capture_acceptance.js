@@ -12,6 +12,8 @@ const project = read('AgentServer/AgentServer.csproj');
 const rxBroad = read('protocol-maps/R188607/agent_rx_broad.tsv');
 const txBroad = read('protocol-maps/R188607/agent_tx_broad.tsv');
 const opcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
+const partyUserAck = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs');
+const partyUserRow = read('AgentServer/AgentServer.Packet.Send/CompetitionPartyUserInfo.cs');
 const rawRequests = [1150, 1739, 1224];
 const serverAckNames = [
   'eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK',
@@ -54,6 +56,14 @@ for (const name of serverAckNames) {
   ok(!opcodeTable.includes('"'+name+'"'), name+' has no legacy-handler alias in the R188607 table');
   ok(!txBroad.split(/\r?\n/).some(line => line.endsWith('\t'+name)), name+' has no outbound TX mapping yet');
 }
+
+ok(opcodeTable.includes('new Entry("eServer_COMPETITION_EVENT_PARTY_USER_INFO_ACK", 327, 358)'),
+   'R188607 raw327 PartyUserInfo ACK maps to logical serializer 358');
+ok(partyUserAck.includes('ns.Write(item.eventType);') && partyUserAck.includes('ns.Write(item.point);') && partyUserAck.includes('ns.Write(item.accPoint);'),
+   'raw327 row serializer orders EventType, personal point and personal accumulated point');
+ok(partyUserRow.includes('public byte eventType;') && partyUserRow.includes('public int point;') && partyUserRow.includes('public int accPoint;'),
+   'server party-user row carries eventType, point and accPoint as separate fields');
+ok(reportHasRaw327Contract, 'report records raw327/EventType keyed pair proof');
 
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
 console.log('INFO: raw 1150 body is statically two Int32 fields (second is 1); ItemNum is confirmed, raw 1739/1224 bodies, ACKs and score persistence remain pending.');
