@@ -762,3 +762,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - ACC_TEAMPOINT_REQ remains unclassified and is not treated as an Atelier team score. No team model or score aggregate is introduced.
 - Added static acceptance script `tools/tests/r188607_competition_event_itempoint_raw_capture_acceptance.js`; not executed. No build/client test occurred.
 - Next: obtain actual client capture for raw 1150 and 1739; decode exact body/ACK record layouts; then design personal `fdPoint/fdAccPoint` update and ACK only from that evidence. Do not use raw 1224 to create Atelier team persistence.
+### 2026-12-30 — Raw 1150 request body statically decoded
+
+- Client builder `0x14070DA90` initializes raw 1150 via `0x1406BB240`, serializes incoming EDX as DWORD 0 and literal DWORD `1` as DWORD 1, then sends via `0x1406E8F90`.
+- Wrapper `0x140F23050` requires the EDX argument to be positive, gets send context via `0x14003B050`, and calls builder with the same value. Raw 1150 body is therefore exactly 8 bytes: Int32 arg0 (meaning not yet identified) + Int32 1.
+- Registration call near `0x14074BF4F` supplies constants 0x47E (1150), 0x4EA (1258), and 0x517 (1303), supporting request/failure/success packet ID relationship. Do not infer parameter semantics beyond IDs.
+- Capture adapter decodes/logs arg0 and arg1 at packet offsets 2 and 6 only for raw 1150 and flags an eight-byte body with arg1==1. Raw1739/raw1224 remain opaque. No ACK/DB mutation.
+- Next: resolve callback data source for wrapper `0x140F23050` and prove whether arg0 is ItemNum from the ItemPoint config. No build or live Client capture yet.
