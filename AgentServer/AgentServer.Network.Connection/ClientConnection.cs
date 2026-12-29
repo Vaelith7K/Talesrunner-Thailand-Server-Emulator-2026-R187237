@@ -715,6 +715,15 @@ namespace AgentServer.Network.Connections
 					EventChannelRenewalR188607Handle.Handle(this, wire, packetReader.Buffer, b);
 					return;
 				}
+				// R188607 Competition Event ItemPoint-related requests have no legacy logical-handler map.
+				// Capture their native raw Client IDs before the shared enum switch until the payload and
+				// personal-score persistence contract are source-proven. ACC_TEAMPOINT is not an Atelier team model.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& CompetitionEventItemPointR188607Handle.Handles(wire))
+				{
+					CompetitionEventItemPointR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
 				// R188607 Stock Exchange is a dedicated raw outer protocol. Its handler is
 				// profile-guarded and currently validates/captures the proven request contract only;
 				// it deliberately withholds state mutation and fabricated ACKs until persistence rules exist.
