@@ -1403,3 +1403,11 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Exact equality with raw1150 request ItemNum remains unproven; do not yet use field2 as a deletion key without validation.
 - raw1258 still lands on the examined receive dispatch default/log path `0x1406E59D7`; no dedicated parser body discovered.
 - Next: keep status0/status4 reason unresolved; get live read-only DB routine/trigger output and prove raw1150 consumption path before implementing atomic item consume + personal-score update.
+ 
+## 2026-12-30 G01 continuation — personal AddPoint procedure crosswalk
+
+The supplied 2026-12-29 MariaDB routine export has now been read in full. `usp_competitionEvent_addPoint(userNum,point)` is already compatible with the **personal arithmetic** for EventType34 when an active user membership row matches `EssenCompetitionEventInfo.fdEventType=34`: EventType34 bypasses the daily-cap branch and reaches the ELSE update of personal `UserCompetitionEventPartyInfo.fdPoint/fdAccPoint` by the same delta. The later aggregate-update gate also excludes 34. Do not patch its whitelist to include 34 or add Atelier team aggregates.
+
+The supplied `usp_competitionEvent_pointReward` uses `EssenCompetitionEventInfo.fdGroup` to choose aggregate `GameDataCompetitionEventInfo.fdPoint` versus personal `UserCompetitionEventPartyInfo.fdAccPoint`; Atelier's actual reward request/ACK/resource path is still unproven, so do not seed `fdGroup` or reward rows yet.
+
+Focused report: `reports/R188607/G01_Atelier_EventType34_Personal_AddPoint_DB_Crosswalk_2026-12-30.md`. This is a routine-export crosswalk, not live DB runtime verification. The AddPoint procedure itself does not consume Potion inventory and has no explicit transaction. Raw1150 remains capture-only until the Client status0/status4 selection, persistent inventory consume contract, and atomic transaction are proven. See the focused report for exact boundaries.

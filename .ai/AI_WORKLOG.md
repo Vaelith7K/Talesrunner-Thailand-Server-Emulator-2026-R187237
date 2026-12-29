@@ -6109,3 +6109,13 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Exact equality with raw1150 request ItemNum remains unproven; do not yet use field2 as a deletion key without validation.
 - raw1258 still lands on the examined receive dispatch default/log path `0x1406E59D7`; no dedicated parser body discovered.
 - Next: keep status0/status4 reason unresolved; get live read-only DB routine/trigger output and prove raw1150 consumption path before implementing atomic item consume + personal-score update.
+ 
+### 2026-12-30 — EventType34 personal AddPoint procedure crosswalk
+
+- Read the full user-supplied MariaDB routine export `ข้อความที่วาง (1)(8).txt` (Library search/read ref `turn22file0`; created 2026-12-29) and traced the complete `usp_competitionEvent_addPoint(userNum,point)` control flow.
+- With active EventType 34 and an existing user membership row whose PartyType matches `EssenCompetitionEventInfo.fdEventType=34`, the procedure bypasses the daily-cap branch (which enumerates 4,6–15) and executes the ELSE update of personal `fdPoint += point` and `fdAccPoint += point`. Its subsequent aggregate block enumerates 1,3–12,15 and therefore does not execute for 34.
+- This confirms that the old aggregate whitelist omission is intentional/compatible with a personal score and must not be patched to add EventType34. No team aggregate update is needed.
+- Also inspected supplied `usp_competitionEvent_pointReward`: `fdGroup=1` selects aggregate GameData point; non-group selects personal UserCompetitionEventPartyInfo.fdAccPoint. Whether the Atelier reward Client path uses this procedure is not proven; reward rows/fdGroup must not be seeded from this alone.
+- `usp_competitionEvent_addPoint` does not consume inventory and contains no explicit transaction. It is not a complete raw1150 solution. Raw1303 status0 arithmetic matches its personal update, but status0's business condition and the raw1150 status choice remain unproven.
+- Added focused report `reports/R188607/G01_Atelier_EventType34_Personal_AddPoint_DB_Crosswalk_2026-12-30.md`. No production code/SQL changed; no DB mutation, build, runtime, packet capture or live Client test.
+- Next: trace Client status0/status4 selection at the raw1150 confirmation callback and virtual slots +0x21B0/+0x21B8/+0x21C0; retrieve live read-only inventory mutation definitions and prove the atomic consume + personal score boundary. Raw1150 remains capture-only.
