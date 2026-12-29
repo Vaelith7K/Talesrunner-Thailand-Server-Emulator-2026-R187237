@@ -156,3 +156,17 @@ These findings separate the positively proven Client contract (EventType 34, par
 Source commit `1d96d0bcad9321cede618716e58b25d85bbf11c7` updates `CompetitionEventHandle.cs`: login hydration clears stale login PartyType/SubPartyType for R188607 if active-event membership is absent; PartyUserInfo requests always re-resolve current-event membership; login replay revalidates before sending PartyUserInfo; and event-scoped SubPartyType zero no longer falls through to a global legacy mapping.
 
 The source-level acceptance script was extended to cover these invariants, but it has not been run. No Release build or live Client test is claimed. No database rows, procedures or settings have been changed.
+
+## 11. Client ItemPoint resource load proof (2026-12-30)
+
+Static inspection of the SHA-256 verified Client executable `trgame_unpacked(1).exe` (`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) now confirms the ItemPoint file participates in the Client's startup resource loading:
+- The path string `script\\ClientItemInfo\\EssenCompetitionEvent_ItemPoint.txt` is referenced by startup resource setup at `0x141907842` (path VA `0x142527af8`).
+- The startup resource dispatcher `0x140CE5200` routes this filename to the dedicated parser `0x140CE2E40` at callsite `0x140CE5622`.
+- The parser opens the file and iterates lines through the common resource reader; for each accepted row it performs three integer conversions and allocates/inserts a 12-byte record into its resource map (record stores 8 bytes from the first two converted values plus a 4-byte slot populated from the third conversion).
+- Research resource blob `c09f2a1c6b14c18e4502396b421df2be046a4ef8` contains four PartyType-148 rows: item 132388→100, 132394→1000, 132400→10000, 132406→50000; the row's fourth field `fdAddSeasonPassPoint` is false for all four.
+
+This proves the rows are loaded into Client runtime data, rather than merely being unused text in the Research repository. It does **not** yet prove which runtime getter consumes the 12-byte record, which outgoing packet causes a point award, or how the fourth boolean affects processing. Those remain explicit proof gaps; do not infer that `eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_REQ`, `...CONTRIBUTE_ITEM_LIST_REQ`, or `...ACC_TEAMPOINT_REQ` is the Atelier award route from enum-name strings alone.
+
+Current Client symbol evidence includes those three packet-name strings, along with the older generic PartyInfo/PointReward request names. The server-side `CompetitionEventHandle.cs` currently exposes `Handle_PointReward` and `Handle_TeamPointGathering`, but no dedicated handler named for ContributionItemList or AccTeamPoint. This is a search frontier, not yet proof of an unhandled request: the new Client may route its contribution through another packet family.
+
+Next exact RE targets: find read-side callsites for the resource map populated by `0x140CE2E40`; map the three stored fields back to ItemNum/Point/PartyType; find where `PartyType=148` and the four item IDs are used; then link that callsite to an outgoing packet/Server dispatch before changing `usp_competitionEvent_addPoint` or adding a new handler.
