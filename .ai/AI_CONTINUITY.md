@@ -1268,3 +1268,11 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Server PartyJoin handler currently doesn't consume PacketReader fields; SP/state determines the values observed by subsequent handlers. But the Client 220 body remains unknown; do not conclude it is no-body.
 - Continue by finding actual Client wire220 callsite/receive body and the registered SelectJoin action consumer. Preserve no speculative PartyJoin DB seed or populated serializer change.
 - No production C#, SQL/DB, resource, build or live Client test was changed/performed.
+
+
+## 2026-12-29 — Main DB dump availability boundary and PartyJoin diagnostic
+
+- Main tr_game_db SQL payload is not present in repo; README records only a 175,143,181-byte Git LFS pointer (SHA-256 0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076). Available 2026-09-23 SQL file is an eight-table tr_game_db_log schema only.
+- Added database/diagnostics/G01_Atelier_PartyJoin_ReadOnly_Discovery.sql to inspect actual routine definitions/signatures, table/column metadata, and existing PartyType/SubPartyType/PartyPoint distributions using INFORMATION_SCHEMA and guarded SELECTs only.
+- No DB rows or DDL changed. Live PartyJoin procedure body, EventType 34 row source, member count, SubPartyType, rewards and PartyUserInfo nested result remain unverified.
+- Next: execute diagnostic against active DB and preserve all output, then derive a backed-up, reversible migration only from verified Client+DB contract. No production source/build/live Client run.

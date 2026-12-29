@@ -187,3 +187,15 @@ Therefore, the observed `RandomJoin` action path is a QuickJoin request path (wi
 - Next: find a real 220 request builder / server-observed receive body, then trace the Type47 SelectJoin consumer and compare the final PartyType source on one login/session. Until then, preserve the 148/149 Gate fact but do not create PartyJoin seed rows or alter handler parsing.
 
 No Client code was patched. No Server C#, SQL or DB was changed, and no build or live-client test was run.
+
+
+## 13. Main DB dump availability and read-only PartyJoin discovery (2026-12-29)
+
+The repository was checked for authoritative database bytes before planning any PartyJoin schema or seed:
+
+- `database/reference-dumps/README.md` records that the main `tr_game_db_utf8mb4.sql` attachment is available only as a Git LFS pointer, not the SQL payload. Its declared object size is 175,143,181 bytes and LFS SHA-256 is `0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076`.
+- The accessible `20260923_tr_game_db_log_utf8mb4.sql` is a 6,480-byte export dated 2026-09-23 02:08:33, MariaDB 10.4.28, with eight log-table definitions only. It contains no main `tr_game_db` schema or PartyJoin procedure body.
+- Existing `database/diagnostics/G01_competition_event_map_readonly.sql` checks `partyInfo` / `partyUserInfo` routines and a limited set of legacy tables; it does not identify the actual PartyJoin procedure signature/body or all relevant event columns.
+- Added `database/diagnostics/G01_Atelier_PartyJoin_ReadOnly_Discovery.sql`. It discovers routine definitions and parameters, candidate event/party/subparty tables and columns, and conditionally reads existing PartyType/SubPartyType and PartyPoint distributions. It only reads INFORMATION_SCHEMA and SELECTs; it does not alter persistent DB objects or rows.
+
+Therefore no database contract, table DDL or EventType-34 seed should be inferred from the LFS pointer or old log-only export. Client Type47 evidence establishes its own constant 34 and accepts PartyType 148/149, but live DB rows, party capacity, SubPartyType rules, PartyJoin reward result sets and the nested PartyUserInfo result schema remain unverified. Run the read-only diagnostic against the active DB and save every result set before designing any migration.

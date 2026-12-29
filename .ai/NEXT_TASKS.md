@@ -686,3 +686,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - SelectJoin at 0x140D51AA2 is only generic action registration so far; trace its eventual consumer before mapping it to a wire request.
 - Next: locate wire220 builder or captured incoming body; correlate same-session login and persisted PartyType provenance. Do not use 207 payload as PartyJoin schema or make DB edits from inference.
 
+
+
+### 2026-12-29 — Main tr_game_db dump unavailable; read-only PartyJoin discovery added
+
+- The main DB SQL dump is only a Git LFS pointer (175,143,181 bytes); the accessible SQL is the log DB's eight-table schema only. Do not claim its absence proves event table/procedure absence.
+- Added database/diagnostics/G01_Atelier_PartyJoin_ReadOnly_Discovery.sql for live inspection of PartyJoin/PartyInfo routines and signatures, event/party/subparty tables and columns, and existing PartyType/SubPartyType/PartyPoint distributions.
+- Next: run against active tr_game_db; capture actual SHOW CREATE PROCEDURE for PartyJoin and PartyUserInfo, metadata and query outputs; determine event scoping before any DB or handler change. No seed or DDL until verified.
+

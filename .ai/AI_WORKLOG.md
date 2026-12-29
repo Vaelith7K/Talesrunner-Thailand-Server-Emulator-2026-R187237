@@ -5971,3 +5971,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - `SelectJoin` at 0x140D51AA2 is only traced to generic GUI action descriptor registration through 0x140048500/0x1416D6C70; outgoing request unknown.
 - Current Server PartyJoin handler does not read PacketReader fields and uses stored-procedure state. This is compatible with server-selected PartyType but is not enough to claim the Client 220 request is empty.
 - Next: find real opcode-220 Client callsite/body and SelectJoin consumer, then correlate PartyType login/persisted-row source. Do not mutate DB or copy QUICK_JOIN fields into PartyJoin. No code/DB/build/live test.
+
+
+## 2026-12-29 — G01 main DB reference availability and read-only PartyJoin discovery
+
+- Inspected database/reference-dumps/README.md. The main tr_game_db SQL payload is unavailable in the repository; only an LFS pointer is present (declared size 175,143,181 bytes; object SHA-256 0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076).
+- The accessible 2026-09-23 SQL export is tr_game_db_log only: 6,480 bytes, eight log-table definitions, no PartyJoin or PartyUserInfo procedure body.
+- Existing G01 readonly SQL only inspects PartyInfo/PartyUserInfo and selected legacy tables. Added database/diagnostics/G01_Atelier_PartyJoin_ReadOnly_Discovery.sql to list routine definitions/signatures, event/party/subparty tables/columns, and conditionally read existing PartyType/SubPartyType and PartyPoint rows.
+- Diagnostic uses INFORMATION_SCHEMA, SELECT, and session-scoped PREPARE only; no persistent DB rows/objects are changed. No 148/149 seed or schema migration is justified yet.
+- Next: execute diagnostic on active DB; export SHOW CREATE for actual PartyJoin/PartyUserInfo routines and all result sets; reconcile event discriminator and stale-row scope; only then derive current R188607 DB/handler contracts. No production C#, live DB, build or Client runtime change.
