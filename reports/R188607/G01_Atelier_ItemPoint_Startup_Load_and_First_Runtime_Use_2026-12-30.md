@@ -102,3 +102,21 @@ Static disassembly of the Client executable identifies a sender for the raw `0x0
 The capture adapter now decodes and logs the two DWORDs for raw 1150 at offsets 2 and 6 (after the two-byte outer opcode), flags whether the packet matches the static eight-byte shape and second-field constant, and still preserves the full decrypted frame. Raw 1739 and 1224 remain opaque.
 
 Next Client trace: resolve how the positive value reaches wrapper `0x140F23050` (function-pointer/callback registrations reference it at `0x140F1D6E2`, `0x1412BFC92`, and `0x141349130`) and whether the originating value is sourced from the ItemPoint table's `fdItemNum` field.
+## 9. ItemPoint use callback: the first DWORD is ItemNum
+
+Static disassembly resolved the previously unknown first DWORD in raw 1150:
+
+- The selected-item UI callback at `0x140F1D62F` handles action/type `0x00B2` (178). It obtains current PartyType as WORD from `[NetClientManager+0x9788]` at `0x140F1D632`.
+- The UI obtains the manager via `0x140031CD0`, passes selected object's DWORD `[RDI+0x1C]` as `EDX` and current PartyType as `R8W` to `0x140CBF290` at `0x140F1D648`.
+- `0x140CBF290` scans the map representation on its `RCX` object (bucket array pointer `[+0x168]`, begin `[+0x178]`, end `[+0x180]`). For each 12-byte row it compares DWORD row+0 against EDX and WORD row+8 against R8W. This is an exact `(ItemNum, PartyType)` existence lookup; it does not read DWORD row+4 (`fdPoint`).
+- On a match the UI opens string key `MSG_USE_COMPETITION_POINT_POTION_CHECK` from `0x141EB3238`, message ID `0x0E12`; on no match it follows the branch at `0x140F1D76A` and shows `MSG_USE_COMPETITION_POINT_POTION_NOT_EXIST` (message ID `0x0E13`). This ties action `0x00B2` to the Competition Point Potion existence gate.
+- The callback registration path at `0x140F1D6CA` passes the same selected-object `[RDI+0x1C]` to wrapper `0x140F23050`. That wrapper rejects values `<=0`, then calls builder `0x14070DA90` with the same value. Builder emits raw `0x047E` / 1150 with body DWORD0 equal to this value, DWORD1 literal `1`.
+- Therefore raw 1150 body field 0 is now **confirmed ItemNum**, not an arbitrary quantity or party ID. Field 1 is a literal constant 1 in the Client builder; do not yet assign business meaning such as quantity without Server ACK semantics.
+
+### Resource-owner identity qualification
+
+The read-side helper and parser use matching 12-byte row layout and the same `(DWORD ItemNum, WORD PartyType)` fields. However, do not yet claim the two object instances are identical: the single dispatcher caller found at `0x1419086D2` enters the loader with `RBX` sourced from `0x1415CD200` (singleton at `0x142AEF400`), whereas `0x140031CD0` returns singleton `0x14298A2E0` for the lookup helper. The constructors/vtables differ. This may be parallel resource registries or a second population path; a direct object-identity link remains open. The lookup helper is conclusively the Competition Point Potion gate from its callsite and UI message strings, but the ItemPoint CSV parser's exact population relationship to that lookup's map must remain qualified until linked.
+
+### Consequence for Server implementation
+
+The Client validates that `(ItemNum, current PartyType)` exists in its local ItemPoint table before it sends raw 1150. The Client-side path does not add `fdPoint` to a client-side total; it sends the ItemNum and constant 1 for Server-side processing. This supports implementing the award as a personal score mutation only after the Server has verified the active EventType34 membership, allowed PartyType, current event window, ItemNum/PartyType configuration, count semantics, and anti-replay/duplicate rules. Do not use `ACC_TEAMPOINT_REQ` or any team aggregate for this Atelier action.
