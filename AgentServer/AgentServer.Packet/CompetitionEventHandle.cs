@@ -54,10 +54,14 @@ namespace AgentServer.Packet
 				int joinPartyType;
 				int SubPartyType;
 				eCompetitionEventResult result;
-				bool alreadyJoined = TryLoadExistingParty(currentAccount.UserNum, out joinPartyType, out SubPartyType);
+				int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
+				bool isR188607 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				bool alreadyJoined = isR188607
+					? TryLoadExistingPartyForEvent(currentAccount.UserNum, activeEventType, out joinPartyType, out SubPartyType)
+					: TryLoadExistingParty(currentAccount.UserNum, out joinPartyType, out SubPartyType);
 				if (!alreadyJoined)
 				{
-					competitionEvent_partyJoin(currentAccount.UserNum, out exinfo, out joinPartyType, out SubPartyType, out result, out alreadyJoined);
+					competitionEvent_partyJoin(currentAccount.UserNum, activeEventType, out exinfo, out joinPartyType, out SubPartyType, out result, out alreadyJoined);
 				}
 				else
 				{
@@ -71,7 +75,15 @@ namespace AgentServer.Packet
 						currentAccount.UserNum, joinPartyType, SubPartyType);
 					currentAccount.PartyType = (short)joinPartyType;
 					currentAccount.SubPartyType = SubPartyType;
-					competitionEvent_partyUserInfo(currentAccount.UserNum, out SubPartyType, out var existingInfo);
+					List<CompetitionPartyUserInfo> existingInfo;
+					if (isR188607)
+					{
+						competitionEvent_partyUserInfo(currentAccount.UserNum, joinPartyType, activeEventType, out SubPartyType, out existingInfo);
+					}
+					else
+					{
+						competitionEvent_partyUserInfo(currentAccount.UserNum, out SubPartyType, out existingInfo);
+					}
 					if (SubPartyType > 0)
 					{
 						currentAccount.SubPartyType = SubPartyType;
@@ -93,7 +105,15 @@ namespace AgentServer.Packet
 					currentAccount.CompetitionEventJoinAckSent = true;
 					currentAccount.PartyType = (short)joinPartyType;
 					currentAccount.SubPartyType = SubPartyType;
-					competitionEvent_partyUserInfo(currentAccount.UserNum, out SubPartyType, out var partyUserInfo);
+					List<CompetitionPartyUserInfo> partyUserInfo;
+					if (isR188607)
+					{
+						competitionEvent_partyUserInfo(currentAccount.UserNum, joinPartyType, activeEventType, out SubPartyType, out partyUserInfo);
+					}
+					else
+					{
+						competitionEvent_partyUserInfo(currentAccount.UserNum, out SubPartyType, out partyUserInfo);
+					}
 					if (SubPartyType > 0)
 					{
 						currentAccount.SubPartyType = SubPartyType;
@@ -109,14 +129,45 @@ namespace AgentServer.Packet
 		public static void Handle_PartyUserInfo(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
-			competitionEvent_partyUserInfo(currentAccount.UserNum, out var SubPartyType, out var CompetitionPartyInfo);
+			bool isR188607 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
 			int partyType = currentAccount.PartyType;
-			if (partyType <= 0 && TryLoadExistingParty(currentAccount.UserNum, out int loadedParty, out int loadedSub))
+
+			if (isR188607)
 			{
-				partyType = loadedParty;
-				SubPartyType = loadedSub;
-				currentAccount.PartyType = (short)loadedParty;
-				currentAccount.SubPartyType = loadedSub;
+				if (partyType <= 0 && TryLoadExistingPartyForEvent(
+					currentAccount.UserNum, activeEventType, out int loadedParty, out int loadedSub))
+				{
+					partyType = loadedParty;
+					currentAccount.PartyType = (short)loadedParty;
+					currentAccount.SubPartyType = loadedSub;
+				}
+
+				competitionEvent_partyUserInfo(
+					currentAccount.UserNum, partyType, activeEventType, out int activeSubPartyType, out var activeRows);
+				// The active-event result is authoritative, including a valid no-subparty value of zero.
+				currentAccount.SubPartyType = activeSubPartyType;
+
+				if (partyType > 0)
+				{
+					// Never emit JoinOK here — empty JoinOK still pops first-join reward UI.
+					currentAccount.CompetitionEventJoinAckSent = true;
+					Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
+					Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+				}
+				TraceR188607Type47GateWrite(Client, partyType, activeSubPartyType, "Handle_PartyUserInfo_REQ");
+				Client.SendAsync(new CompetitionEvent_PartyUserInfo(partyType, activeSubPartyType, activeRows, last));
+				return;
+			}
+
+			// Preserve the legacy behavior for all non-R188607 profiles.
+			competitionEvent_partyUserInfo(currentAccount.UserNum, out var SubPartyType, out var CompetitionPartyInfo);
+			if (partyType <= 0 && TryLoadExistingParty(currentAccount.UserNum, out int legacyParty, out int legacySub))
+			{
+				partyType = legacyParty;
+				SubPartyType = legacySub;
+				currentAccount.PartyType = (short)legacyParty;
+				currentAccount.SubPartyType = legacySub;
 			}
 			else if (SubPartyType > 0)
 			{
@@ -133,8 +184,6 @@ namespace AgentServer.Packet
 			}
 			if (partyType > 0)
 			{
-				// Never emit JoinOK here — empty JoinOK still pops first-join reward UI.
-				// PartyType comes from login LoadParty / first Handle_PartyJoin only.
 				currentAccount.CompetitionEventJoinAckSent = true;
 				Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 				Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
@@ -171,8 +220,13 @@ namespace AgentServer.Packet
 			// is returned; no row, lookup failure or a non-positive row preserves
 			// the usp_login value exactly as the old method did.
 			short loginPartyType = account.PartyType;
-			bool persistedPartyFound = TryLoadExistingParty(
-				account.UserNum, out int party, out int sub, out bool persistedPartyLookupSucceeded);
+			int party = 0;
+			int sub = 0;
+			bool persistedPartyLookupSucceeded;
+			bool persistedPartyFound = traceR188607Gate
+				? TryLoadExistingPartyForEvent(account.UserNum, ServerSettingHolder.ServerSettings.useCompetitionEvent,
+					out party, out sub, out persistedPartyLookupSucceeded)
+				: TryLoadExistingParty(account.UserNum, out party, out sub, out persistedPartyLookupSucceeded);
 			bool persistedPartyApplied = persistedPartyFound && party > 0;
 			if (persistedPartyApplied)
 			{
@@ -211,10 +265,21 @@ namespace AgentServer.Packet
 				}
 				return;
 			}
-			int sub = account.SubPartyType > 0 ? account.SubPartyType : EnsureDefaultSubParty(account.PartyType);
+			int sub;
+			List<CompetitionPartyUserInfo> info;
+			bool isR188607 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
+			if (isR188607)
+			{
+				competitionEvent_partyUserInfo(account.UserNum, account.PartyType, activeEventType, out sub, out info);
+			}
+			else
+			{
+				sub = account.SubPartyType > 0 ? account.SubPartyType : EnsureDefaultSubParty(account.PartyType);
+				competitionEvent_partyUserInfo(account.UserNum, out _, out info);
+			}
 			account.SubPartyType = sub;
 			account.CompetitionEventJoinAckSent = true;
-			competitionEvent_partyUserInfo(account.UserNum, out _, out var info);
 			if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
 			{
 				// The resolution log above identifies whether this effective value
@@ -435,7 +500,7 @@ ORDER BY e.fdKind
 			return list;
 		}
 
-		private static void competitionEvent_partyJoin(int UserNum, out List<ExchangeItemInfo> exinfo, out int joinPartyType, out int SubPartyType, out eCompetitionEventResult result, out bool alreadyJoined)
+		private static void competitionEvent_partyJoin(int UserNum, int eventType, out List<ExchangeItemInfo> exinfo, out int joinPartyType, out int SubPartyType, out eCompetitionEventResult result, out bool alreadyJoined)
 		{
 			exinfo = new List<ExchangeItemInfo>();
 			joinPartyType = 0;
@@ -450,7 +515,7 @@ ORDER BY e.fdKind
 				mySqlCommand.CommandType = CommandType.StoredProcedure;
 				mySqlCommand.CommandText = "usp_competitionEvent_partyJoin";
 				mySqlCommand.Parameters.Add("userNum", MySqlDbType.Int32).Value = UserNum;
-				mySqlCommand.Parameters.Add("eventType", MySqlDbType.Int16).Value = ServerSettingHolder.ServerSettings.useCompetitionEvent;
+				mySqlCommand.Parameters.Add("eventType", MySqlDbType.Int16).Value = eventType;
 				using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader();
 				while (mySqlDataReader.Read())
 				{
@@ -472,7 +537,7 @@ ORDER BY e.fdKind
 			{
 				if (ex.Message != null && ex.Message.IndexOf("already join party", StringComparison.OrdinalIgnoreCase) >= 0)
 				{
-					if (TryLoadExistingParty(UserNum, out joinPartyType, out SubPartyType))
+					if (TryLoadExistingPartyForEvent(UserNum, eventType, out joinPartyType, out SubPartyType))
 					{
 						alreadyJoined = true;
 						result = eCompetitionEventResult.eCompetitionEventResult_OK;
@@ -487,6 +552,59 @@ ORDER BY e.fdKind
 			{
 				result = eCompetitionEventResult.eCompetitionEventResult_DBERROR;
 				Log.Error("usp_competitionEvent_partyJoin Error:{0}", ex2.Message);
+			}
+		}
+
+		/// <summary>
+		/// Resolves membership only when the persisted PartyType belongs to the active
+		/// Competition Event. UserCompetitionEventPartyInfo has no fdEventType column,
+		/// so the event scope is supplied through EssenCompetitionEventInfo.
+		/// </summary>
+		private static bool TryLoadExistingPartyForEvent(
+			int UserNum, int eventType, out int joinPartyType, out int SubPartyType)
+		{
+			return TryLoadExistingPartyForEvent(UserNum, eventType, out joinPartyType, out SubPartyType, out _);
+		}
+
+		private static bool TryLoadExistingPartyForEvent(
+			int UserNum, int eventType, out int joinPartyType, out int SubPartyType, out bool lookupSucceeded)
+		{
+			joinPartyType = 0;
+			SubPartyType = 0;
+			lookupSucceeded = false;
+			try
+			{
+				using MySqlConnection conn = new MySqlConnection(Conf.Connstr);
+				conn.Open();
+				using MySqlCommand cmd = new MySqlCommand(
+					"SELECT userParty.fdPartyType, IFNULL(userParty.fdSubPartyType,0) AS fdSubPartyType "
+					+ "FROM UserCompetitionEventPartyInfo AS userParty "
+					+ "INNER JOIN EssenCompetitionEventInfo AS eventInfo "
+					+ "ON eventInfo.fdPartyType = userParty.fdPartyType "
+					+ "WHERE userParty.fdUserNum=@u AND eventInfo.fdEventType=@eventType "
+					+ "ORDER BY userParty.fdJoinDateTime DESC LIMIT 1",
+					conn);
+				cmd.Parameters.AddWithValue("@u", UserNum);
+				cmd.Parameters.Add("@eventType", MySqlDbType.Int16).Value = eventType;
+				using MySqlDataReader reader = cmd.ExecuteReader();
+				lookupSucceeded = true;
+				if (!reader.Read())
+				{
+					return false;
+				}
+				joinPartyType = Convert.ToInt32(reader["fdPartyType"]);
+				SubPartyType = Convert.ToInt32(reader["fdSubPartyType"]);
+				if (SubPartyType <= 0)
+				{
+					SubPartyType = EnsureDefaultSubParty(joinPartyType);
+				}
+				return true;
+			}
+			catch (Exception ex)
+			{
+				lookupSucceeded = false;
+				Log.Error("TryLoadExistingPartyForEvent Error:{0}", ex.Message);
+				return false;
 			}
 		}
 
@@ -558,6 +676,13 @@ ORDER BY e.fdKind
 
 		private static void competitionEvent_partyUserInfo(int UserNum, out int SubPartyType, out List<CompetitionPartyUserInfo> CompetitionPartyInfo)
 		{
+			competitionEvent_partyUserInfo(UserNum, 0, 0, out SubPartyType, out CompetitionPartyInfo);
+		}
+
+		private static void competitionEvent_partyUserInfo(
+			int UserNum, int preferredPartyType, int activeEventType,
+			out int SubPartyType, out List<CompetitionPartyUserInfo> CompetitionPartyInfo)
+		{
 			SubPartyType = 0;
 			CompetitionPartyInfo = new List<CompetitionPartyUserInfo>();
 			try
@@ -572,15 +697,26 @@ ORDER BY e.fdKind
 				using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader();
 				while (mySqlDataReader.Read())
 				{
+					int rowPartyType = Convert.ToInt32(mySqlDataReader["partyType"]);
+					int rowEventType = Convert.ToInt32(mySqlDataReader["eventType"]);
+					int rowSubPartyType = Convert.ToInt32(mySqlDataReader["SubPartyType"]);
 					CompetitionPartyUserInfo item = new CompetitionPartyUserInfo
 					{
 						point = Convert.ToInt32(mySqlDataReader["point"]),
 						accPoint = Convert.ToInt32(mySqlDataReader["accPoint"]),
 						rewardLevel = Convert.ToByte(mySqlDataReader["rewardLevel"]),
-						eventType = Convert.ToByte(mySqlDataReader["eventType"]),
+						eventType = Convert.ToByte(rowEventType),
 						ReceivedSeasonPassRewardLevel = Convert.ToByte(mySqlDataReader["ReceivedSeasonPassRewardLevel"])
 					};
-					SubPartyType = Convert.ToInt32(mySqlDataReader["SubPartyType"]);
+
+					// Preserve every event row for the Client collection, but resolve
+					// the ACK header SubPartyType only from the active party/event row.
+					if (activeEventType <= 0 ||
+						(rowEventType == activeEventType &&
+							(preferredPartyType <= 0 || rowPartyType == preferredPartyType)))
+					{
+						SubPartyType = rowSubPartyType;
+					}
 					CompetitionPartyInfo.Add(item);
 				}
 			}
