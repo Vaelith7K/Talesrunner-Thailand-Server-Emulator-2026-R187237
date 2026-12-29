@@ -15,6 +15,7 @@ const opcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R188607Opco
 const partyUserAck = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs');
 const partyUserRow = read('AgentServer/AgentServer.Packet.Send/CompetitionPartyUserInfo.cs');
 const pairReport = read('reports/R188607/G01_Atelier_ItemPoint_Startup_Load_and_First_Runtime_Use_2026-12-30.md');
+const inventoryDiagnostic = read('database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql');
 const rawRequests = [1150, 1739, 1224];
 const serverAckNames = [
   'eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK',
@@ -66,6 +67,10 @@ ok(partyUserRow.includes('public byte eventType;') && partyUserRow.includes('pub
    'server party-user row carries eventType, point and accPoint as separate fields');
 ok(pairReport.includes('Raw327 PartyUserInfo ACK proves EventType-keyed personal point pair') && pairReport.includes('useCompetitionEvent') && pairReport.includes('fdAccPoint'),
    'report records raw327 EventType-keyed personal point pair proof');
+ok(pairReport.includes('CActiveItems.useItem') && pairReport.includes('raw2064') && inventoryDiagnostic.includes('READ ONLY'),
+   'inventory consumption gap and read-only DB diagnostic are documented');
+ok(inventoryDiagnostic.includes('tblAvatarItemDesc') && inventoryDiagnostic.includes('tblAvatarUserCharacter') && inventoryDiagnostic.includes('usp_deleteUserItemList'),
+   'diagnostic checks exact potion descriptors, both inventory stores and existing delete routine');
 
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
 console.log('INFO: raw 1150 body is statically two Int32 fields (second is 1); ItemNum is confirmed, raw 1739/1224 bodies, ACKs and score persistence remain pending.');
