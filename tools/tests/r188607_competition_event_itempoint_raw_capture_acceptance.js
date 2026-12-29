@@ -74,7 +74,7 @@ ok(pairReport.includes('CActiveItems.useItem') && pairReport.includes('raw2064')
    'inventory consumption gap and read-only DB diagnostic are documented');
 ok(inventoryDiagnostic.includes('tblAvatarItemDesc') && inventoryDiagnostic.includes('tblAvatarUserCharacter') && inventoryDiagnostic.includes('usp_deleteUserItemList'),
    'diagnostic checks exact potion descriptors, both inventory stores and existing delete routine');
-ok(personalAddPointReport.includes('EventType 34') && personalAddPointReport.includes('personal') && personalAddPointReport.includes('does not consume inventory') && personalAddPointReport.includes('no team aggregate'),
+ok(personalAddPointReport.includes('EventType 34') && personalAddPointReport.includes('personal') && personalAddPointReport.includes('does not consume inventory') && personalAddPointReport.includes('must not be patched by adding 34 to a team aggregate list'),
    'EventType34 AddPoint crosswalk preserves the personal-only contract and blocks a non-atomic raw1150 shortcut');
 
 ok(opcodeTable.includes('new Entry("eServer_GET_AVATAR_ITEM_ONE_REQ", 542, 1324)'),
