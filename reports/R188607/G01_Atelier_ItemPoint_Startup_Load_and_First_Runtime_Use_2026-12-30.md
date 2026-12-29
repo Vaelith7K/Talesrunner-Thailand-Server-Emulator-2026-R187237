@@ -84,8 +84,21 @@ The R188607 native Client opcode-name table and the live branch's broad RX/TX ma
 | 472 | `eServer_COMPETITION_EVENT_CONTRIBUTE_ITEM_LIST_ACK` | none |
 | 1224 | `eServer_COMPETITION_EVENT_ACC_TEAMPOINT_REQ` | none |
 
-`AgentServer.Network.Connection.ClientConnection.HandleReceived` reads the original Client value into `wire`, resolves it into `num`, and already supports profile-guarded raw interception before `switch ((Opcodes)num)`. The new `CompetitionEventItemPointR188607Handle` uses that established pattern for raw 1150, 1739 and 1224. It captures the complete decrypted frame and frame/body sizes, then returns without ACK, stored-procedure call, reward mutation, or point update. The request field layout remains opaque.
+`AgentServer.Network.Connection.ClientConnection.HandleReceived` reads the original Client value into `wire`, resolves it into `num`, and already supports profile-guarded raw interception before `switch ((Opcodes)num)`. The new `CompetitionEventItemPointR188607Handle` uses that established pattern for raw 1150, 1739 and 1224. It captures the complete decrypted frame and frame/body sizes, then returns without ACK, stored-procedure call, reward mutation, or point update. Raw 1150 now has a statically proven 8-byte two-DWORD request body; the semantic identity of DWORD0 remains unresolved. Raw 1739 and 1224 bodies remain opaque.
 
 The `ACC_TEAMPOINT_REQ` packet is captured only as an unclassified named request; it is not interpreted as an Atelier team score. Atelier remains a personal-score event, and no team aggregate logic or DB changes were introduced.
 
-Build, client traffic and payload decoding have not yet been verified. The static acceptance script is added but was not executed in this GitHub-only edit session.
+Build and live client traffic have not been verified. Raw 1150's sender layout is statically decoded; the static acceptance script is added but was not executed in this GitHub-only edit session.
+## 8. Raw 1150 sender and verified body layout
+
+Static disassembly of the Client executable identifies a sender for the raw `0x047E` / 1150 request:
+
+- Builder `0x14070DA90` calls packet-header helper `0x1406BB240` with `EDX=0x47E`.
+- The builder serializes the saved incoming `EDX` value as the first DWORD of the body, advances the output pointer by 4, then serializes a second DWORD with literal value `1`. It sends through `0x1406E8F90`.
+- The single direct caller found is wrapper `0x140F23050`. It rejects `EDX <= 0`, saves the positive value, obtains the send context via `0x14003B050`, then passes that saved value as `EDX` to `0x14070DA90`.
+- Therefore the statically established body contract for raw 1150 is exactly 8 bytes: `Int32 arg0` (positive caller-supplied value; semantic identity not yet proven) followed by `Int32 1`. It is not yet safe to rename `arg0` as `ItemNum` or a quantity without resolving the UI callback's data source.
+- Registration initializer near `0x14074BF4F–0x14074BF6B` passes raw request `0x47E` alongside `0x4EA` (1258) and `0x517` (1303) to a registration helper. This corroborates the request/failure/success ID set, but the helper argument roles beyond the observed constants are not assigned here.
+
+The capture adapter now decodes and logs the two DWORDs for raw 1150 at offsets 2 and 6 (after the two-byte outer opcode), flags whether the packet matches the static eight-byte shape and second-field constant, and still preserves the full decrypted frame. Raw 1739 and 1224 remain opaque.
+
+Next Client trace: resolve how the positive value reaches wrapper `0x140F23050` (function-pointer/callback registrations reference it at `0x140F1D6E2`, `0x1412BFC92`, and `0x141349130`) and whether the originating value is sourced from the ItemPoint table's `fdItemNum` field.
