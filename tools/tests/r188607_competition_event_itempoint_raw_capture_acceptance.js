@@ -14,6 +14,7 @@ const txBroad = read('protocol-maps/R188607/agent_tx_broad.tsv');
 const opcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const partyUserAck = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs');
 const partyUserRow = read('AgentServer/AgentServer.Packet.Send/CompetitionPartyUserInfo.cs');
+const pairReport = read('reports/R188607/G01_Atelier_ItemPoint_Startup_Load_and_First_Runtime_Use_2026-12-30.md');
 const rawRequests = [1150, 1739, 1224];
 const serverAckNames = [
   'eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK',
@@ -63,7 +64,8 @@ ok(partyUserAck.includes('ns.Write(item.eventType);') && partyUserAck.includes('
    'raw327 row serializer orders EventType, personal point and personal accumulated point');
 ok(partyUserRow.includes('public byte eventType;') && partyUserRow.includes('public int point;') && partyUserRow.includes('public int accPoint;'),
    'server party-user row carries eventType, point and accPoint as separate fields');
-ok(reportHasRaw327Contract, 'report records raw327/EventType keyed pair proof');
+ok(pairReport.includes('Raw327 PartyUserInfo ACK proves EventType-keyed personal point pair') && pairReport.includes('useCompetitionEvent') && pairReport.includes('fdAccPoint'),
+   'report records raw327 EventType-keyed personal point pair proof');
 
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
 console.log('INFO: raw 1150 body is statically two Int32 fields (second is 1); ItemNum is confirmed, raw 1739/1224 bodies, ACKs and score persistence remain pending.');
