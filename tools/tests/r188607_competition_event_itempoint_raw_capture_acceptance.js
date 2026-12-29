@@ -11,7 +11,13 @@ const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnec
 const project = read('AgentServer/AgentServer.csproj');
 const rxBroad = read('protocol-maps/R188607/agent_rx_broad.tsv');
 const txBroad = read('protocol-maps/R188607/agent_tx_broad.tsv');
+const opcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const rawRequests = [1150, 1739, 1224];
+const serverAckNames = [
+  'eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK',
+  'eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_FAILEDACK',
+  'eServer_COMPETITION_EVENT_CONTRIBUTE_ITEM_LIST_ACK'
+];
 
 ok(handler.includes('rawOpcode == PointAddUseItemRequest') && handler.includes('rawOpcode == ContributeItemListRequest') && handler.includes('rawOpcode == AccTeamPointRequest'),
    'adapter explicitly lists the three source-table raw request IDs');
@@ -36,9 +42,13 @@ ok(project.includes('AgentServer.Packet\\CompetitionEventItemPointR188607Handle.
    'new adapter is included in the explicit .NET Framework project compile list');
 for (const raw of rawRequests) {
   const rxRows = rxBroad.split(/\r?\n/).filter(line => line.split('\t')[0] === String(raw));
-  const txRows = txBroad.split(/\r?\n/).filter(line => line.split('\t')[0] === String(raw));
+  const tableRows = opcodeTable.split(/\r?\n/).filter(line => line.includes('new Entry(') && new RegExp(',\\s*'+raw+',').test(line));
   ok(rxRows.length === 0, 'raw '+raw+' remains outside the broad RX translation map and is handled before logical dispatch');
-  ok(txRows.length === 0, 'raw '+raw+' is not misused as an outbound logical opcode mapping');
+  ok(tableRows.length === 0, 'raw '+raw+' has no entry in the legacy logical-handler translation table');
+}
+for (const name of serverAckNames) {
+  ok(!opcodeTable.includes('"'+name+'"'), name+' has no legacy-handler alias in the R188607 table');
+  ok(!txBroad.split(/\r?\n/).some(line => line.endsWith('\t'+name)), name+' has no outbound TX mapping yet');
 }
 
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
