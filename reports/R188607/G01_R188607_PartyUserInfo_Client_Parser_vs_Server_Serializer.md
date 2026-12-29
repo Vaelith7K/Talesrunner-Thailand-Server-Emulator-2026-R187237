@@ -978,3 +978,48 @@ Next:
 4. Continue requesting live PartyUserInfo stored-procedure body/results; do not modify serializer or database until the actual row-to-wire schema is established.
 
 No Server source, SQL/DB or Client resource was changed. No Release build, live DB query, Server startup or live Client test was performed.
+
+
+## 21. D60+0 root-map writer audit (2026-12-29)
+
+Client artifact: Library `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. The materialized binary was hashed again in this pass and matches the artifact used for the earlier disassembly. This section is static executable analysis; it is not a runtime memory capture.
+
+### 21.1 D60 lifecycle and root-map identity
+
+- The Mission dispatcher singleton at `0x142B648D0` initializes the D60 context at `0x141722280`; the allocation size is `0xD60`, followed by the constructor call at `0x1417222F6` to `0x14172C210`.
+- In the constructor, D60+0x00 receives the ordered-map sentinel/head. D60+0x10 receives the dispatcher pointer (`0x142B648D0`); it is a backpointer, not a second index. ResourceContext is reached through dispatcher+0x08.
+- A whole-.text direct E8 callsite scan found one direct constructor call to `0x14172C210` at `0x1417222F6`. This describes the statically observed singleton construction path; it does not exclude indirect construction or a different installed binary.
+
+### 21.2 Root insertion path found
+
+- Generic outer dispatcher operation 9 reaches `0x14172C8A0` from the switch case at `0x141722A0B–0x141722A27`; the direct callsite is `0x141722A27`.
+- C8A0 receives D60 in RCX and GroupNum in EDX (`mov rsi,rcx`, `mov ebx,edx`). It follows D60+0x10 to the dispatcher, then dispatcher+0x08 to ResourceContext; looks up GroupNum in the primary ConditionGroup map at ResourceContext+0x00; reads the retained row's DWORD at +0x08 (fdType); and uses that value as the key in the D60+0x00 root map.
+- If the key is absent, C8A0 allocates the root node, writes the fdType key at node+0x20, and inserts it through `0x14002A880` at `0x14172CAE0` with RCX=D60. It then attaches/updates the GroupNum-specific data under that root.
+- A scan of all direct E8 relative calls across the Client .text found exactly one direct call to `0x14172C8A0`: `0x141722A27`. Within this statically traced direct-call route, Type-9/C8A0 is the only direct root-creation path found.
+
+### 21.3 Similar tree insertions that are not D60+0 root writers
+
+- The insertion at `0x14172D025` belongs to the adjacent handler `0x14172CEA0`. It first advances the D60 pointer to D60+0xD20 (`lea r14,[r14+0xD20]`) and passes that member as RCX to the generic tree insertion helper. It therefore updates the separate +0xD20 map, not the root map at +0x00.
+- The insertion at `0x14172D6C0` is inside D050 and uses RCX=D60+0xD50. That is the replay map, not the root map. Its key is the incoming ID and its value includes the derived record/vector data.
+- The additional local-tree insertions around `0x141733058` use a stack-local tree (`lea rcx,[rbp-0x29]`); they do not pass D60 as the root-map container. The `0x1417334D1` insertion is likewise into the temporary map supplied by its caller after looking up an existing root; it is not a new D60+0x00 root insertion.
+- These distinctions close the previously suspicious direct helper sites; they do not prove that every indirect function-pointer or memory-copy operation in every execution path is impossible.
+
+### 21.4 D050 root-miss behavior is not a total no-op
+
+- D050 `0x14172D050` searches the ordered map at D60+0x00 using the incoming PartyUserInfo ID. If the root lookup fails, control branches to `0x14172D4DB`, bypassing the root-specific child/dependency loop beginning at `0x14172D190`.
+- The root-miss path still handles other accumulated temporary data. When the relevant temporary vector is non-empty, it builds a message and calls the outer dispatcher `0x1417224E0` with operation 15. When a replay vector is available, it inserts an entry keyed by the incoming ID into D60+0xD50 at `0x14172D6C0`.
+- The existing replay route `0x14172D8D0` later emits type 16 into the separate dispatcher+0x18 state context. Consequently the accurate statement is: **a missing root skips that ID's root-specific dependency traversal, but does not prove that the full D050 call has no side effects or that no other operation/replay is emitted.**
+
+### 21.5 Updated conclusion and proof boundary
+
+For the current Research ConditionGroup blob `153ac214aa96134edf33c6b3d32bf4758f303804`, fdType 28 appears in nine secondary rows and in zero retained primary GroupNum rows. Since C8A0 derives its D60 root key only from the retained primary row, the traced Type-9 path cannot create root 28 from this resource. The whole-.text direct-call scan and the candidate helper-site checks found no alternate direct D60+0 root writer.
+
+This strengthens the static fdType-28 mismatch candidate, but it does **not** prove that the live Atelier Event Map is blank because of this condition. Still unverified: the exact installed Mission resource revision, whether the relevant Type10/B4B0 dependency messages are emitted in the affected session, actual runtime D60 roots, and whether the UI depends on this particular root. The D60 root map is Client-local memory; adding a speculative Server DB row or changing the PartyUserInfo serializer cannot by itself insert a missing Client root. Do not use old 2021 database rows as a substitute for this Client resource path.
+
+Next:
+1. Trace the Type10 → B4B0 → operation-9 producer for the ConditionGroup groups 3691–3699 and verify which GroupNum messages are actually generated for the relevant session; retain the distinction between a GroupNum input and the fdType-derived root key.
+2. Verify the installed Client Mission/ConditionGroup resource identity against the Research blob before any live-runtime conclusion.
+3. Continue PartyUserInfo wire/DB contract work separately: establish nested row semantics and footer/second-collection field meanings before replacing the flat populated serializer or designing new tables/procedures.
+4. Keep the optional CTRLobbyUI listener and the raw599/raw302 Client ACK work as separate G01 questions; do not connect them to this root-map issue without an observed call/data-flow edge.
+
+No production C#, SQL/DB, or Client resource was changed. No build, Server startup, live DB query, runtime memory capture, or live Client test was performed.

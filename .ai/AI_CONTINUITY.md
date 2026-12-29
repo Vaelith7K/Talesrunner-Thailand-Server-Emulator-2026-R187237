@@ -1220,3 +1220,12 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Current Research ConditionGroup blob: fdType27 has 9 primary groups; fdType28 appears in 9 secondary rows and has no primary group row (all groups primary fdType27); fdType48 has 16 primary groups; fdType93 has 19. Therefore Type9/C8A0 cannot create root28 from the current shipped table.
 - This suggests PartyUserInfo (28,1) increments a counter but misses root28's dependent update unless another writer or different installed resource creates it. Not yet a live Client/blank-Map diagnosis.
 - Next: audit alternate D60+0 writers, root-miss outcome, installed resource hash and live SP rows. No serializer/DB patch or build/client test.
+
+
+## 2026-12-29 — PartyUserInfo D60+0 alternate-writer audit closed
+
+- Revalidated the exact Client EXE SHA-256. D60 is allocated once by the Mission dispatcher singleton; D60+0x00 is its root map, D60+0x10 is the dispatcher backpointer.
+- Type9 -> `0x14172C8A0` is the only direct root-creation callsite found in the full .text direct-call scan. The similar helper insertions at `0x14172D025` and `0x14172D6C0` are into D60+0xD20 and D60+0xD50 respectively; other checked sites use temporary maps.
+- D050 root miss bypasses the root-specific dependency loop but may still emit operation15 and populate the D60+0xD50 replay map; later type16 replay is separate.
+- The current Research ConditionGroup resource has zero retained primary fdType28 groups, so Type9/C8A0 cannot create root28 from that resource. This remains a static Client-resource mismatch candidate, not proof of the live Atelier page failure.
+- Next: trace Type10/B4B0 operation9 GroupNum production for groups 3691–3699, verify installed resource identity, and continue PartyUserInfo nested field/DB contract analysis without speculative serializer/DB changes. No production source, SQL/DB, resource, build or live Client test was changed/performed.

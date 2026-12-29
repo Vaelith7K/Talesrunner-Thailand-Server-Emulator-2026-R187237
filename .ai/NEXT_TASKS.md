@@ -1,8 +1,17 @@
 # ACTIVE NEXT TASKS — R188607
 
-Last consolidated: 2026-12-25
+Last consolidated: 2026-12-29
 Canonical scope authority: `.ai/WORK_REGISTRY.md`
 Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`
+
+## Latest G01 frontier — PartyUserInfo D60 root-map audit (2026-12-29)
+
+- Focused report: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md` §21.
+- Client executable SHA-256 revalidated: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- D60+0 root creation is statically traced through Type9 -> `0x14172C8A0`; full .text direct-call scan found one direct caller at `0x141722A27`. The other suspicious inserts target D60+0xD20 or D60+0xD50, or local/caller-supplied temporary maps.
+- D050 root miss skips root-specific child traversal, but may still emit operation15 and populate D60+0xD50 for later type16 replay. Do not characterize the path as a total no-op.
+- The current Research ConditionGroup table contains nine fdType28 rows but zero retained primary rows; Type9/C8A0 therefore cannot derive a root28 from this resource. This is static evidence only; installed resource identity, live D60 roots and Atelier UI dependency remain unproven.
+- **Next:** follow Type10 -> B4B0 -> operation9 GroupNum production for groups 3691–3699; verify installed Mission resource identity; separately establish PartyUserInfo nested row/footer semantics before any populated serializer or new DB schema change. Do not seed old 2021 rows or infer that a DB edit can create Client-local D60 state.
 
 ## Active execution: G01 — Lobby Event ONLY
 
