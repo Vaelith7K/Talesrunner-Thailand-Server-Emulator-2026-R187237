@@ -57,6 +57,11 @@ ok(login.includes('traceR188607Gate') && login.includes('TryLoadExistingPartyFor
    'R188607 login provenance lookup must be event-scoped');
 ok(login.includes(': TryLoadExistingParty(account.UserNum'),
    'legacy profile login lookup must remain');
+ok(login.includes('account.PartyType = persistedPartyApplied ? (short)party : (short)0;') &&
+   login.includes('account.SubPartyType = persistedPartyApplied ? sub : 0;'),
+   'R188607 login must clear login-carried state when there is no active-event membership');
+ok(login.includes('else if (persistedPartyApplied)') && login.includes('EnsureDefaultSubParty(party)'),
+   'legacy login default-SubParty behavior must remain profile-isolated');
 
 const replayStart=handler.indexOf('public static void SendAlreadyJoinedAtLogin');
 const replayEnd=handler.indexOf('public static void Handle_TodayGameInfo',replayStart);
