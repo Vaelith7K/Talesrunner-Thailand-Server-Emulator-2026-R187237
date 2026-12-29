@@ -792,6 +792,7 @@
     <Compile Include="AgentServer.Packet\CommandHandle.cs" />
     <Compile Include="AgentServer.Packet\CommunityHandle.cs" />
     <Compile Include="AgentServer.Packet\CompetitionEventHandle.cs" />
+    <Compile Include="AgentServer.Packet\CompetitionEventItemPointR188607Handle.cs" />
     <Compile Include="AgentServer.Packet\CoupleHandle.cs" />
     <Compile Include="AgentServer.Packet\CRankListData.cs" />
     <Compile Include="AgentServer.Packet\CubeHandle.cs" />
