@@ -34,6 +34,8 @@ ok(scoped.includes('userParty.fdUserNum=@u'),
    'scoped lookup must remain user-specific');
 ok(scoped.includes('IFNULL(userParty.fdSubPartyType,0)'),
    'nullable persisted SubPartyType must normalize to zero');
+ok(!scoped.includes('EnsureDefaultSubParty(joinPartyType)'),
+   'event-scoped zero SubPartyType must not be replaced by a legacy PartyType-only mapping');
 
 const requestStart=handler.indexOf('public static void Handle_PartyUserInfo');
 const requestEnd=handler.indexOf('private static void TraceR188607Type47GateWrite',requestStart);
@@ -41,6 +43,10 @@ const request=handler.slice(requestStart,requestEnd);
 ok(request.includes('TryLoadExistingPartyForEvent(') &&
    request.includes('competitionEvent_partyUserInfo('),
    'R188607 PartyUserInfo request must use current-event membership and result selection');
+ok(request.includes('else {') &&
+   request.includes('partyType = 0;') &&
+   request.includes('currentAccount.PartyType = 0;'),
+   'R188607 PartyUserInfo request must clear stale party state when current-event membership is absent');
 ok(request.includes('currentAccount.SubPartyType = activeSubPartyType;'),
    'R188607 PartyUserInfo request must not reuse SubPartyType from a different event');
 
@@ -59,6 +65,8 @@ ok(replay.includes('competitionEvent_partyUserInfo(account.UserNum, account.Part
    'R188607 login replay must select SubPartyType from the active event/party row');
 ok(replay.includes('account.SubPartyType = sub;'),
    'login replay must overwrite stale SubPartyType, including with zero');
+ok(replay.includes('TryLoadExistingPartyForEvent(account.UserNum, activeEventType'),
+   'R188607 login replay must revalidate active-event membership before the ACK');
 
 const infoStart=handler.indexOf('private static void competitionEvent_partyUserInfo(int UserNum, out int SubPartyType');
 const infoEnd=handler.indexOf('private static void competitionEvent_partyInfo(',infoStart);
@@ -91,5 +99,6 @@ ok(serializer.includes('ns.Write((short)PartyType);') &&
    'PartyUserInfo wire serializer must remain untouched by this change');
 
 console.log('PASS: R188607 active-event PartyJoin and PartyUserInfo lookup scoping.');
+console.log('PASS: R188607 login, PartyUserInfo, and login replay reject stale cross-event PartyType state.');
 console.log('PASS: non-R188607 legacy lookup remains available.');
 console.log('INFO: this is a source-level acceptance test; it does not replace build or live DB/Client validation.');
