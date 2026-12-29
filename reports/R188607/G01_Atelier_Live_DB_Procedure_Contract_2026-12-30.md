@@ -170,3 +170,16 @@ This proves the rows are loaded into Client runtime data, rather than merely bei
 Current Client symbol evidence includes those three packet-name strings, along with the older generic PartyInfo/PointReward request names. The server-side `CompetitionEventHandle.cs` currently exposes `Handle_PointReward` and `Handle_TeamPointGathering`, but no dedicated handler named for ContributionItemList or AccTeamPoint. This is a search frontier, not yet proof of an unhandled request: the new Client may route its contribution through another packet family.
 
 Next exact RE targets: find read-side callsites for the resource map populated by `0x140CE2E40`; map the three stored fields back to ItemNum/Point/PartyType; find where `PartyType=148` and the four item IDs are used; then link that callsite to an outgoing packet/Server dispatch before changing `usp_competitionEvent_addPoint` or adding a new handler.
+
+## 12. User correction — Atelier points are personal, not team totals (2026-12-30)
+
+**Authoritative correction from the user:** 2025 Atelier EventType 34 does not divide participants into competing teams/factions. The ItemPoint values are **individual player points**, not team contribution points. Do not model PartyType 148/149 as two teams merely because the Type47 Gate accepts those numeric values; PartyType is an event membership/category discriminator here unless further Client proof establishes a different role.
+
+Consequences for the DB/Server contract:
+- The personal `UserCompetitionEventPartyInfo.fdPoint` / `fdAccPoint` path in `usp_competitionEvent_addPoint` is the relevant starting point for Atelier personal score. The missing EventType-34 team aggregate update is **not a defect for this event** and must not be patched as a team-score feature.
+- The four ItemPoint rows (PartyType 148; item IDs 132388/132394/132400/132406; 100/1000/10000/50000 points) should be traced to the personal-score request and persisted user row.
+- Do not add/seed `GameDataCompetitionEventInfo.fdPoint` or `GameDataCompetitionEventSubParty.fdAccPoint` as Atelier team totals unless later direct Client evidence contradicts the user's clarification.
+- The generic `fdGroup`/team-vs-personal behavior in the old PointReward procedure must not be presumed to describe Atelier. Trace the Type47 UI's actual score/reward consumer; personal point thresholds, if any, still require Client resource or code proof.
+- PartyType 149 remains a Client Gate-accepted value but its exact purpose/availability is not established by the PartyType-148 ItemPoint rows. Do not call it a second team.
+
+This correction supersedes earlier wording in this report and `.ai` notes that described an Atelier team aggregate, team points, two teams, or a need for another team-point producer. Those statements were an incorrect interpretation of the generic legacy DB procedure, not a Client-backed Atelier requirement.
