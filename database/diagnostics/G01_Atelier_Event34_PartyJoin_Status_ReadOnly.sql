@@ -79,3 +79,28 @@ WHERE fdKey IN (
  'DBServerDayForCompetitionUserPercentResetTerm'
 )
 ORDER BY fdKey;
+
+-- H) Find the actual DB-side producers that call the legacy addPoint routine.
+-- This is read-only and intentionally searches routine/trigger/event definitions
+-- instead of assuming that an item-point resource row is itself an award path.
+SELECT ROUTINE_SCHEMA, ROUTINE_NAME, ROUTINE_TYPE
+FROM INFORMATION_SCHEMA.ROUTINES
+WHERE ROUTINE_SCHEMA=DATABASE()
+  AND ROUTINE_DEFINITION LIKE '%usp_competitionEvent_addPoint%'
+ORDER BY ROUTINE_TYPE,ROUTINE_NAME;
+
+SELECT TRIGGER_SCHEMA, TRIGGER_NAME, EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION
+FROM INFORMATION_SCHEMA.TRIGGERS
+WHERE TRIGGER_SCHEMA=DATABASE()
+  AND ACTION_STATEMENT LIKE '%usp_competitionEvent_addPoint%'
+ORDER BY EVENT_OBJECT_TABLE,TRIGGER_NAME;
+
+SELECT EVENT_SCHEMA, EVENT_NAME, STATUS
+FROM INFORMATION_SCHEMA.EVENTS
+WHERE EVENT_SCHEMA=DATABASE()
+  AND EVENT_DEFINITION LIKE '%usp_competitionEvent_addPoint%'
+ORDER BY EVENT_NAME;
+
+-- I) Export the exact currently deployed routine body separately before preparing
+-- any migration. Do not recreate it from a partial report.
+--   SHOW CREATE PROCEDURE usp_competitionEvent_addPoint;
