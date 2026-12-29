@@ -135,12 +135,21 @@ namespace AgentServer.Packet
 
 			if (isR188607)
 			{
-				if (partyType <= 0 && TryLoadExistingPartyForEvent(
+				// The login-loaded PartyType is not sufficient for this new Client event:
+				// always re-resolve membership against the active EventType so an old
+				// event's PartyType cannot leak into the Atelier Type47 gate.
+				if (TryLoadExistingPartyForEvent(
 					currentAccount.UserNum, activeEventType, out int loadedParty, out int loadedSub))
 				{
 					partyType = loadedParty;
 					currentAccount.PartyType = (short)loadedParty;
 					currentAccount.SubPartyType = loadedSub;
+				}
+				else
+				{
+					partyType = 0;
+					currentAccount.PartyType = 0;
+					currentAccount.SubPartyType = 0;
 				}
 
 				competitionEvent_partyUserInfo(
@@ -215,10 +224,9 @@ namespace AgentServer.Packet
 				return;
 			}
 
-			// usp_login has already populated Account.PartyType. The persisted
-			// Competition Event row is an override only when a positive PartyType
-			// is returned; no row, lookup failure or a non-positive row preserves
-			// the usp_login value exactly as the old method did.
+			// R188607 uses the active EventType membership as the only source
+			// allowed to populate Type47 PartyType/SubPartyType. Legacy login fields
+			// may refer to a different event and must not cross the profile boundary.
 			short loginPartyType = account.PartyType;
 			int party = 0;
 			int sub = 0;
@@ -228,19 +236,32 @@ namespace AgentServer.Packet
 					out party, out sub, out persistedPartyLookupSucceeded)
 				: TryLoadExistingParty(account.UserNum, out party, out sub, out persistedPartyLookupSucceeded);
 			bool persistedPartyApplied = persistedPartyFound && party > 0;
-			if (persistedPartyApplied)
+
+			if (traceR188607Gate)
 			{
+				// No active-event row is the expected pre-join state. Zero is also a
+				// valid SubPartyType; do not synthesize a mapping from another event.
+				account.PartyType = persistedPartyApplied ? (short)party : (short)0;
+				account.SubPartyType = persistedPartyApplied ? sub : 0;
+			}
+			else if (persistedPartyApplied)
+			{
+				// Keep the old profile's PartyType and default-SubParty behavior.
 				account.PartyType = (short)party;
 				account.SubPartyType = sub > 0 ? sub : EnsureDefaultSubParty(party);
 			}
 
 			if (traceR188607Gate)
 			{
+				string source = persistedPartyApplied
+					? "UserCompetitionEventPartyInfo"
+					: (persistedPartyLookupSucceeded
+						? "no-active-event-membership-cleared"
+						: "active-event-lookup-failed-cleared");
 				Log.Information(
 					"R188607 Type47 PartyType resolution connectionId={ConnectionId} session={Session} user={UserNum} loginPartyType={LoginPartyType} persistedPartyLookupSucceeded={PersistedPartyLookupSucceeded} persistedPartyRowFound={PersistedPartyRowFound} persistedPartyType={PersistedPartyType} persistedPartyApplied={PersistedPartyApplied} effectivePartyType={EffectivePartyType} source={Source}",
 					connectionId, connectionSession, account.UserNum, loginPartyType, persistedPartyLookupSucceeded, persistedPartyFound,
-					persistedPartyFound ? party : 0, persistedPartyApplied, account.PartyType,
-					persistedPartyApplied ? "UserCompetitionEventPartyInfo" : "usp_login.partyType");
+					persistedPartyFound ? party : 0, persistedPartyApplied, account.PartyType, source);
 			}
 		}
 
@@ -255,20 +276,33 @@ namespace AgentServer.Packet
 			{
 				return;
 			}
+			bool isR188607 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
+			if (isR188607)
+			{
+				// Login replay is a separate Type47 writer; validate it against the
+				// active EventType even if Account.PartyType was populated earlier.
+				if (TryLoadExistingPartyForEvent(account.UserNum, activeEventType, out int activeParty, out int activeSub))
+				{
+					account.PartyType = (short)activeParty;
+					account.SubPartyType = activeSub;
+				}
+				else
+				{
+					account.PartyType = 0;
+					account.SubPartyType = 0;
+					Log.Information(
+						"R188607 Type47 gate context queued connectionId={ConnectionId} session={Session} user={UserNum} effectivePartyType=0 partyUserInfoSent=false reason=no-active-event-membership",
+						Client.ConnectionId, Client.session, account.UserNum);
+					return;
+				}
+			}
 			if (account.PartyType <= 0)
 			{
-				if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
-				{
-					Log.Information(
-						"R188607 Type47 gate context queued connectionId={ConnectionId} session={Session} user={UserNum} effectivePartyType={PartyType} partyUserInfoSent=false reason=effective-partyType-not-positive",
-						Client.ConnectionId, Client.session, account.UserNum, account.PartyType);
-				}
 				return;
 			}
 			int sub;
 			List<CompetitionPartyUserInfo> info;
-			bool isR188607 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
-			int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
 			if (isR188607)
 			{
 				competitionEvent_partyUserInfo(account.UserNum, account.PartyType, activeEventType, out sub, out info);
@@ -596,11 +630,9 @@ ORDER BY e.fdKind
 					return false;
 				}
 				joinPartyType = Convert.ToInt32(reader["fdPartyType"]);
+				// Event-scoped membership is authoritative. Zero means no SubParty;
+				// do not borrow a PartyType-only mapping from a different event.
 				SubPartyType = Convert.ToInt32(reader["fdSubPartyType"]);
-				if (SubPartyType <= 0)
-				{
-					SubPartyType = EnsureDefaultSubParty(joinPartyType);
-				}
 				return true;
 			}
 			catch (Exception ex)
