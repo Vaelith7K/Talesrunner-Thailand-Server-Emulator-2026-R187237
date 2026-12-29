@@ -142,20 +142,65 @@ The Client validates that `(ItemNum, current PartyType)` exists in its local Ite
 
 | Order | Width | Parser local | Semantic status |
 |---:|---:|---|---|
-| 1 | 4 bytes | `[rbp-0x31]` | DWORD0; business meaning unresolved |
-| 2 | 4 bytes | `[rbp-0x21]` | DWORD1; business meaning unresolved |
-| 3 | 4 bytes | `[rbp-0x2D]` | DWORD2; passed into GET_AVATAR_ITEM_ONE_REQ |
-| 4 | 1 byte | `[rbp-0x59]` | status selector |
+| 1 | 4 bytes | `[rbp-0x31]` | `pointDelta`; added to the active EventType's personal `fdPoint` pair slot (+0) |
+| 2 | 4 bytes | `[rbp-0x21]` | `accPointDelta`; added to the active EventType's personal `fdAccPoint` pair slot (+4) |
+| 3 | 4 bytes | `[rbp-0x2D]` | `InventoryRefreshItemArg`; passed into raw 542 `GET_AVATAR_ITEM_ONE_REQ` |
+| 4 | 1 byte | `[rbp-0x59]` | status selector; branch meaning remains unassigned |
 
 The parser uses read helper `0x1402DF230` for each field. No packet sample has yet confirmed this body at runtime; 13 bytes is the static receive-parser read contract.
 
 ### Status branches observed
 
-- `status == 4`: branch begins at `0x14079E818`. An indirect helper call at IAT slot `0x141C67320` follows string construction/lookup and yields opaque key `EBX`. At `0x14079EA52–0x14079EAB5`, the parser finds/creates a keyed pair record in the response object's `+0x96F0` store, adds DWORD0 to pair slot +0 and DWORD1 to pair slot +4, then calls `0x140721370` with DWORD2. It next invokes the response object's vtable slot `+0x21B8` with DWORD0.
-- `status == 0`: branch starts at `0x14079EADA`. A key derived through the string path is used with helper `0x1407DAEA0`; that helper adds DWORD0 to both DWORD slots of a keyed pair in the response object's `+0x96F0` store. The parser then sends raw 1280 (`eServer_COMPETITION_EVENT_PARTY_INFO_REQ`, no body) via `0x14070D970`, calls `0x140721370` with DWORD2, and invokes vtable slot `+0x21B0` with DWORD0.
-- Other status values call a virtual method at vtable slot `+0x21C0` and return.
-- `0x140721370` constructs raw 542 (`eServer_GET_AVATAR_ITEM_ONE_REQ`) and serializes the supplied DWORD2 as its 4-byte body. This proves the third ACK DWORD is passed as the avatar-item request argument; it is strongly consistent with the consumed ItemNum but should remain labelled `AvatarItemOneArg` until a runtime sample or an explicit register/dataflow comparison closes that semantic identity.
+- The pair-store key is now resolved: the parser looks up the Client setting string `useCompetitionEvent` through IAT helper `0x141C67320` (string VA `0x141CD8B38`). The resulting integer is the event key; for Atelier it is EventType `34`, not PartyType or SubPartyType.
+- `status == 4`: branch begins at `0x14079E818`. At `0x14079EA52–0x14079EAB5`, the parser finds/creates a pair record in the response object's `+0x96F0` store and adds DWORD0 to pair slot +0 (personal `point`/`fdPoint`) and DWORD1 to pair slot +4 (personal `accPoint`/`fdAccPoint`). It then calls `0x140721370` with DWORD2 and invokes the response object's vtable slot `+0x21B8` with DWORD0.
+- `status == 0`: branch starts at `0x14079EADA`. Helper `0x1407DAEA0` adds DWORD0 to both DWORD slots of the EventType-keyed pair: personal `fdPoint += DWORD0` and personal `fdAccPoint += DWORD0`. The parser then sends raw 1280 (`eServer_COMPETITION_EVENT_PARTY_INFO_REQ`, no body) via `0x14070D970`, calls `0x140721370` with DWORD2, and invokes vtable slot `+0x21B0` with DWORD0.
+- Other status values call a virtual method at vtable slot `+0x21C0` and return. The business names/conditions represented by status 0 and status 4 are still unknown; only their pair-store arithmetic is proven.
+- `0x140721370` constructs raw 542 (`eServer_GET_AVATAR_ITEM_ONE_REQ`) and serializes DWORD2 as its 4-byte body. The Server route calls `ItemHandle.Handle_GetAvatarItemOne`, which loads an inventory item record and emits `GET_AVATAR_ITEM_ONE_ACK`; this is an inventory refresh path, not proof that an item was consumed or deleted. Keep the semantic label `InventoryRefreshItemArg` until a runtime sample/dataflow confirms whether it equals request ItemNum.
 
 ### Current proof boundary
 
-The Client success-ACK parser reveals a pair-store update and refresh behavior, but DWORD0/DWORD1 are not yet named `point`/`accPoint`, the `+0x96F0` key is not yet identified as a PartyType or event type, and status 0/4 business meanings remain unassigned. Do not implement SQL updates by mapping these fields to `fdPoint/fdAccPoint` yet. The Server still needs to validate raw 1150's ItemNum against the active EventType34 PartyType configuration and apply the authoritative personal score; no team aggregate path is involved.
+The pair-store key and pair-field meanings are now established by an independent initialization path (raw327 PartyUserInfo ACK; Section 11): `useCompetitionEvent` is the EventType key, DWORD0 is personal `point/fdPoint`, and DWORD1 is personal `accPoint/fdAccPoint`. Raw1303 status4 adds the two deltas independently; status0 adds DWORD0 to both. The business reason for each status remains unassigned, and DWORD2's exact relationship to request ItemNum remains open. Do not implement the award/consumption SQL path until raw1150 item-use validation, item deletion, and status selection have been traced. This remains personal score only; no team aggregate is involved.
+
+## 11. Raw327 PartyUserInfo ACK proves EventType-keyed personal point pair
+
+An independent initialization path establishes the pair-store's key and both field names; this closes the previous semantic ambiguity in Section 10.
+
+### Server TX contract
+
+- R188607 native Client wire table identifies raw 327 as `eServer_COMPETITION_EVENT_PARTY_USER_INFO_ACK`; `R188607OpcodeTable.cs` maps raw 327 to legacy logical 358 (`new Entry("eServer_COMPETITION_EVENT_PARTY_USER_INFO_ACK", 327, 358)`).
+- Server serializer `AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs` writes the successful response header as: result Int32 0, PartyType UInt16, SubPartyType UInt16, row count Int32.
+- Each user row is serialized in this exact order: `eventType` byte, `point` Int32, `accPoint` Int32, `rewardLevel` Int32, `ReceivedSeasonPassRewardLevel` Int32, trailing reserved Int32 0. `CompetitionPartyUserInfo` declares `eventType`, `point`, and `accPoint` as separate fields.
+- `CompetitionEventHandle.competitionEvent_partyUserInfo` maps the live stored-procedure columns `point` and `accPoint` into those correspondingly named fields. The supplied live DB contract says `usp_competitionEvent_partyUserInfo(userNum)` returns the personal row values from `UserCompetitionEventPartyInfo`.
+
+### Client RX consumer
+
+- Client receive dispatcher raw327 resolves through thunk `0x1406E3DDB` to parser `0x14079CC00`.
+- Parser reads PartyType and SubPartyType separately into connection state `[+0x9788]` and `[+0x978A]`. It then iterates event rows; the row's eventType byte is used as the key into the connection-owned pair store at `+0x96F0`, and the two following DWORDs are written to pair slots +0 and +4.
+- The same parser reads setting `useCompetitionEvent` through IAT helper `0x141C67320` (the Client string is at VA `0x141CD8B38`) and looks up that EventType key in the pair store. Thus the map key is the active EventType, not PartyType or SubPartyType.
+- The Type47 UI method at `0x14016E940` reads its EventType from object `+0x1E8` (the Type47 constructor writes `34` there), looks up the pair by this EventType, and consumes the first DWORD as the displayed point value. This connects the Type47 UI to the same `point` field carried in the raw327 PartyUserInfo row.
+
+### Semantic resolution for the raw1303 pair updates
+
+The field names in the Server serializer and the Client's raw327 parser independently match the pair-store layout. Therefore the raw1303 arithmetic in Section 10 is semantically:
+
+| ACK status | Pair +0 | Pair +4 |
+|---:|---|---|
+| 4 | personal `fdPoint += DWORD0` | personal `fdAccPoint += DWORD1` |
+| 0 | personal `fdPoint += DWORD0` | personal `fdAccPoint += DWORD0` |
+
+The business conditions associated with status 0 versus status 4 are not identified by these facts. Do not assume either status is success/failure, standard/potion, or count mode until the sender/Server contract establishes it.
+
+### DB alignment and implementation boundary
+
+- The live table `UserCompetitionEventPartyInfo` has personal `fdPoint` and `fdAccPoint` columns and no `fdEventType`; the event key is obtained by joining the row's PartyType to `EssenCompetitionEventInfo` and filtering EventType.
+- `usp_competitionEvent_addPoint(userNum,point)` is consistent with the status-0 Client arithmetic because it increments both personal `fdPoint` and `fdAccPoint` by the same delta. This is a candidate persistence helper, not yet proven as the raw1150 producer's intended Server routine.
+- For Atelier, the four ItemPoint config values are personal points for PartyType148: Item132388=100, 132394=1000, 132400=10000, 132406=50000; `fdAddSeasonPassPoint=false`. Do not add GameData/team aggregate updates.
+- No raw1150 DB mutation, stored-procedure modification, inventory deletion, or ACK serializer has been implemented. The capture adapter remains R188607-only and capture-only.
+
+## 12. Verification boundary for the raw327/raw1303 pair crosswalk
+
+- **Confirmed statically:** raw327 dispatcher/parser and eventType-keyed pair-store writes; raw1303 pair-store arithmetic/status branches; Type47 EventType34 pair reader.
+- **Confirmed from active Server source:** raw327 ACK serializer field order and semantic member names (`eventType`, `point`, `accPoint`); R188607 raw327→logical358 mapping; C# DB row mapping to `point`/`accPoint`.
+- **Correlated with user-supplied live DB contract:** `UserCompetitionEventPartyInfo.fdPoint/fdAccPoint` and `usp_competitionEvent_addPoint` personal-score path.
+- **Still unresolved:** raw1303 status business semantics; exact meaning of raw1150 DWORD1 literal 1; exact relationship between raw1303 DWORD2 and raw1150 ItemNum; the Server's authoritative item-consumption routine and duplicate/replay rules; raw1739/1224 semantics.
+- **Not performed:** Release build, Node acceptance-script execution, database mutation/test, AgentServer startup, raw packet capture, or live Client test.
