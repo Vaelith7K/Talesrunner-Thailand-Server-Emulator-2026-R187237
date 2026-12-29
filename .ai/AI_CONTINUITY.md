@@ -1229,3 +1229,11 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - D050 root miss bypasses the root-specific dependency loop but may still emit operation15 and populate the D60+0xD50 replay map; later type16 replay is separate.
 - The current Research ConditionGroup resource has zero retained primary fdType28 groups, so Type9/C8A0 cannot create root28 from that resource. This remains a static Client-resource mismatch candidate, not proof of the live Atelier page failure.
 - Next: trace Type10/B4B0 operation9 GroupNum production for groups 3691–3699, verify installed resource identity, and continue PartyUserInfo nested field/DB contract analysis without speculative serializer/DB changes. No production source, SQL/DB, resource, build or live Client test was changed/performed.
+
+
+## 2026-12-29 — Correction: fdType28 under Groups 3691–3699 is legacy Chaos War, not Atelier evidence
+
+- Research GroupList rows `2992..3000, mission70..78, group3691..3699`, GroupDesc labels and MissionInfo 70–78 identify these groups as contribution-point missions in the legacy Chaos War Zone, with 2021-01-01 start/end. Their ConditionGroup order is primary Type27, Type0, secondary Type28. A root28 is not required by this layout.
+- Accordingly, the §21 static absence of primary Type28 remains a correct structural observation, but **must not be presented as a likely cause of the 2025_atelier Event page blank**. Close this candidate unless a direct Atelier resource/call edge appears.
+- Type10 path correction: dispatcher case `0x141722A31–0x141722A4D` calls B280 with dispatcher+0x18 context; B4B0 builds GroupNum↔condition-key relations from row pointers. A separate B8F0 consumer sends outer op `0x15` (21). None is an alternate D60+0 root writer or a Type9/C8A0 call.
+- Next continuation: return to PartyUserInfo nested row/footer semantics and actual `2025_atelier` resource/call data. Do not keep spending G01 effort on legacy Groups 3691–3699. No code/DB/client asset changed or tested.

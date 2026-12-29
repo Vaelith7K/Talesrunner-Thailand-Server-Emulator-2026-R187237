@@ -5931,3 +5931,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - D050 root miss: branch `0x14172D4DB` skips the per-root loop at `0x14172D190`, but may still emit outer operation 15 via `0x1417224E0` and populate replay map D60+0xD50; later replay path emits type 16. Do not describe root miss as a total no-op.
 - Current Research ConditionGroup blob `153ac214aa96134edf33c6b3d32bf4758f303804` has nine fdType28 rows, all secondary; zero retained primary rows. Thus Type9/C8A0 cannot create root28 from this table. This strengthens the static candidate but is not a live blank-Atelier diagnosis.
 - Next: trace Type10/B4B0 -> operation9 GroupNum production for groups 3691–3699; verify installed Mission resource identity; separately finish PartyUserInfo nested row/footer semantics before any serializer or new DB schema work. No production C#, SQL/DB, Client resources, build or live Client test changed/performed.
+
+
+## 2026-12-29 — G01 root-28 candidate reclassified; Type10 context separated
+
+- Decoded Research GroupList UTF-8 and MissionInfo UTF-16LE; GroupList maps missions 70–78 to GroupNums 3691–3699. GroupDesc labels the groups as contribution-point acquisition for Chaos War maps. MissionInfo describes Chaos War participation and retains the 2021-01-01 window.
+- The nine ConditionGroup 3691–3699 rows are primary Type27, Type0, then secondary Type28 with contribution thresholds. Absence of primary Type28 is consistent with this layout and is not evidence Atelier requires a root28. Do not use this legacy mission family to explain the 2025_atelier blank Event page.
+- Corrected Type10 understanding: dispatcher case at 0x141722A31 calls B280 using dispatcher+0x18 context; B280 clones the condition aggregate and B4B0 builds GroupNum↔condition-key relations using stored row pointers. It is separate from D60 dispatcher+0x10 / Type9 C8A0. B8F0 is later invoked by a separate dispatcher branch and emits outer op0x15 (21); it is not Type9.
+- C8A0 direct root creation still has one direct caller at 0x141722A27. This remains static analysis only.
+- Next work must stop tracing groups 3691–3699 and return to PartyUserInfo nested row/footer contract plus Atelier-specific calls/resources. No C#, SQL/DB, Client resources, build or live Client test changed/performed.

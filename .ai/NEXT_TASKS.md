@@ -4,7 +4,15 @@ Last consolidated: 2026-12-29
 Canonical scope authority: `.ai/WORK_REGISTRY.md`
 Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`
 
-## Latest G01 frontier — PartyUserInfo D60 root-map audit (2026-12-29)
+## Latest G01 frontier — root-28 candidate closed; resume PartyUserInfo / Atelier-specific path (2026-12-29)
+
+- Focused report: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md` §§21–22.
+- The prior static finding remains: Type9 -> `0x14172C8A0` is the only direct D60+0 root-creation caller found, via `0x141722A27`. Similar inserts target D60+0xD20/+0xD50 or temporary maps.
+- **Correction:** ConditionGroup groups 3691–3699 link to Mission 70–78 and Chaos War contribution-point missions with 2021 time windows. Their Type28 rows are secondary under primary Type27. Do not treat missing primary Type28 as evidence the 2025_atelier Event Map needs root28.
+- Type10/B280/B4B0 uses the separate dispatcher+0x18 relation context; B4B0 builds GroupNum-to-condition links. B8F0 later dispatches op0x15 (21). This is not C8A0/Type9 or D60.
+- **Next:** stop tracing legacy groups 3691–3699. Resume PartyUserInfo nested row/footer semantics (without changing populated serializer until semantics are explicit) and trace only resource/call edges tied to `2025_atelier`. Avoid speculative DB seeds or mapping old 2021 mission rows into new Atelier tables.
+
+
 
 - Focused report: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md` §21.
 - Client executable SHA-256 revalidated: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.

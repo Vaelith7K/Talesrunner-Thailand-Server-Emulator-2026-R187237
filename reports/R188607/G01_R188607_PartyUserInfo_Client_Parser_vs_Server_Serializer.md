@@ -1023,3 +1023,46 @@ Next:
 4. Keep the optional CTRLobbyUI listener and the raw599/raw302 Client ACK work as separate G01 questions; do not connect them to this root-map issue without an observed call/data-flow edge.
 
 No production C#, SQL/DB, or Client resource was changed. No build, Server startup, live DB query, runtime memory capture, or live Client test was performed.
+
+
+## 22. Reclassification of fdType-28 / ConditionGroup 3691–3699 (2026-12-29)
+
+This section narrows the interpretation of §21. The prior static observation remains valid (the primary GroupNum lookup selects a retained primary row and reads its fdType), but the absence of primary fdType 28 in groups 3691–3699 is **not evidence that the R188607 Atelier Event Map needs a separate root 28**.
+
+### 22.1 Resource cross-check identifies a legacy Chaos War mission family
+
+The Research resource files were decoded using their actual encodings (ConditionGroup and GroupList UTF-8; MissionInfo UTF-16LE):
+
+- `essenmissionconditiongrouplist.txt` (blob `63760bde61c1836a1bbe0880357c5fddbc4286bb`) contains:
+  - `2992,70,3691`
+  - `2993,71,3692`
+  - `2994,72,3693`
+  - `2995,73,3694`
+  - `2996,74,3695`
+  - `2997,75,3696`
+  - `2998,76,3697`
+  - `2999,77,3698`
+  - `3000,78,3699`
+  These are `fdNum,fdMissionNum,fdGroupNum`; the GroupNum 3691–3699 is not the GroupList fdNum.
+- `essenmissionconditiongroupdesc.txt` (blob `d7e8c5b938f7d69339f04da4e0677497b8bd8d86`) labels 3691–3699 as contribution-point acquisition groups for nine Chaos War maps (Korean text).
+- `essenmissioninfo.txt` (blob `adcd2afaf3971d40261bd04ce7c2b0b61eef3851`) defines Mission 70–78 as joining the corresponding Chaos War maps. Their start/end fields are the legacy `2021-01-01 00:00:00` to `2021-01-01 23:59:59` window. Descriptions set contribution-point thresholds matching the ConditionGroup Type28 goals (1000/5000/5000/1000/2500/1000/1000/1000/2500).
+- In `essenmissionconditiongroup.txt` (blob `153ac214aa96134edf33c6b3d32bf4758f303804`), each group 3691–3699 is ordered as primary Type27, an intervening Type0 row, then secondary Type28. Type28 is therefore a child condition within these groups, not their primary row. A root keyed by the primary fdType27 is consistent with this layout; a separate primary fdType28 root is not required by these rows.
+
+These resource links identify a legacy Chaos War mission family, not the `2025_atelier` resource or a demonstrated dependency of the blank Atelier Event Map. The root-28 observation must not be used as the cause of the G01 Event page failure without a new direct evidence edge.
+
+### 22.2 Type10 / B4B0 is a separate relation context, not an alternate D60 root writer
+
+Further disassembly of the same Client EXE (SHA-256 unchanged: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) resolves a prior overstatement in the earlier Type10 note:
+
+- Dispatcher case at `0x141722A31–0x141722A4D` calls `0x14171B280` (B280) with the context pointer from `[dispatcher+0x18]` and the incoming DWORD from the packet. It does not pass D60 (`[dispatcher+0x10]`) and does not call C8A0.
+- B280 looks up the incoming condition key in that separate context's resource map, clones its 0x50-byte aggregate, then calls B4B0 (`0x14171B4B0`).
+- B4B0 calls CC30 (`0x14171CC30`) to extract each stored row pointer's DWORD at +0x04 (fdGroupNum), then constructs reciprocal associations in the +0x18 relation context: GroupNum keys are associated with the incoming condition key. It is an index/link builder; it does not directly dispatch Type9 or write D60+0x00.
+- A distinct dispatcher branch at `0x141722C38` later calls B8F0 (`0x14171B8F0`) against the +0x18 relation context. B8F0 emits the stored follow-up values through outer operation `0x15` (decimal 21) at `0x14171BA17`, then removes the processed relation entry. It is not the Type9/C8A0 path.
+- C8A0's sole direct E8 caller remains the Type9 switch case at `0x141722A27`; B280/B4B0 are not an alternate D60+0 root writer.
+
+### 22.3 Corrected proof boundary and next focus
+
+- **Ruled out as current G01 cause:** using the nine secondary Type28 rows under groups 3691–3699 to claim Atelier needs a root28; those rows map to Missions 70–78 / legacy Chaos War.
+- **Still established:** Type9/C8A0 creates D60 roots from the retained primary ConditionGroup row's fdType. The only direct C8A0 callsite found in the inspected .text is `0x141722A27`.
+- **Not established:** whether any installed `2025_atelier` Mission/resource record relies on a different primary Type/fdType; whether this mission path is used by the current Event page; and whether the live Event blank is caused by any D60 map condition.
+- Do not continue spending the next G01 batch tracing groups 3691–3699. Resume the PartyUserInfo Client wire/DB contract and the actual Atelier-specific call/data path. No Server C#, SQL/DB or Client resource was changed; no build, live DB query, runtime memory capture or live Client test was performed.
