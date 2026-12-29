@@ -145,7 +145,7 @@ The Client validates that `(ItemNum, current PartyType)` exists in its local Ite
 |---:|---:|---|---|
 | 1 | 4 bytes | `[rbp-0x31]` | `pointDelta`; added to the active EventType's personal `fdPoint` pair slot (+0) |
 | 2 | 4 bytes | `[rbp-0x21]` | `accPointDelta`; added to the active EventType's personal `fdAccPoint` pair slot (+4) |
-| 3 | 4 bytes | `[rbp-0x2D]` | `InventoryRefreshItemArg`; passed into raw 542 `GET_AVATAR_ITEM_ONE_REQ` |
+| 3 | 4 bytes | `[rbp-0x2D]` | `InventoryRefreshItemNum`; passed as the one-Int32 body of raw 542 `GET_AVATAR_ITEM_ONE_REQ` |
 | 4 | 1 byte | `[rbp-0x59]` | status selector; branch meaning remains unassigned |
 
 The parser uses read helper `0x1402DF230` for each field. No packet sample has yet confirmed this body at runtime; 13 bytes is the static receive-parser read contract.
@@ -156,7 +156,7 @@ The parser uses read helper `0x1402DF230` for each field. No packet sample has y
 - `status == 4`: branch begins at `0x14079E818`. At `0x14079EA52–0x14079EAB5`, the parser finds/creates a pair record in the response object's `+0x96F0` store and adds DWORD0 to pair slot +0 (personal `point`/`fdPoint`) and DWORD1 to pair slot +4 (personal `accPoint`/`fdAccPoint`). It then calls `0x140721370` with DWORD2 and invokes the response object's vtable slot `+0x21B8` with DWORD0.
 - `status == 0`: branch starts at `0x14079EADA`. Helper `0x1407DAEA0` adds DWORD0 to both DWORD slots of the EventType-keyed pair: personal `fdPoint += DWORD0` and personal `fdAccPoint += DWORD0`. The parser then sends raw 1280 (`eServer_COMPETITION_EVENT_PARTY_INFO_REQ`, no body) via `0x14070D970`, calls `0x140721370` with DWORD2, and invokes vtable slot `+0x21B0` with DWORD0.
 - Other status values call a virtual method at vtable slot `+0x21C0` and return. The business names/conditions represented by status 0 and status 4 are still unknown; only their pair-store arithmetic is proven.
-- `0x140721370` constructs raw 542 (`eServer_GET_AVATAR_ITEM_ONE_REQ`) and serializes DWORD2 as its 4-byte body. The Server route calls `ItemHandle.Handle_GetAvatarItemOne`, which loads an inventory item record and emits `GET_AVATAR_ITEM_ONE_ACK`; this is an inventory refresh path, not proof that an item was consumed or deleted. Keep the semantic label `InventoryRefreshItemArg` until a runtime sample/dataflow confirms whether it equals request ItemNum.
+- `0x140721370` constructs raw 542 (`eServer_GET_AVATAR_ITEM_ONE_REQ`) and serializes DWORD2 as its 4-byte body. R188607 maps raw542→logical1324; `ClientConnection` dispatches logical `GET_AVATAR_ITEM_ONE_REQ` to `ItemHandle.Handle_GetAvatarItemOne`, which reads one Int32 ItemNum, queries `usp_getAvatarItem`, and sends `GET_AVATAR_ITEM_ONE_ACK`. Therefore DWORD2 is conclusively an **inventory refresh ItemNum**. The Client parser does not itself prove that DWORD2 always equals the ItemNum from the initiating raw1150 request; that echo relationship remains unproven. This path is inventory refresh, not proof that an item was consumed or deleted.
 
 ### Current proof boundary
 
@@ -236,3 +236,16 @@ Added `database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql`
 ### Section 13 follow-up — Potion inventory class and table probe
 
 To resolve whether ItemNums 132388/132394/132400/132406 are stored in the ordinary inventory or character-specific inventory, the read-only DB diagnostic now queries `tblAvatarItemDesc(fdItemNum,fdCharacter,fdPosition,fdItemKind)` and both `tblAvatarUser` and `tblAvatarUserCharacter` for the four IDs. Those fields are the same inventory metadata/ownership paths used by the Server's existing `usp_getAvatarItem` reader. No result has been observed yet because this session has no live DB connection; do not assume which inventory table contains the Potion.
+
+## 14. Raw1303 DWORD2 is an inventory refresh ItemNum
+
+The last raw1303 DWORD is passed unchanged into `0x140721370`. That function builds raw opcode 542 and writes the supplied DWORD as its only Int32 body field. The server-side crosswalk is exact:
+
+- `R188607OpcodeTable.cs`: `new Entry("eServer_GET_AVATAR_ITEM_ONE_REQ", 542, 1324)`.
+- `ClientConnection.cs`: logical `eServer_GET_AVATAR_ITEM_ONE_REQ` dispatches to `ItemHandle.Handle_GetAvatarItemOne`.
+- `ItemHandle.Handle_GetAvatarItemOne`: reads one `Int32 num = reader.ReadLEInt32()`, builds the item-number list, and calls `getAvatarItemOne`.
+- `getAvatarItemOne`: invokes `usp_getAvatarItem`, which joins the descriptor with both ordinary inventory (`tblAvatarUser`) and character-specific inventory (`tblAvatarUserCharacter`) count/expiry state.
+
+Therefore raw1303 DWORD2 is an inventory **ItemNum selector for a subsequent one-item refresh**. Its business role is now stronger than the former generic `InventoryRefreshItemArg` label. What is not yet proven is that this number is always identical to the ItemNum from the triggering raw1150 request; the server could return a different item to refresh, and no runtime sample has been observed.
+
+The receive dispatcher raw1258 default target `0x1406E59D7` formats/logs the unhandled response and disposes its parse buffer. In the examined raw-opcode dispatch table, the failure ACK has no dedicated payload parser. Treat it as unhandled by this Client path, not as an alternate success schema.
