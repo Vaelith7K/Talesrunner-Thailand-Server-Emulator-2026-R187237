@@ -204,3 +204,30 @@ The business conditions associated with status 0 versus status 4 are not identif
 - **Correlated with user-supplied live DB contract:** `UserCompetitionEventPartyInfo.fdPoint/fdAccPoint` and `usp_competitionEvent_addPoint` personal-score path.
 - **Still unresolved:** raw1303 status business semantics; exact meaning of raw1150 DWORD1 literal 1; exact relationship between raw1303 DWORD2 and raw1150 ItemNum; the Server's authoritative item-consumption routine and duplicate/replay rules; raw1739/1224 semantics.
 - **Not performed:** Release build, Node acceptance-script execution, database mutation/test, AgentServer startup, raw packet capture, or live Client test.
+
+## 13. Server inventory-consumption path audit for raw1150
+
+This section distinguishes inventory refresh/cache maintenance from an authoritative persistent item consumption. No routine was selected for raw1150 because the inspected source does not establish one.
+
+### Paths explicitly ruled out
+
+- `ItemHandle.Handle_GetAvatarItemOne` reads one Int32 selector and calls `getAvatarItemOne`. That helper calls `usp_getAvatarItem`, whose supplied Task14 SQL definition selects item descriptors and reads `fdCount`, `fdExp`, `fdUsing`, `fdGotDateTime`, and expiry data from `tblAvatarUser` / `tblAvatarUserCharacter`. It is a read/refresh operation, not a delete or decrement operation. When the returned count is already `<=0`, the handler only removes the stale object from `currentAccount.activeItem` memory before sending the item ACK.
+- `usp_getActiveFuncItemOne` is used by `Handle_GetActiveFuncItem_List`; it retrieves active function-item rows. It is not the generic avatar inventory consume routine.
+- `CActiveItems.useItem(itemDescNum)` decrements the in-memory `NetItemInfo.m_count` and removes the dictionary entry at zero. The method contains no DB call. `CActiveItems.deleteItem(...)` and `updateItemCount(...)` are likewise cache operations. No authoritative persistence should be inferred from these methods.
+- The inspected `usp_getActiveFuncItem` expiry-cleanup SQL creates a temporary `DeleteUserItemTable` for expired inventory and calls `usp_deleteUserItemList(1,@ret)`. That call is inside the expired-item cleanup branch and is not evidence that the same procedure is the correct normal-use primitive for a Competition Point Potion.
+- Existing special-use examples are domain-specific: shout items use `usp_useShoutItem`; extra-ability items use `usp_useExtraAbilityItem`; Shu items use `usp_shu_useItem`. Their payloads/eligibility and side effects do not match the raw1150 contract, so none is reused as an Atelier implementation.
+
+### Generic button item request is not raw1150
+
+- R188607 opcode table maps Client raw 2064 `eServer_USE_ITEM_BY_BUTTON_REQ` to logical 1121. Its ACK raw1538 is separately mapped to logical 1280.
+- The active `ClientConnection` switch has no `USE_ITEM_BY_BUTTON_REQ` case. The fallback `PackedAckMap` has no logical 1121 key, and `LobbyUnhandledHandle` has no logical 1121 case. Thus this mapped request currently reaches the generic unhandled path; it is not a live generic consume handler to copy.
+- The Type47 Potion callback separately emits raw1150 `eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_REQ` with body `[Int32 ItemNum, Int32 1]`. Do not conflate raw1150 with raw2064 or add a legacy alias for either without a source-grounded body/handler contract.
+
+### Current Server-side conclusion
+
+At this frontier the AgentServer has no proven persistent inventory-consumption path for raw1150. The existing raw1150 adapter must remain capture-only. A correct implementation will need one authoritative DB transaction/procedure that validates the active EventType34 membership, confirms the ItemNum/PartyType row and available inventory count, applies the corresponding personal point/accPoint delta under the correct ACK-status rule, consumes exactly one eligible item if the server contract requires consumption, and returns an agreed 13-byte success ACK or a proven failure response. Do not implement this as separate non-atomic cache decrement plus point update.
+
+### Read-only live DB diagnostic
+
+Added `database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql` to inspect the live MariaDB routine definitions and triggers touching `tblAvatarUser` / `tblAvatarUserCharacter`, including `usp_deleteUserItemList`, `usp_useShoutItem`, `usp_useExtraAbilityItem`, and Competition Event routines. It performs metadata SELECTs only; it contains no DDL/DML and should be run on the owner's active `tr_game_db` to discover the actual deletion contract before any stored procedure is written.
+
