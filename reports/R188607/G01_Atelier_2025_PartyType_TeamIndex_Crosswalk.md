@@ -192,3 +192,10 @@ Research `script/eventchannelrenewal/eventchanneldata.data` blob `004ac561da6927
 - The direct dataflow from GameRoomUI TeamIndex1 to PartyType / manager+0x9788 remains unproven. The two independent facts happen to agree numerically at 148/149.
 - Server `useCompetitionEvent=34` aligns with the Type47 instance's +0x1E8 constant. Current GameData/DB rows, member-count values, SubPartyType rules, and stored procedure result semantics remain open.
 - No DB row, SQL migration or production handler change is justified solely by these constants.
+
+
+## 11. Live DB cross-check for Atelier PartyType 148/149 (2026-12-30)
+
+The user supplied current live schema/data output from MariaDB 10.4.28. The SubParty mappings returned are for main PartyTypes 61, 62, 127, 128 and 140 only; no main-party mapping for 148/149 was supplied. The supplied PartyType/counter pairs `107,108,111,115,119,123,127,128,136,140` do not include 148/149, but the exact query header was not provided, so they are recorded only as an untyped point/counter result—not as the definitive `GameDataCompetitionEventInfo` set.
+
+The live PartyJoin procedure confirms that the active EventType obtains its main PartyType candidates from `GameDataCompetitionEventInfo` and its definition rows from `EssenCompetitionEventInfo`. The user reports the EventType-34 target query finds the expected columns but no rows. Without the 148/149 subparty mapping, the shown PartyJoin routine can return SubPartyType 0; do not invent extra subparty IDs or transplant the 127/128/140 mapping.
