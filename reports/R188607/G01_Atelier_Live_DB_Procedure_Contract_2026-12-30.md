@@ -64,11 +64,13 @@ The user supplied schema shows:
 - `UserCompetitionEventPartyInfo` contains eight columns: user, PartyType, point/accPoint, join date, reward levels, SubPartyType. It has **no fdEventType column**.
 - `EssenCompetitionEventSubParty` and `GameDataCompetitionEventSubParty` are the definition/counter pair for optional SubParty.
 
-The user reports the EventType-34 target lookup found the expected columns but no rows. The generic PartyJoin procedure requires both:
-1. EventType-34 definitions in EssenCompetitionEventInfo.
-2. Matching EventType-34 runtime rows in GameDataCompetitionEventInfo.
+The EventType-34 target lookup found the expected columns but no rows in the legacy DB. **That absence is expected compatibility work, not evidence that the new Client's value 34 is invalid.** The SHA-verified 2025 Atelier Type47 constructor writes EventType 34 and its Gate accepts PartyType 148/149; the Server must be extended to support that Client contract.
 
-A row only in one of these two tables is insufficient. No seed is authored here because the required name, main/subparty reward groups, group mode, point policy and member-count EXP threshold have not all been sourced.
+The generic PartyJoin procedure requires both:
+1. New EventType-34 definitions for the Client's PartyTypes 148 and 149 in EssenCompetitionEventInfo.
+2. Matching EventType-34 runtime rows for both parties in GameDataCompetitionEventInfo.
+
+A row only in one of these two tables is insufficient. The required extension is therefore clear, but a safe data migration still needs the exact configured name, main-party reward policy, group mode, point policy and member-count EXP threshold. Those must be sourced rather than copied from a different event or guessed. Missing legacy rows are the reason to build this support, not a reason to reject EventType 34.
 
 The user also supplied the PartyType/counter pairs `107→0,108→0,111→0,115→10,119→0,123→0,127→0,128→0,136→0,140→1`. The exact query header was not included, so these pairs are recorded as untyped source output and are not treated as the main GameDataCompetitionEventInfo rows.
 
@@ -86,11 +88,18 @@ The previous C# consumer ignored row PartyType, accumulated every event row, and
 
 ### `usp_competitionEvent_addPoint`
 
-For EventType 34, the supplied procedure's user-point update can increment the user's fdPoint/fdAccPoint. However, the later team-aggregate update block explicitly lists EventTypes 1 and 3–15; it does not include EventType 34. Therefore this routine does not update GameDataCompetitionEventInfo.fdPoint or GameDataCompetitionEventSubParty.fdAccPoint for EventType 34. Trace the actual Atelier point producer before relying on this legacy procedure for team totals.
+For EventType 34, the supplied procedure's user-point update can increment the user's fdPoint/fdAccPoint. However, the later team-aggregate update block explicitly lists EventTypes 1 and 3–15; it does not include EventType 34. Therefore this routine does not update GameDataCompetitionEventInfo.fdPoint or GameDataCompetitionEventSubParty.fdAccPoint for EventType 34.
+
+The R188607 Research Client resource `script/clientiteminfo/essencompetitionevent_itempoint.txt` (SHA-256 `c09f2a1c6b14c18e4502396b421df2be046a4ef8`) provides a direct Atelier contribution contract for PartyType 148:
+- item 132388 → 100 points
+- item 132394 → 1,000 points
+- item 132400 → 10,000 points
+- item 132406 → 50,000 points
+All four rows set fdAddSeasonPassPoint=false. This proves the Client-side item/point mapping; it does not yet identify which Server request or DB routine awards these points. The read-only diagnostics now search routine, trigger and event definitions for callers of `usp_competitionEvent_addPoint`, so the aggregate patch can be attached to the actual producer rather than assumed.
 
 ### `usp_competitionEvent_pointReward` and Join rewards
 
-PointReward uses `EssenCompetitionEventInfo.fdGroup` to choose between team aggregate point and user's accumulated point, then queries EssenCompetitionPointReward for the requested EventType/PartyType/level/SeasonPass mode. No EventType-34 reward rows were found in the inspected Client text resource. Do not guess fdGroup, thresholds, reward levels or season-pass mode.
+PointReward uses `EssenCompetitionEventInfo.fdGroup` to choose between team aggregate point and user's accumulated point, then queries EssenCompetitionPointReward for the requested EventType/PartyType/level/SeasonPass mode. The inspected Client resource `script/essencompetitionpointreward.txt` contains EventType values 1–25 (not 34); `script/essencompetitionevent_joinratioreward.txt` has only EventType 10 rows; and `script/essencompetitioneventwinnerreward.txt` has EventType values 0–19 (not 34). These are real data-coverage gaps in the inspected generic reward resources, but they do not prove that Atelier uses these legacy reward paths. Do not invent `fdGroup`, thresholds, reward levels or season-pass mode, and do not assume a 34 row belongs in every generic reward table until the Type47 UI/Client receive path proves the consumer.
 
 Although EssenCompetitionEventInfo has `fdRewardGroupID_byChoiceJoining`, the supplied AfterProcess does not read it. It uses the main-party reward group, optional SubParty reward group and JoinRatioReward rows. Do not map Scenario `RandomJoinReward=9091` or `SelectJoinReward=9090` into this column without finding its actual consumer.
 
@@ -102,7 +111,13 @@ The R188607 path now resolves persisted membership with:
 `UserCompetitionEventPartyInfo JOIN EssenCompetitionEventInfo ON fdPartyType WHERE fdUserNum=@u AND fdEventType=@eventType`.
 The same captured EventType is passed to the PartyJoin SP and its already-joined exception fallback. Non-R188607 profiles continue to use the legacy resolver.
 
-The R188607 PartyUserInfo/login-replay path now selects the header SubPartyType by active EventType + active PartyType, while preserving the full set of result rows for the Client collection. It also overwrites a stale account SubPartyType with zero when the active event has no SubParty mapping. The non-R188607 PartyUserInfo overload remains unchanged.
+R188607 Type47 state now uses active-event membership as its only authoritative PartyType source:
+- Login hydration clears a login-carried PartyType/SubPartyType if there is no UserCompetitionEventPartyInfo row joined to the configured active EventType. It does not carry a positive value from `usp_login.partyType` across events.
+- PartyUserInfo requests always re-resolve the same active-event row; a stale Account.PartyType is cleared when no active membership exists.
+- Login replay also revalidates before sending a PartyUserInfo ACK, so it cannot write an old PartyType back to the Client gate.
+- The event-scoped resolver treats persisted SubPartyType 0 as authoritative and no longer calls the global PartyType-only EnsureDefaultSubParty fallback.
+- All these changes are R188607-only; the non-R188607 legacy lookup and default-SubParty path remain unchanged.
+- The PartyUserInfo serializer and collection row layout were not changed.
 
 ## 7. Verification boundary
 
@@ -121,3 +136,23 @@ A post-commit source review caught one compatibility edge: the exception fallbac
 Follow-up source commit: `5ae32d32af8f2c15dae30e470d1a9ee388b4f65b`.
 
 The source-level acceptance script was updated to assert both branches. It has not yet been executed, and no build or runtime validation is claimed.
+
+## 9. Client EventType-34 resource cross-check (2026-12-30)
+
+The user's key compatibility requirement is now recorded as a design constraint: EventType 34 is a value defined by the new Client's 2025 Atelier Type47 feature. The old Server/DB not having EventType 34 rows is expected and is precisely the gap the emulator must bridge. The Client evidence remains the authority: Type47 constructor writes 34 and the Gate accepts PartyType 148/149.
+
+Resource checks against Research branch main:
+- `essencompetitionevent_itempoint.txt`: four item contribution rows for PartyType 148 (132388/100, 132394/1000, 132400/10000, 132406/50000), each with fdAddSeasonPassPoint=false.
+- `essencompetitionevent_joinratioreward.txt`: only EventType 10 entries in the checked file.
+- `essencompetitioneventwinnerreward.txt`: EventTypes 0–19 only; no 34 entry.
+- `essencompetitionpointreward.txt`: EventTypes 1–25 only; no 34 entry. Values 34 found in later columns are reward levels, not the EventType discriminator.
+- `essencompetitionevent_playlimit.txt`: room-kind entries 247–251; Atelier room kinds in `atelier_roominfo.txt` are 392–402, so do not reuse these play limits by assumption.
+- `essencompetitionevent_pointgatheringreward.txt`: rank reward bands 1–10 through 2001–10000000 using groups 2174–2179; this is a separate-looking ranking resource and is not yet proven to be the Type47 CompetitionEvent point-reward path.
+
+These findings separate the positively proven Client contract (EventType 34, parties 148/149, item-point rows) from legacy reward resources that do not contain 34. The latter must be traced to the Type47 page's actual request/ACK consumers before adding any reward rows.
+
+## 10. Latest R188607 state-isolation patch
+
+Source commit `1d96d0bcad9321cede618716e58b25d85bbf11c7` updates `CompetitionEventHandle.cs`: login hydration clears stale login PartyType/SubPartyType for R188607 if active-event membership is absent; PartyUserInfo requests always re-resolve current-event membership; login replay revalidates before sending PartyUserInfo; and event-scoped SubPartyType zero no longer falls through to a global legacy mapping.
+
+The source-level acceptance script was extended to cover these invariants, but it has not been run. No Release build or live Client test is claimed. No database rows, procedures or settings have been changed.
