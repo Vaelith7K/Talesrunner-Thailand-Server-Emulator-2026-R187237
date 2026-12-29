@@ -753,3 +753,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - The only caller found for `0x140CE6B60` is `0x14011C646` inside `0x14011C050`. That caller's owning UI/control parser includes names such as `Position_All`, `RareGrade_All`, `NextPosition`, `PrevPosition`, `AllOffBtn`, `UserInfo DlgBtn`, `CharSelect DlgBtn`, and `ItemInfo Btn`; `0x14011C050` processes integer filter vectors stored at object offsets +0x1568/+0x1570 and +0x1580/+0x1588. This is consistent with generic item/resource-list filtering, not evidence of a Type47/Atelier score-award path.
 - Current safe label for this branch: **generic resource-object presence/filter lead only**. Withdraw any interpretation that it has already proven an ItemPoint consumer. The startup parser/map population remains proven independently.
 - Next: resume at actual read access to the 12-byte map records (keyed by ItemNum) and/or direct code xrefs to packet-name constants. Do not use `0x140CE6B60` as the score getter or attach it to Atelier unless another callsite proves the connection.
+
+### 2026-12-30 — ItemPoint raw Client request route added (capture-only)
+
+- Native Client raw names/IDs: 1150 POINT_ADD_USE_ITEM_REQ; 1303 POINT_ADD_USE_ITEM_ACK; 1258 POINT_ADD_USE_ITEM_FAILEDACK; 1739 CONTRIBUTE_ITEM_LIST_REQ; 472 CONTRIBUTE_ITEM_LIST_ACK; 1224 ACC_TEAMPOINT_REQ.
+- Important opcode basis: Client TSV values are raw Client wire IDs. `R188607OpcodeTable` translates supported raw IDs to legacy internal logical handler IDs. These ItemPoint/Contribution/ACC TeamPoint IDs have no active legacy map entry. Do not add them to old logical enums by guessing.
+- Added `CompetitionEventItemPointR188607Handle` plus raw-before-logical dispatch for 1150/1739/1224. It captures opaque decrypted frame bytes for R188607 and emits no ACK or DB mutation.
+- ACC_TEAMPOINT_REQ remains unclassified and is not treated as an Atelier team score. No team model or score aggregate is introduced.
+- Added static acceptance script `tools/tests/r188607_competition_event_itempoint_raw_capture_acceptance.js`; not executed. No build/client test occurred.
+- Next: obtain actual client capture for raw 1150 and 1739; decode exact body/ACK record layouts; then design personal `fdPoint/fdAccPoint` update and ACK only from that evidence. Do not use raw 1224 to create Atelier team persistence.
