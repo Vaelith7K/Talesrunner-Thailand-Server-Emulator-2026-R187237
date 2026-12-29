@@ -856,3 +856,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Status 4 is now the strongest Client-side candidate for raw1150 ItemPoint success, but remains unproven as the Server response contract. No hardcoded reply status.
 - Expanded the READ-ONLY inventory diagnostic to list item/use/delete/consume/competition-event routines, schema-wide relevant triggers and scheduled events. It still performs no CALL or mutation.
 - Next: obtain the owner's read-only diagnostic output and exact deployed inventory mutator routine bodies; determine whether Potion inventory is in tblAvatarUser or tblAvatarUserCharacter; then design an atomic personal score + debit procedure. Keep raw1150 capture-only and no team aggregate.
+
+
+### 2026-12-30 — raw1150 response registration confirmed
+
+- Client initializer at 0x14074BF4F calls 0x140767300 with request raw1150 (0x047E), response count 2, raw1303 (0x0517) and raw1258 (0x04EA). The helper iterates both 16-bit response IDs and records them in the request registration structure.
+- The callback string-table mapping is resolved: status0 = MSG_CONTRIBUTE_SUCCESS; status4 = MSG_ADD_COMPETITION_EVENT_POINT; statuses1–3 = HS_ERR_UNKNOWN / daily contribution cap / DrHell restriction.
+- The raw1150 Server return status remains unproven. Status4 is strongest Client-side candidate for Potion success, but no hardcoded status or handler change.
+- **Next:** persistent inventory mutator provenance, actual Potion inventory table, exact deployed routine/trigger bodies, and a single atomic debit + personal score transaction. Keep raw1150 capture-only; no team aggregate.

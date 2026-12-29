@@ -1437,3 +1437,10 @@ Correction to the prior continuation note: the previous withdrawal of the UI mes
 - Status3 / same error callback / key 0xB1D → MSG_DRHELL_BATTLE_CANNOT_INPUT.
 
 Status4 is the strongest Client-side candidate for a raw1150 ItemPoint Potion success because it uses two separate point deltas and displays a numeric point-added toast. This does not prove the Server must send status4; no live raw1303 response to raw1150 has been captured. Do not hardcode it. The read-only inventory diagnostic now also inventories named item/use/delete/consume procedures, schema-wide triggers and scheduled events; await the output and exact definitions before designing the atomic debit + personal-score operation. Raw1150 stays capture-only, no team aggregate.
+
+
+## 2026-12-30 G01 — raw1150 response registration is also static-proven
+
+The Client initializer at 0x14074BF4F invokes 0x140767300 with request raw1150 (0x047E), response count 2, raw1303 (0x0517) and raw1258 (0x04EA). The helper iterates both WORD response IDs and stores them under the request registration structure. The opcode-name table identifies raw1303 as success ACK and raw1258 as failure ACK. Raw1258 still has no dedicated payload parser in the examined receive dispatcher.
+
+The raw1303 status feedback is also mapped in Section 16 of the focused report. Status4 / MSG_ADD_COMPETITION_EVENT_POINT is the strongest raw1150 Potion-success candidate, not yet a proven Server contract. The remaining work is now chiefly inventory mutation/atomicity and the live Server status/ACK contract.

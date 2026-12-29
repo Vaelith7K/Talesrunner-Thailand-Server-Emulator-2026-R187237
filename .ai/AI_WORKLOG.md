@@ -6145,3 +6145,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Status4 is strongly supported as the ItemPoint Potion success presentation but not yet proven as the required Server status for raw1150. No packet response or production ACK code was changed.
 - Expanded the read-only diagnostic with a broader inventory routine name/body sweep, schema-wide triggers and scheduled-event definitions. No candidate routine is called.
 - Next: owner-run diagnostics + SHOW CREATE for persistent mutators; then atomicity design for personal AddPoint + Potion debit. Do not add team aggregate.
+
+
+### 2026-12-30 — raw1150 request-to-response registration traced
+
+- Disassembly of initializer 0x14074BF4F and helper 0x140767300 shows request 0x047E, count=2, and response IDs 0x0517 and 0x04EA. The helper iterates and registers both 16-bit response IDs. The Client opcode-name table identifies raw1303 as success ACK and raw1258 as failure ACK.
+- Updated the focused report to replace the obsolete claim that status callback messages were unknown with the exact header-adjusted string-table mappings, and to mark status4 as the strongest raw1150 success candidate (not a confirmed Server contract).
+- The expanded diagnostic is read-only and no candidate routine is called. No persistent DB mutation, production handler, local build, acceptance run, or live Client/DB test was performed.
+- Next: identify the four Potion descriptors' live inventory location, all persistent mutator procedures/triggers/events, and the atomic transaction owner; then implement/test the personal-score operation. No team aggregates.

@@ -94,6 +94,8 @@ ok(pairReport.includes('0x9F8') && pairReport.includes('MSG_ADD_COMPETITION_EVEN
    'raw1303 status4/status0 callback keys resolve to the correct string-table success messages');
 ok(pairReport.includes('0x777') && pairReport.includes('HS_ERR_UNKNOWN') && pairReport.includes('0x3C7') && pairReport.includes('FAILED_CANNOT_CONTRIBUTE_MORE_TODAY') && pairReport.includes('0xB1D') && pairReport.includes('MSG_DRHELL_BATTLE_CANNOT_INPUT'),
    'raw1303 status1/status2/status3 callback keys resolve to the explicit Client error messages');
+ok(pairReport.includes('0x14074BF4F') && pairReport.includes('0x140767300') && pairReport.includes('0x04EA') && pairReport.includes('0x0517') && pairReport.includes('two WORD response IDs'),
+   'Client registration helper binds raw1150 to raw1303 success and raw1258 failure response IDs');
 ok(pairReport.includes('LANGUAGECODE') && pairReport.includes('language header') && pairReport.includes('strongest Client-side candidate'),
    'report documents the header-adjusted string-table ordinal and keeps status4 as candidate rather than proven Server reply');
 
