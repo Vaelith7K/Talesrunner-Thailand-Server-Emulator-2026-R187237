@@ -51,6 +51,25 @@ WHERE TABLE_SCHEMA = DATABASE()
   AND TABLE_NAME IN ('tblAvatarUser', 'tblAvatarUserCharacter', 'UserCompetitionEventPartyInfo', 'EssenCompetitionEventInfo')
 ORDER BY TABLE_NAME;
 
+
+-- Confirm how the four Client ItemPoint ItemNums are classified in the active DB.
+-- tblAvatarItemDesc is the metadata source used by usp_getAvatarItem.
+SELECT fdItemNum, fdCharacter, fdPosition, fdItemKind
+FROM tblAvatarItemDesc
+WHERE fdItemNum IN (132388, 132394, 132400, 132406)
+ORDER BY fdItemNum;
+
+-- Check whether the test user owns any of the four Potion ItemNums and which inventory table stores them.
+-- This query lists rows for all users; add `AND fdUserNum = <test-user-number>` to either branch if needed.
+SELECT 'tblAvatarUser' AS InventoryTable, fdUserNum, fdItemDescNum, fdCount
+FROM tblAvatarUser
+WHERE fdItemDescNum IN (132388, 132394, 132400, 132406)
+UNION ALL
+SELECT 'tblAvatarUserCharacter' AS InventoryTable, fdUserNum, fdItemDescNum, fdCount
+FROM tblAvatarUserCharacter
+WHERE fdItemDescNum IN (132388, 132394, 132400, 132406)
+ORDER BY fdUserNum, fdItemDescNum, InventoryTable;
+
 -- Confirm the inventory columns/keys used by the returned routines.
 SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY, EXTRA
 FROM information_schema.COLUMNS
