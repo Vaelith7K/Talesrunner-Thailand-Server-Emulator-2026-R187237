@@ -6101,3 +6101,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - The SQL diagnostic now queries `tblAvatarItemDesc` for four Potion ItemNums and scans both `tblAvatarUser` and `tblAvatarUserCharacter` for their `fdCount`, `fdUserNum`, and item key. This identifies descriptor class and actual inventory backing without changing data.
 - The `tblavataritemdesc.txt` Research asset is 60MB and encoded fetch exceeded the file-tool message limit; UTF-8 fetch is unavailable for its encoding. Do not claim item classification from it. The live DB metadata query is the next authoritative practical check.
 - Run `database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql` against active `tr_game_db` and capture the result sets plus `SHOW CREATE PROCEDURE` for any routine found to modify these tables. Keep all queries read-only.
+### 2026-12-30 — Raw1303 DWORD2 is confirmed as inventory-refresh ItemNum
+
+- `0x140721370` sends raw542 `eServer_GET_AVATAR_ITEM_ONE_REQ` with DWORD2 as its only Int32 body.
+- Server raw542→logical1324 mapping is present in `R188607OpcodeTable.cs`; ClientConnection dispatches logical1324 to `ItemHandle.Handle_GetAvatarItemOne`.
+- `Handle_GetAvatarItemOne` reads one Int32 ItemNum and invokes `getAvatarItemOne` → `usp_getAvatarItem`; procedure reads both `tblAvatarUser` and `tblAvatarUserCharacter` inventory state. So raw1303 DWORD2 is an inventory-refresh ItemNum selector.
+- Exact equality with raw1150 request ItemNum remains unproven; do not yet use field2 as a deletion key without validation.
+- raw1258 still lands on the examined receive dispatch default/log path `0x1406E59D7`; no dedicated parser body discovered.
+- Next: keep status0/status4 reason unresolved; get live read-only DB routine/trigger output and prove raw1150 consumption path before implementing atomic item consume + personal-score update.
