@@ -157,3 +157,33 @@ The same R188607 Client EXE was re-disassembled around constructor `0x14016BB50`
 - This closes the need to infer the current two PartyType numbers from GameRoomUI TeamIndex1. It does **not** prove which team label corresponds to 148 versus 149, or the event's subparty/member-count/reward rows.
 
 Implementation impact: do not seed 127/128 from the copied Atelier Scenario file. Keep the current Server PartyJoin/PartyUserInfo populated serializer unchanged until the actual EventType-34 procedures and nested Client wire semantics are established. PartyJoinOK serializer remains structurally compatible with the observed 20-byte reward row parser. No production source or DB mutation was made.
+
+
+## 12. Atelier TeamJoin RandomJoin action is QUICK_JOIN_REQ, not PARTY_JOIN_REQ (2026-12-29)
+
+This closes one tempting but incorrect shortcut in the TeamJoin UI trace.
+
+### 12.1 RandomJoin callback → quick-join packet builder
+
+- The Type47 TeamJoin GUI action dispatcher compares the action name against `RandomJoin` (11 bytes) at `0x140D4FCEA–0x140D4FCF1`.
+- On match it enters the callback path, builds the action state and calls `0x140D50740` at `0x140D4FE97`.
+- `0x140D50740` reads the callback state stored at `this+0xC8`, extracts its values and reaches packet assembly helper `0x140739F50`.
+- In `0x140739F50`, at `0x14073A165`, the packet buffer receives WORD opcode `0x00CF` at buffer+`0x08`. The following fields are copied from the callback/context into the buffer: a DWORD at +0x0A, three bytes at +0x0E/+0x0F/+0x10, and two DWORDs at +0x11/+0x15. The assembled frame is passed to helper `0x1406E8F90` at `0x14073A29B`.
+- R188607 opcode TSV `tools/trgame_client_opcodes_R188607.tsv` maps wire index **207** to `eServer_QUICK_JOIN_REQ`. It maps wire index **220** to `eServer_COMPETITION_EVENT_PARTY_JOIN_REQ`.
+
+Therefore, the observed `RandomJoin` action path is a QuickJoin request path (wire 207), not proof of the Competition Event PartyJoin request (wire 220). Do not use this 207 payload as the schema for `competitionEvent_partyJoin`, and do not interpret its fields as PartyType without a separate consumer/decoder trace.
+
+### 12.2 SelectJoin is only traced to generic action registration
+
+- The `SelectJoin` literal is referenced at `0x140D51AA2`; the code builds a command/action descriptor and registers it through the generic GUI dispatch/map helpers (`0x140048500`, `0x1416D6C70`).
+- That code does not itself show a PartyJoin request or an outgoing opcode. Its eventual consumer remains open.
+- The visible `RandomJoin` and `SelectJoin` labels must not be assumed to share the same wire request.
+
+### 12.3 Current PartyJoin request boundary
+
+- The Server's current `competitionEvent_partyJoin` handler does not read fields from its `PacketReader`; it invokes the configured stored-procedure path with `ServerSettings.useCompetitionEvent` and uses the resulting server-side state.
+- This is consistent with, but does not prove, a DB/procedure-assigned PartyType rather than a client-supplied PartyType.
+- The actual Client callsite and wire body for opcode 220 remain unidentified. We have not established whether 220 is no-body or carries data in this build.
+- Next: find a real 220 request builder / server-observed receive body, then trace the Type47 SelectJoin consumer and compare the final PartyType source on one login/session. Until then, preserve the 148/149 Gate fact but do not create PartyJoin seed rows or alter handler parsing.
+
+No Client code was patched. No Server C#, SQL or DB was changed, and no build or live-client test was run.

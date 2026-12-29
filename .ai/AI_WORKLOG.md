@@ -5962,3 +5962,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - This upgrades the 148/149 conclusion from a room-index/gate-range crosswalk to direct Type47 constructor+Gate evidence. TeamIndex1 direct transfer into PartyType remains unproven. Scenario's 127/128 cannot be the active Type47 PartyType pair.
 - No C#, SQL, DB or Client resource change; no build, server runtime, DB runtime or live Client test.
 
+
+
+## 2026-12-29 — G01 TeamJoin RandomJoin opcode separated from PartyJoin
+
+- Followed the `RandomJoin` action literal at 0x140D4FCEA through callback 0x140D50740 to packet builder 0x140739F50. Builder writes WORD 0x00CF at 0x14073A165 and passes the frame to 0x1406E8F90.
+- R188607 TSV confirms 207=QUICK_JOIN_REQ; 220=COMPETITION_EVENT_PARTY_JOIN_REQ. The RandomJoin path is therefore not evidence for the PartyJoin request body or PartyType.
+- `SelectJoin` at 0x140D51AA2 is only traced to generic GUI action descriptor registration through 0x140048500/0x1416D6C70; outgoing request unknown.
+- Current Server PartyJoin handler does not read PacketReader fields and uses stored-procedure state. This is compatible with server-selected PartyType but is not enough to claim the Client 220 request is empty.
+- Next: find real opcode-220 Client callsite/body and SelectJoin consumer, then correlate PartyType login/persisted-row source. Do not mutate DB or copy QUICK_JOIN fields into PartyJoin. No code/DB/build/live test.

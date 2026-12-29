@@ -677,3 +677,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - +0x1E8=34 is also read by Type47 method 0x14016E940 and used as key in Client manager +0x96F0. It matches Server useCompetitionEvent=34 but does not prove DB rows or SP results.
 - Next: trace the actual 2025 TeamJoin/PartyJoin UI callback and determine whether the selected PartyType is sent in the request or assigned by server procedure; resolve EventType34 GameData rows/member counts/subparty set/reward result rows. Keep DB/serializer unchanged until this is sourced. No C#/DB/build/live-client change.
 
+
+
+### 2026-12-29 — RandomJoin is wire 207 QUICK_JOIN, not PartyJoin wire 220
+
+- Direct trace: action string RandomJoin -> 0x140D50740 -> packet builder 0x140739F50; opcode 0x00CF written at buffer+8. TSV maps wire 207 to eServer_QUICK_JOIN_REQ.
+- PartyJoin request is separately wire 220 eServer_COMPETITION_EVENT_PARTY_JOIN_REQ; its Client builder/body remains unknown. Server handler currently does not read PacketReader fields and relies on SP/state, but that does not prove request220 is empty.
+- SelectJoin at 0x140D51AA2 is only generic action registration so far; trace its eventual consumer before mapping it to a wire request.
+- Next: locate wire220 builder or captured incoming body; correlate same-session login and persisted PartyType provenance. Do not use 207 payload as PartyJoin schema or make DB edits from inference.
+

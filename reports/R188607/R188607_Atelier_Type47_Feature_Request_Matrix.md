@@ -291,3 +291,14 @@ The earlier accepted interval is now traced to the actual 2025 Atelier Type47 in
 - The different global EventChannelRenewal parser `0x1401E9A0D–0x1401E9AE6` reads generic `PartyTypeMin/Max` from `eventchannelrenewal/eventchanneldata.data` (legacy ranges 90–105); it is not the Type47 Gate's data source.
 - The Atelier Scenario resource's 127/128 values cannot be used as the current Type47 PartyType pair; they fail its exact Gate. Treat them as copied legacy config unless an active consumer is proven.
 - TeamIndex1=148 / room-list base+1=149 remains separate corroboration; a direct assignment into manager+0x9788 has not been traced. Keep PartyJoin DB and PartyUserInfo nested serializer changes on hold pending authoritative row/SP contract.
+
+
+## 2026-12-29 — TeamJoin RandomJoin packet separated from Competition PartyJoin
+
+- Type47 TeamJoin GUI compares action name `RandomJoin` at `0x140D4FCEA`; its callback reaches `0x140D50740` and packet builder `0x140739F50`.
+- Packet builder writes opcode WORD `0x00CF` (207) at `0x14073A165` and passes the assembled frame to `0x1406E8F90`. Opcode TSV maps 207 to `eServer_QUICK_JOIN_REQ`.
+- Competition Event PartyJoin is a separate opcode 220, `eServer_COMPETITION_EVENT_PARTY_JOIN_REQ`. The RandomJoin payload is not evidence for its body or PartyType.
+- `SelectJoin` code at `0x140D51AA2` is traced only to generic GUI action registration; no outgoing request was established.
+- The Server `competitionEvent_partyJoin` handler currently does not parse PacketReader fields and instead relies on the stored-procedure result and configured `useCompetitionEvent`. This suggests server-side assignment but does not prove the Client's 220 request is empty.
+- Next: find opcode-220 Client builder or runtime receive body; trace SelectJoin's registered action consumer; resolve PartyType provenance for the same login session. Do not copy QuickJoin packet schema into PartyJoin or seed DB on guesswork.
+

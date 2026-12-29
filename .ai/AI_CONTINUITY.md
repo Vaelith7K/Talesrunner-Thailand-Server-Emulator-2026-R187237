@@ -1258,3 +1258,13 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - This removes ambiguity over which two PartyType values the active Atelier Type47 gate accepts. Direct TeamIndex1→PartyType assignment still not proven; do not use stale Scenario values 127/128.
 - Next: trace exact TeamJoin/PartyJoin UI callback and wire body; decide how the DB procedure selects/returns 148/149, member counts, SubPartyType and rewards. Keep populated PartyUserInfo serializer and DB untouched until sample rows/SP body exists.
 - No production C#, SQL/DB or Client resource changed; no build, DB runtime, server startup or live Client test.
+
+
+## 2026-12-29 — Party TeamJoin wire-path separation
+
+- Type47 RandomJoin GUI action at 0x140D4FCEA flows via 0x140D50740 to builder 0x140739F50, which writes opcode 0x00CF/207 at 0x14073A165 and hands the frame to 0x1406E8F90.
+- Opcode TSV says 207 is QUICK_JOIN_REQ; Competition Event PartyJoin is wire220. RandomJoin packet fields must not be treated as PartyJoin fields or PartyType input.
+- SelectJoin at 0x140D51AA2 is a generic GUI action registration descriptor only in the traced path. No outgoing PartyJoin opcode was proved.
+- Server PartyJoin handler currently doesn't consume PacketReader fields; SP/state determines the values observed by subsequent handlers. But the Client 220 body remains unknown; do not conclude it is no-body.
+- Continue by finding actual Client wire220 callsite/receive body and the registered SelectJoin action consumer. Preserve no speculative PartyJoin DB seed or populated serializer change.
+- No production C#, SQL/DB, resource, build or live Client test was changed/performed.
