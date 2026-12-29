@@ -77,8 +77,10 @@ const partyJoinEnd=handler.indexOf('private static bool TryLoadExistingPartyForE
 const partyJoin=handler.slice(partyJoinStart,partyJoinEnd);
 ok(partyJoin.includes('Value = eventType;'),
    'PartyJoin SP parameter must use the captured EventType');
-ok(partyJoin.includes('TryLoadExistingPartyForEvent(UserNum, eventType'),
-   'already-joined SP exception fallback must be event-scoped');
+ok(partyJoin.includes('bool existingParty = eventScopedLookup') &&
+   partyJoin.includes('? TryLoadExistingPartyForEvent(UserNum, eventType') &&
+   partyJoin.includes(': TryLoadExistingParty(UserNum'),
+   'already-joined SP exception fallback must follow the profile scope flag');
 
 ok(contract.includes('fdMemberCountLimitExp') &&
    contract.includes('EventType 34') &&
