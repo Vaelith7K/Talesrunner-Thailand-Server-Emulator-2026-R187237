@@ -45,18 +45,32 @@ namespace AgentServer.Packet
 
             int packetBytes = decryptedPacket.Length;
             // The decrypted outer frame contains a 2-byte opcode and trailing sequence byte.
-            // Keep the payload opaque: its serialized fields are not yet source-proven.
             int bodyBytes = Math.Max(0, packetBytes - 3);
             int sequenceByte = decryptedPacket[packetBytes - 1];
+            int pointAddUseItemArg0 = rawOpcode == PointAddUseItemRequest && bodyBytes >= 4
+                ? ReadInt32LE(decryptedPacket, 2) : int.MinValue;
+            int pointAddUseItemArg1 = rawOpcode == PointAddUseItemRequest && bodyBytes >= 8
+                ? ReadInt32LE(decryptedPacket, 6) : int.MinValue;
+            string requestShape = rawOpcode != PointAddUseItemRequest
+                ? "opaque-pending"
+                : (bodyBytes == 8 && pointAddUseItemArg1 == 1 ? "matches-static-client-builder" : "differs-from-static-client-builder");
             string payloadHex = BitConverter.ToString(decryptedPacket);
 
             Log.Warning(
-                "R188607 CompetitionEvent ItemPoint request captured connectionId={ConnectionId} session={Session} userNum={UserNum} rawWire={RawWire} requestName={RequestName} packetBytes={PacketBytes} bodyBytes={BodyBytes} sequenceByte={SequenceByte} ackSent=false persistenceChanged=false reason=payload-contract-pending packet={PacketHex}",
+                "R188607 CompetitionEvent ItemPoint request captured connectionId={ConnectionId} session={Session} userNum={UserNum} rawWire={RawWire} requestName={RequestName} packetBytes={PacketBytes} bodyBytes={BodyBytes} requestShape={RequestShape} pointAddUseItemArg0={PointAddUseItemArg0} pointAddUseItemArg1={PointAddUseItemArg1} sequenceByte={SequenceByte} ackSent=false persistenceChanged=false reason=payload-contract-pending packet={PacketHex}",
                 client.ConnectionId, client.session, client.CurrentAccount.UserNum, rawOpcode,
-                RequestName(rawOpcode), packetBytes, bodyBytes, sequenceByte, payloadHex);
+                RequestName(rawOpcode), packetBytes, bodyBytes, requestShape, pointAddUseItemArg0, pointAddUseItemArg1, sequenceByte, payloadHex);
 
             // No ACK, reward, point update, or team aggregate is emitted here.
             return true;
+        }
+
+        private static int ReadInt32LE(byte[] packet, int offset)
+        {
+            return packet[offset]
+                | (packet[offset + 1] << 8)
+                | (packet[offset + 2] << 16)
+                | (packet[offset + 3] << 24);
         }
 
         private static string RequestName(ushort rawOpcode)
