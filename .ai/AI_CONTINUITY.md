@@ -1276,3 +1276,13 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Added database/diagnostics/G01_Atelier_PartyJoin_ReadOnly_Discovery.sql to inspect actual routine definitions/signatures, table/column metadata, and existing PartyType/SubPartyType/PartyPoint distributions using INFORMATION_SCHEMA and guarded SELECTs only.
 - No DB rows or DDL changed. Live PartyJoin procedure body, EventType 34 row source, member count, SubPartyType, rewards and PartyUserInfo nested result remain unverified.
 - Next: execute diagnostic against active DB and preserve all output, then derive a backed-up, reversible migration only from verified Client+DB contract. No production source/build/live Client run.
+
+
+## 2026-12-30 — Live Atelier DB contract and EventType-scoped R188607 fix
+
+- User supplied live tr_game_db / MariaDB 10.4.28 procedure bodies, signatures, table columns and Party/SubParty/point results. Full contract is in `reports/R188607/G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md`.
+- PartyJoin auto-assigns the least-populated GameDataCompetitionEventInfo PartyType for active EventType. Requires matching EssenCompetitionEventInfo definition rows; reported EventType34 target lookup currently has no rows.
+- UserCompetitionEventPartyInfo has no fdEventType. R188607 membership precheck, login persisted-row resolution and already-joined exception fallback now JOIN EssenCompetitionEventInfo and filter the active EventType. Non-R188607 legacy lookup preserved.
+- PartyUserInfo SP returns multiple event rows with PartyType/EventType but no ORDER BY. R188607 header SubPartyType now selects only active EventType+PartyType; all returned event rows remain in the Client collection. Account SubPartyType is explicitly set to zero when no current SubParty is present. Other profiles retain old behavior.
+- No SubParty maps for 148/149 were supplied; do not invent values. addPoint does not update EventType34 team aggregate in the supplied routine.
+- Added live report, read-only status diagnostic and static acceptance script. No DB rows, procedures, settings or Client assets changed. No build or live Client regression has been run.
