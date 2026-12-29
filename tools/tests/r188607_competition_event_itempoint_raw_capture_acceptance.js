@@ -1,0 +1,45 @@
+// Static acceptance for R188607 Competition Event ItemPoint raw request capture.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
+function ok(value, message) { if (!value) throw new Error(message); }
+
+const handler = read('AgentServer/AgentServer.Packet/CompetitionEventItemPointR188607Handle.cs');
+const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const project = read('AgentServer/AgentServer.csproj');
+const rxBroad = read('protocol-maps/R188607/agent_rx_broad.tsv');
+const txBroad = read('protocol-maps/R188607/agent_tx_broad.tsv');
+const rawRequests = [1150, 1739, 1224];
+
+ok(handler.includes('rawOpcode == PointAddUseItemRequest') && handler.includes('rawOpcode == ContributeItemListRequest') && handler.includes('rawOpcode == AccTeamPointRequest'),
+   'adapter explicitly lists the three source-table raw request IDs');
+ok(handler.includes('Profile.ProfileId, "R188607"'), 'adapter is isolated to R188607');
+ok(handler.includes('payload-contract-pending') && handler.includes('ackSent=false') && handler.includes('persistenceChanged=false'),
+   'adapter is capture-only and advertises that ACK/persistence are withheld');
+ok(handler.includes('int bodyBytes = Math.Max(0, packetBytes - 3);'),
+   'opaque body length excludes the two-byte opcode and trailing sequence byte');
+ok(handler.includes('BitConverter.ToString(decryptedPacket)'), 'capture retains the full decrypted frame for payload analysis');
+ok(!/SendAsync(?:Raw)?\s*\(/.test(handler), 'adapter does not fabricate an ACK');
+ok(!/MySqlConnection|MySqlCommand|usp_competitionEvent_addPoint|fdAccPoint/.test(handler),
+   'adapter does not touch the database or personal/team score columns');
+ok(handler.includes('unclassified_for_Atelier'),
+   'ACC_TEAMPOINT name is not silently reinterpreted as Atelier team score');
+ok(connection.includes('CompetitionEventItemPointR188607Handle.Handles(wire)'),
+   'ClientConnection routes the raw Client opcode into the R188607 capture adapter');
+const route = connection.indexOf('CompetitionEventItemPointR188607Handle.Handles(wire)');
+const logicalSwitch = connection.indexOf('switch ((Opcodes)num)');
+ok(route >= 0 && logicalSwitch >= 0 && route < logicalSwitch,
+   'raw request interception occurs before the shared legacy logical-opcode switch');
+ok(project.includes('AgentServer.Packet\\CompetitionEventItemPointR188607Handle.cs'),
+   'new adapter is included in the explicit .NET Framework project compile list');
+for (const raw of rawRequests) {
+  const rxRows = rxBroad.split(/\r?\n/).filter(line => line.split('\t')[0] === String(raw));
+  const txRows = txBroad.split(/\r?\n/).filter(line => line.split('\t')[0] === String(raw));
+  ok(rxRows.length === 0, 'raw '+raw+' remains outside the broad RX translation map and is handled before logical dispatch');
+  ok(txRows.length === 0, 'raw '+raw+' is not misused as an outbound logical opcode mapping');
+}
+
+console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
+console.log('INFO: raw 1150/1739/1224 are captured only; payload decoding, ACKs and score persistence remain pending.');
