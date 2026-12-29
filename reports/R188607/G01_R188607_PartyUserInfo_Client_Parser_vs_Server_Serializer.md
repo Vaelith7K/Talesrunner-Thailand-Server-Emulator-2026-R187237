@@ -1084,3 +1084,17 @@ See the new focused report reports/R188607/G01_Atelier_2025_PartyType_TeamIndex_
 - The earlier candidate stores at 0x14123EC76 and 0x141245D7C write this+0x2D30, a direct base-object member, not the nested [child+0x30] slot. The latter allocates/stores a 0x50-byte object in a separate method; no class/slot equivalence was established.
 - The direct [r14+0x2D00] store at 0x14123BD70 writes zero during cleanup after the existing child pointer has been traversed/released. It is not a non-null listener registration.
 - No non-null writer to CTRLobbyUI+0x2D00 or child+0x30 was identified. This remains unresolved and should not be pursued by treating +0x2D30 as the listener slot. Generic registration helpers or indirect assignment remain possible.
+
+
+## 26. Live PartyUserInfo SP multi-event rows and R188607 header selection (2026-12-30)
+
+The deployed `usp_competitionEvent_partyUserInfo` body supplied by the user joins `UserCompetitionEventPartyInfo` to `EssenCompetitionEventInfo` on PartyType, filters only by UserNum, and returns PartyType, point, accPoint, rewardLevel, eventType, SubPartyType and ReceivedSeasonPassRewardLevel. It has no ORDER BY.
+
+The old C# consumer ignored PartyType and overwrote the outgoing header SubPartyType for every row; the final row was therefore nondeterministic and could belong to an older event.
+
+R188607 now has an overload that reads both PartyType and EventType:
+- it sets the ACK header SubPartyType only when row EventType equals the active EventType and row PartyType equals the effective PartyType;
+- it preserves every returned event row in the Client collection;
+- it writes zero into the Account SubPartyType when no active SubParty mapping exists, rather than retaining a value from an older event.
+
+The legacy overload remains for non-R188607 profiles. The wire serializer itself is unchanged. This DB result set provides scalar fields only and does not define the Client parser's nested byte-pair maps, footer DWORDs or second keyed collection; do not claim the populated serializer is now compatible.
