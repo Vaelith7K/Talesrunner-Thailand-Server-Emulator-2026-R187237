@@ -70,3 +70,22 @@ Static Client executable disassembly and Research resource inspection only. No C
 - The only caller found for `0x140CE6B60` is `0x14011C646` inside `0x14011C050`. That caller's owning UI/control parser includes names such as `Position_All`, `RareGrade_All`, `NextPosition`, `PrevPosition`, `AllOffBtn`, `UserInfo DlgBtn`, `CharSelect DlgBtn`, and `ItemInfo Btn`; `0x14011C050` processes integer filter vectors stored at object offsets +0x1568/+0x1570 and +0x1580/+0x1588. This is consistent with generic item/resource-list filtering, not evidence of a Type47/Atelier score-award path.
 - Current safe label for this branch: **generic resource-object presence/filter lead only**. Withdraw any interpretation that it has already proven an ItemPoint consumer. The startup parser/map population remains proven independently.
 - Next: resume at actual read access to the 12-byte map records (keyed by ItemNum) and/or direct code xrefs to packet-name constants. Do not use `0x140CE6B60` as the score getter or attach it to Atelier unless another callsite proves the connection.
+
+## 7. R188607 raw request route gap and capture adapter
+
+The R188607 native Client opcode-name table and the live branch's broad RX/TX maps were cross-checked. Important distinction: the Client TSV `wire` column is the **raw Client opcode**; `R188607OpcodeTable` maps some raw values to existing legacy logical AgentServer handler IDs. The native Client names relevant to this branch are:
+
+| Raw Client opcode | Name | Current R188607 legacy map entry |
+|---:|---|---|
+| 1150 | `eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_REQ` | none |
+| 1303 | `eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK` | none |
+| 1258 | `eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_FAILEDACK` | none |
+| 1739 | `eServer_COMPETITION_EVENT_CONTRIBUTE_ITEM_LIST_REQ` | none |
+| 472 | `eServer_COMPETITION_EVENT_CONTRIBUTE_ITEM_LIST_ACK` | none |
+| 1224 | `eServer_COMPETITION_EVENT_ACC_TEAMPOINT_REQ` | none |
+
+`AgentServer.Network.Connection.ClientConnection.HandleReceived` reads the original Client value into `wire`, resolves it into `num`, and already supports profile-guarded raw interception before `switch ((Opcodes)num)`. The new `CompetitionEventItemPointR188607Handle` uses that established pattern for raw 1150, 1739 and 1224. It captures the complete decrypted frame and frame/body sizes, then returns without ACK, stored-procedure call, reward mutation, or point update. The request field layout remains opaque.
+
+The `ACC_TEAMPOINT_REQ` packet is captured only as an unclassified named request; it is not interpreted as an Atelier team score. Atelier remains a personal-score event, and no team aggregate logic or DB changes were introduced.
+
+Build, client traffic and payload decoding have not yet been verified. The static acceptance script is added but was not executed in this GitHub-only edit session.
