@@ -277,3 +277,17 @@ The parser-to-builder consumer is now statically traced. The parser creates a te
 With EDX=1, the builder's second phase compares the current selected-name state childContext+0x40 against those map keys. A match is copied through 0x141062ED0, sent to TypeID dispatcher 0x141059540, and when AL=1 activates the GUI control with 0x1416D4610(true), saving selected TypeID/control at context +0x30/+0x38. This is a native selected-name activation path, not a mouse callback proof.
 
 **Open:** identify the writer/source of childContext+0x40; connect it to the concrete selector row event/command and hit-tested 2025Atelier descriptor. Duplicate descriptor selection, visible EventChannelBtn input callback, installed path/overlay and live Client click remain unproven. Do not treat map insertion, TypeID dispatcher or control setter as event registration. No Server protocol/ACK/DB change follows from this static GUI evidence.
+
+
+## 2026-12-29 — Type47-specific constructor proves PartyType bounds; Renewal parser is separate
+
+The earlier accepted interval is now traced to the actual 2025 Atelier Type47 instance.
+
+- Factory `0x14105AD25–0x14105AD49` allocates a `0x308` instance and calls constructor `0x14016BB50`.
+- Its .rdata strings identify 2025 Atelier lobby and team-join GUI paths, plus `script/EventChannel/Winter2025/Atelier_Leaflet.txt`.
+- Constructor writes `this+0x1E8=34` at `0x14016BDC0`, `this+0x1EC=0x00960093` at `0x14016BDB6` (WORD Min=147 / Max=150), and `this+0x1F4=386` at `0x14016BDAC`.
+- Type47 activation `0x14016CCC0` calls `0x140D3F510` at `0x14016CCDF`; Gate helper reads manager WORD at `+0x9788`, rejects values `<=147` and `>=150`, and therefore accepts only PartyType 148/149.
+- A separate Type47 method `0x14016E940` reads the +0x1E8 constant at `0x14016E98A` and inserts it as a key into Client manager state +0x96F0 through `0x14015FB90`. The value 34 matches Server `useCompetitionEvent=34`, but this is not proof of DB rows or stored procedure success.
+- The different global EventChannelRenewal parser `0x1401E9A0D–0x1401E9AE6` reads generic `PartyTypeMin/Max` from `eventchannelrenewal/eventchanneldata.data` (legacy ranges 90–105); it is not the Type47 Gate's data source.
+- The Atelier Scenario resource's 127/128 values cannot be used as the current Type47 PartyType pair; they fail its exact Gate. Treat them as copied legacy config unless an active consumer is proven.
+- TeamIndex1=148 / room-list base+1=149 remains separate corroboration; a direct assignment into manager+0x9788 has not been traced. Keep PartyJoin DB and PartyUserInfo nested serializer changes on hold pending authoritative row/SP contract.

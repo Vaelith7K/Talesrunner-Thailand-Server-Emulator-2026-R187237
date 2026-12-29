@@ -143,3 +143,17 @@ These negative results show the legacy reward resources do not provide a ready-m
 - The current failure remains a DB seed/procedure data problem: EventType 34 has no matching PartyType row.
 - PartyType 148 is now supported by two independent Client resources: Atelier GameRoomUI `TeamIndex1=148` and four `EssenCompetitionEvent_ItemPoint` rows. PartyType 149 is only within the Type47 gate interval; no independent resource row has been found for it yet.
 - Next exact work remains Client PartyUserInfo parser/serializer comparison, downstream reward callback trace, and locating the authoritative current party/subparty source. No speculative EventType-34 seed yet.
+
+
+## 11. Type47 constructor cross-check closes the PartyType-number uncertainty (2026-12-29)
+
+The same R188607 Client EXE was re-disassembled around constructor `0x14016BB50` and activation Gate `0x140D3F510`:
+
+- Type47 activation method `0x14016CCC0` calls helper `0x140D3F510` at `0x14016CCDF`.
+- Its own constructor writes `0x00960093` as DWORD at `this+0x1EC`: low WORD 147 at +0x1EC, high WORD 150 at +0x1EE. The Gate helper reads manager WORD `+0x9788` and uses strict comparisons; accepted values are exactly 148 and 149.
+- Constructor string references identify 2025 Atelier lobby/team-join resources, so this is not the generic Renewal event config.
+- Constructor writes `this+0x1E8=34` and `this+0x1F4=386`. A later Type47 method reads +0x1E8 and uses it as a Client manager +0x96F0 map key. The numeric 34 agrees with Server `useCompetitionEvent=34`; exact DB meanings/rows are not established by this Client field alone.
+- The global EventChannelRenewal `PartyTypeMin/Max` parser belongs to a different config object and only has old 2022/2023 ranges 90–105 in the Research data. Do not use it to interpret Type47's Gate.
+- This closes the need to infer the current two PartyType numbers from GameRoomUI TeamIndex1. It does **not** prove which team label corresponds to 148 versus 149, or the event's subparty/member-count/reward rows.
+
+Implementation impact: do not seed 127/128 from the copied Atelier Scenario file. Keep the current Server PartyJoin/PartyUserInfo populated serializer unchanged until the actual EventType-34 procedures and nested Client wire semantics are established. PartyJoinOK serializer remains structurally compatible with the observed 20-byte reward row parser. No production source or DB mutation was made.

@@ -141,3 +141,54 @@ Still open:
 - Verified Research resource blobs/hashes and source contents listed above.
 - Verified current Server C# source paths and query shape.
 - No SQL migration, database edit, build, runtime-memory capture, Server startup, or live Client test was performed.
+
+
+## 9. Type47-specific constructor proves the active PartyType bounds (2026-12-29)
+
+The earlier Gate row in §§3 and 5 is now backed by the Type47-specific constructor, not merely a detached comparator reading.
+
+### 9.1 Constructor identity and configured fields
+
+Client constructor: `0x14016BB50`. Factory allocation/callsite: `0x14105AD25–0x14105AD49` allocates/zeros a `0x308`-byte instance and calls the constructor at `0x14105AD49`.
+
+Constructor string references in the EXE .rdata identify the instance as the 2025 Atelier lobby object:
+
+- VA `0x141CD99B0`: `gui3/2025_Atelier/Lobby/2025_Atelier`
+- VA `0x141CD99E0`: `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui`
+- VA `0x141CD9A10`: `gui3/2025_Atelier/Lobby/2025_Atelier_TeamJoin_%s_%d.gui`
+- VA `0x141CD9A40`: `script/EventChannel/Winter2025/Atelier_Leaflet.txt`
+
+At constructor tail:
+
+- `0x14016BDAC`: writes DWORD `0x182` (386) at `this+0x1F4`.
+- `0x14016BDB6`: writes DWORD `0x00960093` at `this+0x1EC`. In little-endian WORD fields this is Min `0x0093=147` at +0x1EC and Max `0x0096=150` at +0x1EE.
+- `0x14016BDC0`: writes DWORD `0x22=34` at `this+0x1E8`.
+
+The +0x1F4 value agrees with the Atelier Trading Post `HarvestType=386` resource. The +0x1E8 value 34 agrees numerically with the current Server `useCompetitionEvent=34`; that numeric match is cross-layer evidence, not a claim that the decompiler-visible member is symbolically named EventType or that a DB row for 34 exists.
+
+A separate Type47 method at `0x14016E940` reads DWORD `[this+0x1E8]` at `0x14016E98A`, copies it to a local and passes that value through helper `0x14015FB90` against Client manager state at `+0x96F0`. The helper performs an ordered-map lookup/insertion keyed by that DWORD. This proves the configured 34 participates in Type47 Client state; it does not identify the Server DB schema or prove successful SP results.
+
+### 9.2 Native Gate uses this instance's bounds
+
+Type47 activation method `0x14016CCC0` calls Gate helper `0x140D3F510` at `0x14016CCDF`.
+
+At `0x140D3F574–0x140D3F592`, the helper reads Client manager `+0x9788` as a WORD and compares it against the same Type47 instance fields:
+
+- compare with `[this+0x1EC]`; jump to reject when `PartyType <= 147`;
+- compare with `[this+0x1EE]`; jump to reject when `PartyType >= 150`.
+
+Only PartyType **148 or 149** passes these strict bounds. This is a Type47-specific instance gate; it does not read the global EventChannelRenewal `PartyTypeMin/PartyTypeMax` configuration.
+
+### 9.3 Separate EventChannelRenewal min/max loader — not this Gate
+
+The generic Renewal parser at `0x1401E9A0D–0x1401E9AE6` constructs a different global config object and reads keys including `PartyTypeMin` and `PartyTypeMax` into its own fields at global+0x0C/+0x0E.
+
+Research `script/eventchannelrenewal/eventchanneldata.data` blob `004ac561da69279b16b1d4b0989e06493ca57cea` has `StartEventChannel=false` and only old entries for 2022 JSCompany (90–93), 2022 Dimension (94–97), and 2023 DimensionTryOut (102–105). This parser/global does not supply the bounds read by Type47 helper `0x140D3F510`.
+
+### 9.4 Corrected crosswalk conclusion
+
+- PartyType 148/149 is now directly confirmed for Type47 Atelier by its own constructor bounds and Gate helper; TeamIndex1=148 plus room-list base/base+1 is corroborating room-UI evidence, not the sole basis.
+- Atelier Scenario's 127/128 values are incompatible with the Type47 constructor's accepted interval if used as PartyType values. Treat those Scenario values as stale/copied until a specific active Scenario consumer is found; do not seed them into current event DB tables.
+- The direct dataflow from GameRoomUI TeamIndex1 to PartyType / manager+0x9788 remains unproven. The two independent facts happen to agree numerically at 148/149.
+- Server `useCompetitionEvent=34` aligns with the Type47 instance's +0x1E8 constant. Current GameData/DB rows, member-count values, SubPartyType rules, and stored procedure result semantics remain open.
+- No DB row, SQL migration or production handler change is justified solely by these constants.

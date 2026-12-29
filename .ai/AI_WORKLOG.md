@@ -5950,3 +5950,15 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Server stale-data risk confirmed: TryLoadExistingParty reads most recent UserCompetitionEventPartyInfo by UserNum only (no event filter); LoadPartyOntoAccount applies positive row as override. EnsureDefaultSubParty returns first configured mapping or 0. A logged 149/0 can be a persisted old row or login value; do not seed EventType34 from it until source resolution is known.
 - Closed false lead: CTRLobbyUI callback uses [CTRLobbyUI+0x2D00] then child+0x30; previous +0x2D30 stores are unrelated direct members. 0x14123BD70 writes null during cleanup, not registration. Listener writer remains unresolved.
 - No C#, SQL/DB, Client asset, build or live test changed/performed.
+
+
+## 2026-12-29 — Type47 Atelier constructor bounds and separate Renewal parser verified
+
+- Re-disassembled EXE at constructor 0x14016BB50 and gate helper 0x140D3F510. Type47 factory 0x14105AD25–0x14105AD49 allocates 0x308 and calls this constructor; strings identify 2025 Atelier Lobby and TeamJoin GUI paths plus Atelier_Leaflet resource.
+- Constructor writes +0x1E8=34 (0x22), +0x1EC DWORD=0x00960093 (low WORD 147, high WORD 150), and +0x1F4=386 (0x182).
+- Activation 0x14016CCC0 calls Gate helper 0x140D3F510 at 0x14016CCDF. Gate reads NetClientManager+0x9788, rejects <=147 and >=150 from this+0x1EC/+0x1EE; only PartyType 148/149 passes.
+- Type47 method 0x14016E940 reads [this+0x1E8] at 0x14016E98A and inserts the DWORD as a key into manager +0x96F0 through helper 0x14015FB90. Value 34 agrees with Server useCompetitionEvent=34; do not equate this to a DB row without schema/SP evidence.
+- Generic Renewal parser 0x1401E9A0D–0x1401E9AE6 and global PartyTypeMin/Max fields +0x0C/+0x0E are separate. Research Renewal data only has old ranges 90–105 for 2022/23; Type47 helper does not read that global.
+- This upgrades the 148/149 conclusion from a room-index/gate-range crosswalk to direct Type47 constructor+Gate evidence. TeamIndex1 direct transfer into PartyType remains unproven. Scenario's 127/128 cannot be the active Type47 PartyType pair.
+- No C#, SQL, DB or Client resource change; no build, server runtime, DB runtime or live Client test.
+

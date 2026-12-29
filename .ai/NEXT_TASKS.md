@@ -666,3 +666,14 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Research blob 153ac214aa96134edf33c6b3d32bf4758f303804 census: fdType27 = 9 primary groups; fdType28 = 9 rows but 0 primary (all secondary in same groups whose primary is 27); fdType48=16 primary; fdType93=19 primary. For current resource, no Type9/C8A0 path can create root28.
 - PartyUserInfo still increments counter28 through operation1, but absent another root writer D050 cannot perform root-28 child dependency processing. This is a promising static mismatch, not yet live root/UI proof.
 - Next: find alternate writers/copies to D60+0; trace D050 root-miss behavior to UI consumer; verify installed resource revision; obtain deployed PartyUserInfo SP body/sample rows before editing serializer/DB. No production changes/build/client test.
+
+
+### 2026-12-29 — Type47 constructor establishes current PartyType bounds
+
+- Direct Client proof: 2025 Atelier Type47 ctor 0x14016BB50 writes +0x1EC DWORD 0x00960093 (Min 147, Max 150), +0x1E8=34, +0x1F4=386. Constructor resource strings identify the Atelier Lobby and TeamJoin.
+- Type47 activation 0x14016CCC0 calls 0x140D3F510; helper compares NetClientManager+0x9788 to this+0x1EC/+0x1EE and rejects <=147 or >=150. Thus only PartyType 148 and 149 pass.
+- The generic EventChannelRenewal PartyTypeMin/Max global parser is unrelated; it parses old 2022/23 config ranges 90–105.
+- The current Scenario resource's PartyType values 127/128 cannot satisfy this Type47 Gate; do not seed these values.
+- +0x1E8=34 is also read by Type47 method 0x14016E940 and used as key in Client manager +0x96F0. It matches Server useCompetitionEvent=34 but does not prove DB rows or SP results.
+- Next: trace the actual 2025 TeamJoin/PartyJoin UI callback and determine whether the selected PartyType is sent in the request or assigned by server procedure; resolve EventType34 GameData rows/member counts/subparty set/reward result rows. Keep DB/serializer unchanged until this is sourced. No C#/DB/build/live-client change.
+

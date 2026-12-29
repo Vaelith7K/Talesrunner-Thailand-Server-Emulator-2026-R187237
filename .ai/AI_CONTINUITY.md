@@ -1246,3 +1246,15 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Added dedicated crosswalk report. No DB, C# or Client resource changes; no build/live test.
 - Closed a callback listener false lead: [CTRLobbyUI+0x2D00] points to child, then child+0x30 is listener. +0x2D30 stores are unrelated object members; 0x14123BD70 is a zeroing cleanup store. Listener registration writer remains open.
 - Next: prove same-session PartyType source and exact EventType34/PartyJoin data contract, then member count/SubPartyType/reward rows and nested PartyUserInfo schema. Keep serializer/DB unchanged meanwhile.
+
+
+## 2026-12-29 — Direct Type47 Atelier constructor / Gate proof
+
+- The Atelier Type47 factory at 0x14105AD25–0x14105AD49 allocates 0x308 and calls constructor 0x14016BB50. Its constant strings name 2025_Atelier Lobby, TeamJoin GUI template and Atelier_Leaflet resource.
+- Constructor writes +0x1E8=34, +0x1EC DWORD 0x00960093 (WORD lower=147, upper=150), +0x1F4=386.
+- Activation method 0x14016CCC0 calls 0x140D3F510. Gate reads manager+0x9788 and rejects values <=147 or >=150 from this instance's +0x1EC/+0x1EE. Exactly 148/149 pass.
+- Type47 method 0x14016E940 reads +0x1E8 and inserts the value as a key into Client manager +0x96F0 through 0x14015FB90. Numeric 34 aligns with Server useCompetitionEvent=34, but DB schema/rows and SP success remain unknown.
+- Generic EventChannelRenewal PartyTypeMin/Max parser is separate; old data ranges are 90–105. It does not supply Type47 bounds.
+- This removes ambiguity over which two PartyType values the active Atelier Type47 gate accepts. Direct TeamIndex1→PartyType assignment still not proven; do not use stale Scenario values 127/128.
+- Next: trace exact TeamJoin/PartyJoin UI callback and wire body; decide how the DB procedure selects/returns 148/149, member counts, SubPartyType and rewards. Keep populated PartyUserInfo serializer and DB untouched until sample rows/SP body exists.
+- No production C#, SQL/DB or Client resource changed; no build, DB runtime, server startup or live Client test.
