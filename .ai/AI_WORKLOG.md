@@ -5980,3 +5980,14 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Existing G01 readonly SQL only inspects PartyInfo/PartyUserInfo and selected legacy tables. Added database/diagnostics/G01_Atelier_PartyJoin_ReadOnly_Discovery.sql to list routine definitions/signatures, event/party/subparty tables/columns, and conditionally read existing PartyType/SubPartyType and PartyPoint rows.
 - Diagnostic uses INFORMATION_SCHEMA, SELECT, and session-scoped PREPARE only; no persistent DB rows/objects are changed. No 148/149 seed or schema migration is justified yet.
 - Next: execute diagnostic on active DB; export SHOW CREATE for actual PartyJoin/PartyUserInfo routines and all result sets; reconcile event discriminator and stale-row scope; only then derive current R188607 DB/handler contracts. No production C#, live DB, build or Client runtime change.
+
+
+## 2026-12-30 — Live Atelier DB contract integrated; R188607 membership lookup scoped
+
+- User supplied live MariaDB 10.4.28 procedure bodies/signatures and Competition Event table schema/data. Full report: `reports/R188607/G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md`.
+- PartyJoin is server-assigned: it selects the least-populated GameDataCompetitionEventInfo row for the active EventType, then optional least-populated SubParty, invokes AfterProcess and returns rewards then PartyType/SubPartyType. The reported EventType-34 target lookup has columns but no rows.
+- `UserCompetitionEventPartyInfo` has no fdEventType; previous R188607 C# precheck queried latest user row without event scope, unlike the SP's own membership predicate. Updated `CompetitionEventHandle.cs` to use an EventType-filtered JOIN to EssenCompetitionEventInfo for R188607 PartyJoin/login lookup and the SP-error fallback. Other profiles retain the legacy resolver.
+- Live PartyUserInfo SP returns all event rows with PartyType/EventType and no ORDER BY. R188607 now chooses header SubPartyType from active EventType+PartyType while preserving all rows for the Client collection; it clears the account SubPartyType to zero when the active result has no subparty. Other profiles retain the old overload.
+- DB mapping output has no SubParty mapping for main PartyType 148/149. No SubParty IDs or EventType-34 seed rows were invented.
+- Supplied `usp_competitionEvent_addPoint` team-aggregate branch lists EventTypes 1,3–15, not 34. For 34 it increments only the user's point/accPoint; another verified Atelier team-point producer is required.
+- Added live DB contract report, read-only EventType34 status SQL and source acceptance test. No DB rows/settings/procedures changed; no Release build or live Client test.
