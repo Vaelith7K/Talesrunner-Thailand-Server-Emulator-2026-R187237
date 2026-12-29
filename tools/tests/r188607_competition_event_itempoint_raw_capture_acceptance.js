@@ -25,7 +25,11 @@ ok(handler.includes('Profile.ProfileId, "R188607"'), 'adapter is isolated to R18
 ok(handler.includes('payload-contract-pending') && handler.includes('ackSent=false') && handler.includes('persistenceChanged=false'),
    'adapter is capture-only and advertises that ACK/persistence are withheld');
 ok(handler.includes('int bodyBytes = Math.Max(0, packetBytes - 3);'),
-   'opaque body length excludes the two-byte opcode and trailing sequence byte');
+   'body length excludes the two-byte opcode and trailing sequence byte');
+ok(handler.includes('ReadInt32LE(decryptedPacket, 2)') && handler.includes('ReadInt32LE(decryptedPacket, 6)'),
+   'raw 1150 capture decodes the two statically proven Int32 fields at offsets 2 and 6');
+ok(handler.includes('bodyBytes == 8 && pointAddUseItemArg1 == 1') && handler.includes('requestShape={RequestShape}'),
+   'raw 1150 capture checks the eight-byte body and the second DWORD constant 1');
 ok(handler.includes('BitConverter.ToString(decryptedPacket)'), 'capture retains the full decrypted frame for payload analysis');
 ok(!/SendAsync(?:Raw)?\s*\(/.test(handler), 'adapter does not fabricate an ACK');
 ok(!/MySqlConnection|MySqlCommand|usp_competitionEvent_addPoint|fdAccPoint/.test(handler),
@@ -52,4 +56,4 @@ for (const name of serverAckNames) {
 }
 
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
-console.log('INFO: raw 1150/1739/1224 are captured only; payload decoding, ACKs and score persistence remain pending.');
+console.log('INFO: raw 1150 body is statically two Int32 fields (second is 1); arg0 semantics, raw 1739/1224 bodies, ACKs and score persistence remain pending.');
