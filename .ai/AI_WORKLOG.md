@@ -6127,3 +6127,13 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Removed the redundant declaration and added a guard for the documented EventType34 personal AddPoint DB crosswalk: it must remain personal-only and must not be mistaken for an inventory-consuming raw1150 implementation.
 - GitHub source updated directly on the active branch. A local clone/test attempt could not resolve github.com from the execution environment; the GitHub Actions workflow is manual-only and was not dispatched. Therefore no test pass, build, DB mutation, or live Client verification is claimed.
 - Next: pursue the raw1303 status 0/4 selector/callback dataflow and wait for read-only live DB diagnostics of Potion inventory backing and persistent delete/consume routines. Keep raw1150 capture-only; no team aggregate.
+
+
+### 2026-12-30 — Complete raw1150 Client sender chain and raw1303 status dataflow
+
+- Re-materialized the SHA-verified Client executable (SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4) and statically disassembled the relevant callers/callbacks.
+- Found action 0x00B2's exact pair check: 0x140CBF290 compares the clicked ItemNum and current PartyType against the loaded ItemPoint map. A matching pair constructs the confirmation action callback at 0x140F23050; that callback reaches the actual raw1150 serializer 0x14070DA90, which writes opcode 0x047E and body [ItemNum:Int32, 1:Int32].
+- Confirmed the current four Atelier Potion resource rows use PartyType148 only. The Client gate accepts 148/149, but the four rows do not establish a PartyType149 Potion path.
+- Disassembled raw1303: status4 increments the personal point-pair's two values independently, raw542 refreshes the DWORD2 ItemNum, then vslot +0x21B8; status0 adds DWORD0 to both counters under map key 0, refreshes raw1280 plus raw542, then vslot +0x21B0; other nonzero/non4 statuses reach +0x21C0.
+- Corrected the earlier over-assigned UI message names: callback lookup constants do not match the indices of MSG_ADD_COMPETITION_EVENT_POINT / MSG_CONTRIBUTE_SUCCESS in the checked stringtable. They remain unassigned until the lookup contract is proven.
+- Updated the focused Client report and static acceptance coverage. No server handler or DB SQL changed. No local test/build/CI/live DB/live Client run is claimed. Inventory debit/transaction and which raw1303 status to send remain open.

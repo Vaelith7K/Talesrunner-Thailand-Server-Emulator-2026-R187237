@@ -86,6 +86,12 @@ ok(itemHandle.includes('Handle_GetAvatarItemOne(ClientConnection Client, PacketR
    'raw542 body is read as one ItemNum Int32 for inventory refresh');
 ok(pairReport.includes('Raw1303 DWORD2 is an inventory refresh ItemNum') && pairReport.includes('exact equality with the ItemNum from the triggering raw1150 request'),
    'report records the DWORD2 refresh identity and preserves the unproven request echo relation');
+ok(pairReport.includes('0x140CBF290') && pairReport.includes('0x14070DA90') && pairReport.includes('0x047E') && pairReport.includes('[ItemNum:Int32, 1:Int32]'),
+   'Client action pair-check is linked to the exact raw1150 serializer and 8-byte body');
+ok(pairReport.includes('Status 4 branch') && pairReport.includes('Status 0 branch') && pairReport.includes('0x021E') && pairReport.includes('0x0500'),
+   'raw1303 status0/status4 personal counter updates and raw542/raw1280 refreshes are recorded');
+ok(pairReport.includes('Message-name correction') && pairReport.includes('label assignment is withdrawn'),
+   'raw1303 UI message labels remain unassigned where string-table lookup is unresolved');
 
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
-console.log('INFO: raw 1150 body is statically two Int32 fields (second is 1); ItemNum is confirmed, raw 1739/1224 bodies, ACKs and score persistence remain pending.');
+console.log('INFO: raw1150 sender body is statically [ItemNum:Int32, 1:Int32]; raw1303 status0/status4 dataflow is traced, but server status selection and persistent debit/transaction remain pending.');

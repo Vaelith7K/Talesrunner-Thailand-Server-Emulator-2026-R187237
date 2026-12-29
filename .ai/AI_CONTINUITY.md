@@ -1416,3 +1416,12 @@ Focused report: `reports/R188607/G01_Atelier_EventType34_Personal_AddPoint_DB_Cr
 ## 2026-12-30 G01 follow-up — ItemPoint acceptance harness syntax fix
 
 The existing raw ItemPoint acceptance script contained a duplicate top-level `const connection` declaration and therefore could not parse under Node. The duplicate declaration has been removed and the script now guards the EventType34 personal AddPoint DB crosswalk (personal-only; no inventory consumption). This is a source correction, not a test-pass claim: local repository access failed at DNS resolution in this session, the manual GitHub workflow was not dispatched, and no Release build was run. Resume Client raw1303 status selector/callback trace and the user's read-only DB inventory-consumption result. Keep raw1150 capture-only and do not add team aggregates.
+
+
+## 2026-12-30 G01 — Raw1150 Client sender and raw1303 branch crosswalk
+
+The SHA-verified R188607 executable now provides a complete static request-initiation chain: action code 0x00B2 checks the loaded ItemPoint map for exact (ItemNum, current PartyType), opens a confirmation callback at 0x140F23050, and that callback invokes the raw1150 serializer at 0x14070DA90. Wire body is [ItemNum:Int32, 1:Int32]. The four known Atelier Potion rows are only PartyType148; PartyType149 still has no corresponding row for those IDs and must not be called a second team.
+
+Raw1303 is three Int32s plus one byte. Status4 updates two personal counters by separate deltas, refreshes one ItemNum through raw542, then invokes vslot +0x21B8. Status0 adds the first delta to both counters at map key zero, refreshes raw1280 and raw542, then invokes +0x21B0. Other nonzero/non4 statuses invoke +0x21C0. Do not assign status names or hardcode a reply status until the server response contract is captured. Earlier mapping of those callbacks to MSG_ADD_COMPETITION_EVENT_POINT / MSG_CONTRIBUTE_SUCCESS is withdrawn because the lookup constants did not match the corresponding stringtable positions.
+
+Persistent item debit and atomicity remain the hard blocker. The supplied AddPoint routine remains personal-only and does not debit inventory. Raw1150 stays capture-only. See report `reports/R188607/G01_Atelier_ItemPoint_Startup_Load_and_First_Runtime_Use_2026-12-30.md` sections 15–16.

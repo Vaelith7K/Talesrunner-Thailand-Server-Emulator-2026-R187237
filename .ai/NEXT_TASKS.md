@@ -837,3 +837,13 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Added a guard that the EventType34 AddPoint crosswalk preserves the personal-only scope and explicitly records that the legacy point procedure does not consume inventory.
 - No production handler, opcode, or SQL was changed. The full Node test and Release build have not been executed; GitHub workflow remains manual-only and this script is not currently wired into it.
 - Continue with Client raw1303 status selector/callback provenance and read-only live DB inventory-consumption evidence. No team aggregate work.
+
+
+### 2026-12-30 — Raw1150 sender chain resolved; raw1303 branch labels corrected
+
+- Client executable SHA reverified: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Exact UI path: action code `0x00B2` → lookup helper `0x140CBF290(ItemNum, current PartyType)` → confirmation callback `0x140F23050` → serializer `0x14070DA90` → raw1150. Wire body is two Int32s: selected ItemNum and constant 1.
+- Four known ItemPoint rows are only PartyType148, not 149; keep PartyType149 purpose unresolved and never infer teams.
+- raw1303 status4 increments personal pair fields separately (DWORD0, DWORD1), refreshes raw542 using DWORD2 and invokes vslot +0x21B8. Status0 increments both counters by DWORD0 under key0, refreshes raw1280 and raw542, and invokes +0x21B0. Other nonzero/non4 statuses invoke +0x21C0.
+- Withdraw the earlier UI message-name mapping for status0/status4: lookup constants do not directly match the two previously claimed resource keys. Keep labels unresolved until the Client string table lookup contract is proven.
+- **Next:** trace the origin of the status byte/key used by the raw1150 Server reply; obtain owner-run read-only inventory diagnostics and exact deployed persistent item mutator definitions; then design/test one atomic personal-score + debit transaction. Do not emit a guessed status, do not mutate DB, and do not add team aggregates.

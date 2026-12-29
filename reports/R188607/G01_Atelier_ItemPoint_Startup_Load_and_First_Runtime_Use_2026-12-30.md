@@ -249,3 +249,95 @@ The last raw1303 DWORD is passed unchanged into `0x140721370`. That function bui
 Therefore raw1303 DWORD2 is an inventory **ItemNum selector for a subsequent one-item refresh**. Its business role is now stronger than the former generic `InventoryRefreshItemArg` label. What is not yet proven is that this number is always identical to the ItemNum from the triggering raw1150 request; the server could return a different item to refresh, and no runtime sample has been observed.
 
 The receive dispatcher raw1258 default target `0x1406E59D7` formats/logs the unhandled response and disposes its parse buffer. In the examined raw-opcode dispatch table, the failure ACK has no dedicated payload parser. Treat it as unhandled by this Client path, not as an alternate success schema.
+
+
+## 15. Raw1150 Client request initiation — complete static sender chain
+
+The exact Client executable was re-materialized from the Library and SHA-256 rechecked before disassembly:
+
+- `trgame_unpacked(1).exe`
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- PE32+ x86-64; image base `0x140000000`
+
+### 15.1 ItemPoint lookup gate
+
+The Client item-use action path reaches the check at `0x140F1D621` when the action code is `0x00B2`. It obtains:
+
+- candidate ItemNum from the selected UI row at `[rdi+0x1C]`;
+- current PartyType from the Client event context at `[global+0x9788]`;
+- ItemPoint resource owner from `0x140031CD0`.
+
+It calls helper `0x140CBF290` with the candidate ItemNum and current PartyType. The helper walks the loaded map and checks both values: record DWORD at +0 equals the candidate ItemNum and WORD at +8 equals the current PartyType. It returns true only for an exact pair. This is stronger than a resource-file presence test: the Client runtime action is gated by the same ItemNum/PartyType pair.
+
+When the pair is not found, this path enters its refusal UI branch. When found, it creates a confirmation action object whose callback vtable begins at `0x140F23050`.
+
+### 15.2 Confirm callback and raw serializer
+
+The callback at `0x140F23050` receives the selected ItemNum in EDX, rejects non-positive values, obtains the Client network/session object through `0x14003B050`, and calls `0x14070DA90`.
+
+`0x14070DA90` is the actual request serializer:
+
+1. Calls the packet-buffer writer with opcode `0x047E` (decimal 1150).
+2. Writes the selected ItemNum as the first Int32 body field.
+3. Writes constant Int32 `1` as the second body field.
+4. Sends the completed frame through `0x1406E8F90`.
+
+Thus the full static sender contract is **raw1150 + 8-byte body [ItemNum, 1]**, and the user action path first validates exact ItemNum/PartyType membership before reaching this callback. The earlier address `0x140F23050` is the UI confirmation callback, not the packet serializer; the packet serializer is `0x14070DA90`.
+
+### 15.3 Consequence for the four Atelier Potion definitions
+
+The checked Research resource `script/clientiteminfo/essencompetitionevent_itempoint.txt` has exactly these four Atelier Potion rows and all are PartyType 148:
+
+| ItemNum | Points | PartyType | fdAddSeasonPassPoint |
+|---:|---:|---:|---|
+| 132388 | 100 | 148 | false |
+| 132394 | 1,000 | 148 | false |
+| 132400 | 10,000 | 148 | false |
+| 132406 | 50,000 | 148 | false |
+
+No row for these four ItemNums under PartyType 149 appears in that resource. The Client Gate's acceptance of PartyType 149 does not mean these four items pass the runtime ItemPoint check when the current PartyType is 149. PartyType 149's broader role remains unresolved; it is not treated as a second team.
+
+## 16. Raw1303 status branches — corrected field/callback crosswalk
+
+The Client parser at `0x14079E780` reads three Int32 fields followed by one status byte (13-byte body). It branches on the status byte:
+
+### Status 4 branch
+
+- Reached only when status byte equals 4.
+- Updates the Client personal point-pair map at `r15+0x96F0`: it finds the relevant local key and adds DWORD0 to the first 32-bit counter and DWORD1 to the second 32-bit counter independently.
+- Passes DWORD2 to `0x140721370`; that function builds raw opcode `0x021E` (decimal 542) with a single Int32 body field. This is the one-item inventory refresh selector.
+- Calls `CTRNetEventHandler` virtual slot +`0x21B8` with DWORD0. The resolved callback is `0x141626A50`.
+
+### Status 0 branch
+
+- Reached only when status byte equals 0.
+- Calls `0x1407DAEA0` on the Client personal point-pair map at `r15+0x96F0`, with local key 0 and DWORD0 as the increment. The helper increments both 32-bit counters by that same DWORD0 amount.
+- Calls `0x14070D970`, which builds raw opcode `0x0500` (decimal 1280) with no additional body fields, to refresh Competition Event PartyInfo.
+- Also passes DWORD2 to `0x140721370` for raw542 one-item inventory refresh.
+- Calls virtual slot +`0x21B0` with DWORD0. The resolved callback is `0x1416268D0`.
+
+### Other non-zero statuses
+
+If status is non-zero and not 4, the parser calls virtual slot +`0x21C0` (resolved callback `0x141626B40`) and returns without entering either point-update branch.
+
+### Message-name correction
+
+A first-pass interpretation mapped these callbacks to `MSG_ADD_COMPETITION_EVENT_POINT` and `MSG_CONTRIBUTE_SUCCESS`. That label assignment is withdrawn: the callbacks' immediate lookup constants (`0xB01` and `0x9F8`) do not match the positions of those two entries in the checked `script/stringtable.txt`. The report therefore records the confirmed callback slots and dataflow only, without assigning those two UI message names to status 0/4. The four message names must be mapped by tracing the actual string-table lookup/hash contract, not by intuition.
+
+### 16.1 What this establishes and what remains open
+
+Confirmed statically:
+- raw1150 is the Client item contribution request and its body is [ItemNum, 1].
+- The item action is gated by exact ItemNum plus current PartyType in the loaded Client map.
+- raw1303 uses two distinct point-update branches (status 0 and status 4); each updates personal point counters, but with different arithmetic/key behavior.
+- Both point-update branches consume DWORD2 as a raw542 inventory refresh selector; status 0 additionally sends raw1280 PartyInfo refresh.
+- The existing Server raw1150 adapter remains capture-only; no ACK, inventory debit, or point mutation was added.
+
+Not proven:
+- Which status the Server must emit for the Atelier raw1150 success case (status 4 is the branch with separate point/accPoint deltas, but no live packet sample has yet tied it to the request).
+- That DWORD2 must echo the raw1150 ItemNum on every response.
+- The fourth resource boolean's runtime use.
+- Which live DB routine/trigger performs persistent Potion debit, which inventory table contains these four definitions, and how that debit can be atomic with personal AddPoint.
+- Raw1258 remains a separate failure-ACK path with no dedicated parser in the examined dispatch table.
+
+No DB data, server handler, or production SQL was changed. No local build, acceptance run, AgentServer startup, packet capture, or live Client test was performed in this batch.
