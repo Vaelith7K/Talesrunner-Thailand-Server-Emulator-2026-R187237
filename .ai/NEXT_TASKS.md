@@ -694,3 +694,14 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Added database/diagnostics/G01_Atelier_PartyJoin_ReadOnly_Discovery.sql for live inspection of PartyJoin/PartyInfo routines and signatures, event/party/subparty tables and columns, and existing PartyType/SubPartyType/PartyPoint distributions.
 - Next: run against active tr_game_db; capture actual SHOW CREATE PROCEDURE for PartyJoin and PartyUserInfo, metadata and query outputs; determine event scoping before any DB or handler change. No seed or DDL until verified.
 
+
+
+### 2026-12-30 — Live PartyJoin DB contract and R188607 EventType scope fix
+
+- Live MariaDB procedure confirms PartyJoin assigns the least-populated GameDataCompetitionEventInfo PartyType for active EventType and reads the definition from EssenCompetitionEventInfo. The reported EventType34 query has no target rows.
+- UserCompetitionEventPartyInfo has no fdEventType. R188607 precheck/login lookup and already-joined fallback now JOIN EssenCompetitionEventInfo and filter active EventType; non-R188607 lookup remains unchanged.
+- PartyUserInfo SP returns all event rows without ORDER BY. R188607 ACK header SubPartyType now comes from the active EventType+PartyType row, while all rows remain in the Client collection. Empty active SubParty writes zero; no stale account SubParty reuse.
+- Supplied SubParty mappings contain no main 148/149. Do not invent subparty values.
+- The supplied addPoint routine does not update EventType34 team aggregates. Trace the actual current Atelier point producer before building team-total behavior.
+- Reports/scripts: `G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md`, `G01_Atelier_Event34_PartyJoin_Status_ReadOnly.sql`, `r188607_competition_event_current_scope_acceptance.js`.
+- Next: derive EventType34 Essen+GameData row field values and reward/member-count policy from Client evidence; trace current Atelier team-point producer; finish PartyUserInfo nested-data source. Run local source acceptance and Release build, then login/PartyJoin/PartyUserInfo live regression. No DB mutation or live Client test yet.
