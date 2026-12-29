@@ -1359,3 +1359,16 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Caveat: parser loader dispatcher caller at 0x1419086D2 passes a different singleton (0x142AEF400 via 0x1415CD200) than lookup helper's manager singleton 0x14298A2E0 via 0x140031CD0. Row layout/key contract matches, but direct map-instance identity is not proven; report records the discrepancy.
 - Server action must validate active EventType34, allowed PartyType/config, ItemNum, event window, count semantics, replay/duplicate behavior; then apply personal fdPoint/fdAccPoint. No team aggregate logic.
 - Next: trace raw 1150 ACK body and Server-side item-use reward semantics; resolve which resource registry is populated for lookup helper. Raw1739 and raw1224 still opaque/unclassified for Atelier.
+### 2026-12-30 — Correction: ItemPoint parser and Potion lookup share one singleton
+
+- The parser and Potion lookup use the same singleton `0x14298A2E0`. Startup owner `0x141906630` calls `0x140031CD0` at `0x1419077B9`, saves the result to RBX at `0x1419077BE`, then passes `RCX=RBX` to dispatcher `0x140CE5200` at `0x1419086D2`. Parser `0x140CE2E40` populates map at `this+0x160`.
+- UI lookup at `0x140F1D648` obtains the same `0x140031CD0` singleton and calls `0x140CBF290`, which searches that ItemPoint table by `(ItemNum, PartyType)`. The previous note naming singleton `0x142AEF400` for the parser was a mistaken caller attribution and is withdrawn.
+
+### 2026-12-30 — Raw 1303 success-ACK parser decoded
+
+- Client receive dispatcher `0x1406C7380` sends raw1303 to parser `0x14079E780` through jump table `0x1406E5B88`. Parser reads 13 bytes: three Int32 values then one status byte. Raw1258 has no dedicated entry in this receive table and reaches generic default `0x1406E59D7` (only this dispatcher table is covered).
+- status4 branch `0x14079E818`: uses opaque key EBX from string helper, adds DWORD0 and DWORD1 to two slots (+0/+4) of keyed pair store at response object+0x96F0; then calls `0x140721370` with DWORD2 and vtable +0x21B8 with DWORD0.
+- status0 branch `0x14079EADA`: uses opaque key derived from string lookup and helper `0x1407DAEA0` to add DWORD0 to both pair slots (+0/+4) in +0x96F0; sends raw1280 PARTY_INFO_REQ (no body), calls `0x140721370` with DWORD2, then vtable +0x21B0 with DWORD0.
+- `0x140721370` sends raw542 GET_AVATAR_ITEM_ONE_REQ with Int32 DWORD2. Keep it labelled AvatarItemOneArg until sample/dataflow proves it is the original ItemNum.
+- Other status invokes virtual slot +0x21C0. No runtime ACK sample. Do not assume DWORD0/DWORD1 are fdPoint/fdAccPoint or infer status0/status4 business names; pair key and semantics are still open.
+- Next: trace readers of the +0x96F0 pair store and virtual slots +0x21B0/+0x21B8/+0x21C0 to map fields and key. Then identify raw1258 behavior. Only afterward design personal-score SQL/ACK path; never use team aggregates.
