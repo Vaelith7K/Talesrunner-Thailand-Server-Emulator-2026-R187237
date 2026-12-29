@@ -847,3 +847,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - raw1303 status4 increments personal pair fields separately (DWORD0, DWORD1), refreshes raw542 using DWORD2 and invokes vslot +0x21B8. Status0 increments both counters by DWORD0 under key0, refreshes raw1280 and raw542, and invokes +0x21B0. Other nonzero/non4 statuses invoke +0x21C0.
 - Withdraw the earlier UI message-name mapping for status0/status4: lookup constants do not directly match the two previously claimed resource keys. Keep labels unresolved until the Client string table lookup contract is proven.
 - **Next:** trace the origin of the status byte/key used by the raw1150 Server reply; obtain owner-run read-only inventory diagnostics and exact deployed persistent item mutator definitions; then design/test one atomic personal-score + debit transaction. Do not emit a guessed status, do not mutate DB, and do not add team aggregates.
+
+
+### 2026-12-30 — raw1303 callback status messages resolved
+
+- Corrected string-table ordinal calculation: the first `LANGUAGECODE\tTHAI` header is not an entry. Callback keys are now aligned exactly to the entries after that header.
+- Status 0 → `MSG_CONTRIBUTE_SUCCESS`; status 4 → `MSG_ADD_COMPETITION_EVENT_POINT` with `%d`; status 1 → `HS_ERR_UNKNOWN`; status 2 → `FAILED_CANNOT_CONTRIBUTE_MORE_TODAY`; status 3 → `MSG_DRHELL_BATTLE_CANNOT_INPUT`.
+- Status 4 is now the strongest Client-side candidate for raw1150 ItemPoint success, but remains unproven as the Server response contract. No hardcoded reply status.
+- Expanded the READ-ONLY inventory diagnostic to list item/use/delete/consume/competition-event routines, schema-wide relevant triggers and scheduled events. It still performs no CALL or mutation.
+- Next: obtain the owner's read-only diagnostic output and exact deployed inventory mutator routine bodies; determine whether Potion inventory is in tblAvatarUser or tblAvatarUserCharacter; then design an atomic personal score + debit procedure. Keep raw1150 capture-only and no team aggregate.

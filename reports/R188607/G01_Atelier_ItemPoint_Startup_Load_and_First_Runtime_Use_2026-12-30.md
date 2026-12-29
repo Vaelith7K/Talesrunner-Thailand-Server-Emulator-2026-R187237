@@ -320,9 +320,21 @@ The Client parser at `0x14079E780` reads three Int32 fields followed by one stat
 
 If status is non-zero and not 4, the parser calls virtual slot +`0x21C0` (resolved callback `0x141626B40`) and returns without entering either point-update branch.
 
-### Message-name correction
+### StringTable callback mapping — corrected and confirmed
 
-A first-pass interpretation mapped these callbacks to `MSG_ADD_COMPETITION_EVENT_POINT` and `MSG_CONTRIBUTE_SUCCESS`. That label assignment is withdrawn: the callbacks' immediate lookup constants (`0xB01` and `0x9F8`) do not match the positions of those two entries in the checked `script/stringtable.txt`. The report therefore records the confirmed callback slots and dataflow only, without assigning those two UI message names to status 0/4. The four message names must be mapped by tracing the actual string-table lookup/hash contract, not by intuition.
+The earlier note that withdrew the UI labels was itself incorrect: it compared callback keys against physical line numbers without accounting for the first `LANGUAGECODE\tTHAI` header row. The Client string-table index is the zero-based entry ordinal **after** that header. The Client callback constants therefore match the resource exactly:
+
+| raw1303 status | callback slot | Client callback VA | string-table index | Resource key | Client-visible text |
+|---:|---:|---:|---:|---|---|
+| 0 | +0x21B0 | `0x1416268D0` | `0xB01` (2817) | `MSG_CONTRIBUTE_SUCCESS` | สนับสนุนเรียบร้อยแล้ว |
+| 1 | +0x21C0 | `0x141626B40` | `0x777` (1911) | `HS_ERR_UNKNOWN` | เกิดข้อผิดพลาดไม่ทราบสาเหตุ |
+| 2 | +0x21C0 | `0x141626B40` | `0x3C7` (967) | `FAILED_CANNOT_CONTRIBUTE_MORE_TODAY` | วันนี้ไม่สามารถสนับสนุนได้อีก |
+| 3 | +0x21C0 | `0x141626B40` | `0xB1D` (2845) | `MSG_DRHELL_BATTLE_CANNOT_INPUT` | ไม่สามารถสนับสนุนได้ในขณะโจมตี และสามารถสนับสนุนได้ผ่านด็อกเตอร์เฮลเรด |
+| 4 | +0x21B8 | `0x141626A50` | `0x9F8` (2552) | `MSG_ADD_COMPETITION_EVENT_POINT` | แต้มสนับสนุน %d เพิ่มขึ้น |
+
+For status 1–3, the shared error callback subtracts one from the status and selects the corresponding table key above. Other nonzero statuses routed to that callback do not match these three explicit cases in the inspected function.
+
+**raw1150 success-status assessment:** status 4 is the strongest Client-side candidate for an ItemPoint Potion success response because it enters the personal-counter branch with separate DWORD0/DWORD1 deltas, invokes the callback that displays `MSG_ADD_COMPETITION_EVENT_POINT` with a numeric amount, and refreshes the ItemNum in DWORD2. Status 0 instead displays the generic `MSG_CONTRIBUTE_SUCCESS`, increments both counters with the same delta under key 0, and requests raw1280 PartyInfo refresh. This is a **strongly supported candidate, not a proven Server contract**: no captured live raw1303 response has yet been tied to a raw1150 request. Do not hardcode status 4 until the Server-side request/result contract or a live packet confirms it.
 
 ### 16.1 What this establishes and what remains open
 
@@ -334,10 +346,23 @@ Confirmed statically:
 - The existing Server raw1150 adapter remains capture-only; no ACK, inventory debit, or point mutation was added.
 
 Not proven:
-- Which status the Server must emit for the Atelier raw1150 success case (status 4 is the branch with separate point/accPoint deltas, but no live packet sample has yet tied it to the request).
+- The exact Server status emitted for an Atelier raw1150 success remains unconfirmed. Status 4 is strongly supported by the Client point-added toast and separate-delta counter branch, but no captured live raw1303 response has yet been tied to raw1150.
 - That DWORD2 must echo the raw1150 ItemNum on every response.
 - The fourth resource boolean's runtime use.
 - Which live DB routine/trigger performs persistent Potion debit, which inventory table contains these four definitions, and how that debit can be atomic with personal AddPoint.
 - Raw1258 remains a separate failure-ACK path with no dedicated parser in the examined dispatch table.
 
 No DB data, server handler, or production SQL was changed. No local build, acceptance run, AgentServer startup, packet capture, or live Client test was performed in this batch.
+
+
+## 17. Corrected callback-key calculation and error statuses — 2026-12-30
+
+The Client raw1303 callbacks were rechecked from the same SHA-256-verified executable after correcting the string-table ordinal calculation. The first line of `script/stringtable.txt` is a language header, so the actual zero-based string index is (physical line number, 1-based) minus 2. The five constants now align exactly:
+
+- `0x9F8` → `MSG_ADD_COMPETITION_EVENT_POINT` (status 4; displays DWORD0 as `%d`).
+- `0xB01` → `MSG_CONTRIBUTE_SUCCESS` (status 0).
+- `0x777` → `HS_ERR_UNKNOWN` (status 1).
+- `0x3C7` → `FAILED_CANNOT_CONTRIBUTE_MORE_TODAY` (status 2).
+- `0xB1D` → `MSG_DRHELL_BATTLE_CANNOT_INPUT` (status 3).
+
+This supersedes the previous sentence claiming these names were withdrawn/unassigned. The status 4 branch is the strongest Client-side match for raw1150 ItemPoint success, but Server status choice remains unproven without a live response or a Server-side contract. Status 2's daily contribution refusal and status 3's DrHell-specific refusal are Client message mappings; they are not proof those refusals can occur for the Atelier PartyType148 ItemPoint path.

@@ -6137,3 +6137,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Disassembled raw1303: status4 increments the personal point-pair's two values independently, raw542 refreshes the DWORD2 ItemNum, then vslot +0x21B8; status0 adds DWORD0 to both counters under map key 0, refreshes raw1280 plus raw542, then vslot +0x21B0; other nonzero/non4 statuses reach +0x21C0.
 - Corrected the earlier over-assigned UI message names: callback lookup constants do not match the indices of MSG_ADD_COMPETITION_EVENT_POINT / MSG_CONTRIBUTE_SUCCESS in the checked stringtable. They remain unassigned until the lookup contract is proven.
 - Updated the focused Client report and static acceptance coverage. No server handler or DB SQL changed. No local test/build/CI/live DB/live Client run is claimed. Inventory debit/transaction and which raw1303 status to send remain open.
+
+
+### 2026-12-30 — Corrected raw1303 Client status-to-message map
+
+- Rechecked the Client's string-table ordinals and found that the first `LANGUAGECODE\tTHAI` header must be excluded. The callback constants therefore match the entries exactly: status0 / 0xB01 = MSG_CONTRIBUTE_SUCCESS; status4 / 0x9F8 = MSG_ADD_COMPETITION_EVENT_POINT (%d); status1 / 0x777 = HS_ERR_UNKNOWN; status2 / 0x3C7 = FAILED_CANNOT_CONTRIBUTE_MORE_TODAY; status3 / 0xB1D = MSG_DRHELL_BATTLE_CANNOT_INPUT.
+- Status4 is strongly supported as the ItemPoint Potion success presentation but not yet proven as the required Server status for raw1150. No packet response or production ACK code was changed.
+- Expanded the read-only diagnostic with a broader inventory routine name/body sweep, schema-wide triggers and scheduled-event definitions. No candidate routine is called.
+- Next: owner-run diagnostics + SHOW CREATE for persistent mutators; then atomicity design for personal AddPoint + Potion debit. Do not add team aggregate.

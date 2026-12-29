@@ -90,8 +90,12 @@ ok(pairReport.includes('0x140CBF290') && pairReport.includes('0x14070DA90') && p
    'Client action pair-check is linked to the exact raw1150 serializer and 8-byte body');
 ok(pairReport.includes('Status 4 branch') && pairReport.includes('Status 0 branch') && pairReport.includes('0x021E') && pairReport.includes('0x0500'),
    'raw1303 status0/status4 personal counter updates and raw542/raw1280 refreshes are recorded');
-ok(pairReport.includes('Message-name correction') && pairReport.includes('label assignment is withdrawn'),
-   'raw1303 UI message labels remain unassigned where string-table lookup is unresolved');
+ok(pairReport.includes('0x9F8') && pairReport.includes('MSG_ADD_COMPETITION_EVENT_POINT') && pairReport.includes('0xB01') && pairReport.includes('MSG_CONTRIBUTE_SUCCESS'),
+   'raw1303 status4/status0 callback keys resolve to the correct string-table success messages');
+ok(pairReport.includes('0x777') && pairReport.includes('HS_ERR_UNKNOWN') && pairReport.includes('0x3C7') && pairReport.includes('FAILED_CANNOT_CONTRIBUTE_MORE_TODAY') && pairReport.includes('0xB1D') && pairReport.includes('MSG_DRHELL_BATTLE_CANNOT_INPUT'),
+   'raw1303 status1/status2/status3 callback keys resolve to the explicit Client error messages');
+ok(pairReport.includes('LANGUAGECODE') && pairReport.includes('language header') && pairReport.includes('strongest Client-side candidate'),
+   'report documents the header-adjusted string-table ordinal and keeps status4 as candidate rather than proven Server reply');
 
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
-console.log('INFO: raw1150 sender body is statically [ItemNum:Int32, 1:Int32]; raw1303 status0/status4 dataflow is traced, but server status selection and persistent debit/transaction remain pending.');
+console.log('INFO: raw1150 sender body is statically [ItemNum:Int32, 1:Int32]; raw1303 status0/status4 feedback labels are resolved (status4 is the strongest raw1150 candidate), but server status selection and persistent debit/transaction remain pending.');

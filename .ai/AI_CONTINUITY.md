@@ -1425,3 +1425,15 @@ The SHA-verified R188607 executable now provides a complete static request-initi
 Raw1303 is three Int32s plus one byte. Status4 updates two personal counters by separate deltas, refreshes one ItemNum through raw542, then invokes vslot +0x21B8. Status0 adds the first delta to both counters at map key zero, refreshes raw1280 and raw542, then invokes +0x21B0. Other nonzero/non4 statuses invoke +0x21C0. Do not assign status names or hardcode a reply status until the server response contract is captured. Earlier mapping of those callbacks to MSG_ADD_COMPETITION_EVENT_POINT / MSG_CONTRIBUTE_SUCCESS is withdrawn because the lookup constants did not match the corresponding stringtable positions.
 
 Persistent item debit and atomicity remain the hard blocker. The supplied AddPoint routine remains personal-only and does not debit inventory. Raw1150 stays capture-only. See report `reports/R188607/G01_Atelier_ItemPoint_Startup_Load_and_First_Runtime_Use_2026-12-30.md` sections 15–16.
+
+
+## 2026-12-30 G01 — raw1303 callback messages resolved by header-adjusted string indices
+
+Correction to the prior continuation note: the previous withdrawal of the UI message labels was caused by counting the `LANGUAGECODE\tTHAI` header as a string entry. The Client uses zero-based string ordinals after that header. The exact mappings are now:
+- Status0 / callback +0x21B0 / 0x1416268D0 / key 0xB01 → MSG_CONTRIBUTE_SUCCESS.
+- Status4 / callback +0x21B8 / 0x141626A50 / key 0x9F8 → MSG_ADD_COMPETITION_EVENT_POINT (%d).
+- Status1 / callback +0x21C0 / 0x141626B40 / key 0x777 → HS_ERR_UNKNOWN.
+- Status2 / same error callback / key 0x3C7 → FAILED_CANNOT_CONTRIBUTE_MORE_TODAY.
+- Status3 / same error callback / key 0xB1D → MSG_DRHELL_BATTLE_CANNOT_INPUT.
+
+Status4 is the strongest Client-side candidate for a raw1150 ItemPoint Potion success because it uses two separate point deltas and displays a numeric point-added toast. This does not prove the Server must send status4; no live raw1303 response to raw1150 has been captured. Do not hardcode it. The read-only inventory diagnostic now also inventories named item/use/delete/consume procedures, schema-wide triggers and scheduled events; await the output and exact definitions before designing the atomic debit + personal-score operation. Raw1150 stays capture-only, no team aggregate.
