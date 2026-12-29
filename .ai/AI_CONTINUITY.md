@@ -1286,3 +1286,10 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - PartyUserInfo SP returns multiple event rows with PartyType/EventType but no ORDER BY. R188607 header SubPartyType now selects only active EventType+PartyType; all returned event rows remain in the Client collection. Account SubPartyType is explicitly set to zero when no current SubParty is present. Other profiles retain old behavior.
 - No SubParty maps for 148/149 were supplied; do not invent values. addPoint does not update EventType34 team aggregate in the supplied routine.
 - Added live report, read-only status diagnostic and static acceptance script. No DB rows, procedures, settings or Client assets changed. No build or live Client regression has been run.
+
+
+## 2026-12-30 — PartyJoin exception fallback kept profile-isolated
+
+- Follow-up review identified the shared PartyJoin `already join party` exception catch as another path requiring the same profile gate as the pre-check.
+- The helper now receives `eventScopedLookup`; R188607 scopes through EssenCompetitionEventInfo, and other profiles retain the legacy resolver.
+- Acceptance test asserts both branches. Not run yet.
