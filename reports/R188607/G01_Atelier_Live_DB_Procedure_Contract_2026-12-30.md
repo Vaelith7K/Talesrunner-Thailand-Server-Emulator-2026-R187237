@@ -112,3 +112,12 @@ The R188607 PartyUserInfo/login-replay path now selects the header SubPartyType 
 - New live procedure report: this file.
 
 No database row, setting, table, Stored Procedure or Client resource was changed. No Release build, Server startup, live DB retest after the C# patch, or live Client test has been performed. The acceptance script is added for the next local test run; it has not been executed here.
+
+
+## 8. Profile isolation follow-up (2026-12-30)
+
+A post-commit source review caught one compatibility edge: the exception fallback inside the shared PartyJoin helper initially used the new event-scoped resolver for every profile. It now receives an explicit `eventScopedLookup` flag from `Handle_PartyJoin`. R188607 uses the EventType-scoped JOIN; non-R188607 profiles continue using the old latest-user-row query in this exception path as well.
+
+Follow-up source commit: `5ae32d32af8f2c15dae30e470d1a9ee388b4f65b`.
+
+The source-level acceptance script was updated to assert both branches. It has not yet been executed, and no build or runtime validation is claimed.
