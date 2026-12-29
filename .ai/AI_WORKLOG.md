@@ -5991,3 +5991,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - DB mapping output has no SubParty mapping for main PartyType 148/149. No SubParty IDs or EventType-34 seed rows were invented.
 - Supplied `usp_competitionEvent_addPoint` team-aggregate branch lists EventTypes 1,3–15, not 34. For 34 it increments only the user's point/accPoint; another verified Atelier team-point producer is required.
 - Added live DB contract report, read-only EventType34 status SQL and source acceptance test. No DB rows/settings/procedures changed; no Release build or live Client test.
+
+
+## 2026-12-30 — PartyJoin fallback profile-isolation correction
+
+- Follow-up source inspection found the shared PartyJoin exception catch path also needed the same profile gate as the main pre-check.
+- It now receives `eventScopedLookup`; R188607 uses TryLoadExistingPartyForEvent, while other profiles use TryLoadExistingParty.
+- Commit: `5ae32d32af8f2c15dae30e470d1a9ee388b4f65b`.
+- Updated source-level acceptance test for both branches. Test not run; no build/runtime result claimed.
