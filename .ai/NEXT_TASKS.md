@@ -705,3 +705,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - The supplied addPoint routine does not update EventType34 team aggregates. Trace the actual current Atelier point producer before building team-total behavior.
 - Reports/scripts: `G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md`, `G01_Atelier_Event34_PartyJoin_Status_ReadOnly.sql`, `r188607_competition_event_current_scope_acceptance.js`.
 - Next: derive EventType34 Essen+GameData row field values and reward/member-count policy from Client evidence; trace current Atelier team-point producer; finish PartyUserInfo nested-data source. Run local source acceptance and Release build, then login/PartyJoin/PartyUserInfo live regression. No DB mutation or live Client test yet.
+
+
+### 2026-12-30 — Preserve legacy PartyJoin exception fallback
+
+- Follow-up review caught that the shared PartyJoin SP exception handler also needed the profile-scope flag.
+- It now receives `isR188607` from the caller: R188607 uses the active EventType-scoped resolver; other profiles use the legacy resolver.
+- Acceptance test updated to assert both branches. Not executed yet; build/live Client test remains pending.
