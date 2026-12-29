@@ -231,3 +231,7 @@ At this frontier the AgentServer has no proven persistent inventory-consumption 
 
 Added `database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql` to inspect the live MariaDB routine definitions and triggers touching `tblAvatarUser` / `tblAvatarUserCharacter`, including `usp_deleteUserItemList`, `usp_useShoutItem`, `usp_useExtraAbilityItem`, and Competition Event routines. It performs metadata SELECTs only; it contains no DDL/DML and should be run on the owner's active `tr_game_db` to discover the actual deletion contract before any stored procedure is written.
 
+
+### Section 13 follow-up — Potion inventory class and table probe
+
+To resolve whether ItemNums 132388/132394/132400/132406 are stored in the ordinary inventory or character-specific inventory, the read-only DB diagnostic now queries `tblAvatarItemDesc(fdItemNum,fdCharacter,fdPosition,fdItemKind)` and both `tblAvatarUser` and `tblAvatarUserCharacter` for the four IDs. Those fields are the same inventory metadata/ownership paths used by the Server's existing `usp_getAvatarItem` reader. No result has been observed yet because this session has no live DB connection; do not assume which inventory table contains the Potion.
