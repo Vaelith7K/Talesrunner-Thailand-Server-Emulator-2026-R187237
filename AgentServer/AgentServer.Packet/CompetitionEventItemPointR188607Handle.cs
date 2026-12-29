@@ -10,8 +10,9 @@ namespace AgentServer.Packet
     /// The Client opcode-name table identifies raw 1150 as POINT_ADD_USE_ITEM_REQ,
     /// raw 1739 as CONTRIBUTE_ITEM_LIST_REQ, and raw 1224 as ACC_TEAMPOINT_REQ.
     /// These requests are not mapped to a legacy AgentServer logical handler.
-    /// Capture the actual decrypted frame before the shared enum switch; do not
-    /// raw 1150's itemNum/body are statically resolved below; other request bodies and score persistence remain unproven.
+    /// Capture the decrypted frame before the shared enum switch. Raw 1150's
+    /// ItemNum/body are statically resolved; the other request bodies and all
+    /// Server-side score persistence semantics remain unproven.
     /// In particular, the 1224 name is not treated as an Atelier team-score path.
     /// No ACK or persistence mutation is performed until the server ACK/persistence contract is proven.
     /// </summary>
