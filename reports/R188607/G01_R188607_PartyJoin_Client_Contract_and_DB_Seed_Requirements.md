@@ -199,3 +199,20 @@ The repository was checked for authoritative database bytes before planning any 
 - Added `database/diagnostics/G01_Atelier_PartyJoin_ReadOnly_Discovery.sql`. It discovers routine definitions and parameters, candidate event/party/subparty tables and columns, and conditionally reads existing PartyType/SubPartyType and PartyPoint distributions. It only reads INFORMATION_SCHEMA and SELECTs; it does not alter persistent DB objects or rows.
 
 Therefore no database contract, table DDL or EventType-34 seed should be inferred from the LFS pointer or old log-only export. Client Type47 evidence establishes its own constant 34 and accepts PartyType 148/149, but live DB rows, party capacity, SubPartyType rules, PartyJoin reward result sets and the nested PartyUserInfo result schema remain unverified. Run the read-only diagnostic against the active DB and save every result set before designing any migration.
+
+
+## 14. Live MariaDB PartyJoin contract and EventType-scoping correction (2026-12-30)
+
+The user supplied the deployed procedure bodies, routine signatures and table schema from `tr_game_db` on MariaDB 10.4.28. The detailed contract is in `G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md`.
+
+- The live PartyJoin procedure performs server-side least-member allocation from `GameDataCompetitionEventInfo` for the supplied `eventType`, then chooses an eligible least-populated SubParty, calls AfterProcess, and returns reward rows followed by PartyType/SubPartyType. No duplicate handler is needed.
+- The user reports the EventType-34 lookup has the columns but no target rows. Both `EssenCompetitionEventInfo` definition rows and matching `GameDataCompetitionEventInfo` runtime rows are required. No speculative seed was added.
+- `UserCompetitionEventPartyInfo` has no `fdEventType`. The old Server precheck selected the latest row by UserNum only, broader than the live SP's own event-scoped AlreadyJoined test. R188607 now joins to `EssenCompetitionEventInfo` and filters current EventType; other profiles keep the old resolver. The same EventType is passed to the SP and its already-joined fallback.
+- The PartyUserInfo SP returns rows for all of a user's event memberships with PartyType/EventType and no ORDER BY. R188607 now uses the active EventType+PartyType row for the ACK header SubPartyType, but retains every row for the Client collection. It also clears a stale Account.SubPartyType to zero when the active event has no subparty.
+- No SubParty mapping for main PartyType 148/149 was supplied; no subparty ID is invented. The procedure supports SubPartyType zero.
+- The supplied `usp_competitionEvent_addPoint` team-aggregate branch does not include EventType34. It can update user point/accPoint, but does not update the GameData team aggregate for EventType34. Trace the actual Atelier point producer before depending on team totals.
+- `fdRewardGroupID_byChoiceJoining` exists in Essen config but is not read by the supplied AfterProcess. Do not map Scenario 9090/9091 reward keys to it without a proven consumer.
+
+Source update commit: `62efa05126e3d4cced395ec6e56276ca7057214a`; SubParty zero-state follow-up: `7dd32cc8edc13f6227938500ef77e212213f9856`.
+
+No DB rows, settings or stored procedures were changed. Populated PartyUserInfo serializer remains unchanged. No Release build or live Client test has been performed.
