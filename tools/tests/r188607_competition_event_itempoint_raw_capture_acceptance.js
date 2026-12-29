@@ -28,7 +28,7 @@ ok(handler.includes('int bodyBytes = Math.Max(0, packetBytes - 3);'),
    'body length excludes the two-byte opcode and trailing sequence byte');
 ok(handler.includes('int itemNum = rawOpcode == PointAddUseItemRequest') && handler.includes('ReadInt32LE(decryptedPacket, 2)') && handler.includes('ReadInt32LE(decryptedPacket, 6)'),
    'raw 1150 capture decodes ItemNum and second Int32 at offsets 2 and 6');
-ok(handler.includes('bodyBytes == 8 && arg1 == 1') && handler.includes('requestShape={RequestShape}'),
+ok(handler.includes('itemNum={ItemNum}') && handler.includes('bodyBytes == 8 && arg1 == 1') && handler.includes('requestShape={RequestShape}'),
    'raw 1150 capture checks the eight-byte body and second DWORD constant 1');
 ok(handler.includes('BitConverter.ToString(decryptedPacket)'), 'capture retains the full decrypted frame for payload analysis');
 ok(!/SendAsync(?:Raw)?\s*\(/.test(handler), 'adapter does not fabricate an ACK');
