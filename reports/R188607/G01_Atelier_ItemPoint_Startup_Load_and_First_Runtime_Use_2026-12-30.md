@@ -44,20 +44,21 @@ A cross-reference scan found function 0x140CE6B60 and its single caller 0x14011C
 
 ## 4. What is now proven vs. still open
 
-**Proven:** startup resource load; exact 12-byte map record layout; same singleton object is passed from startup dispatcher to parser and then used by the Potion lookup helper; read-side `(ItemNum, PartyType)` existence test; raw 1150 ItemNum body; raw 1303 response parser and its 13-byte read contract.
+**Proven:** startup load and shared registry identity; 12-byte ItemPoint row layout; Potion lookup by `(ItemNum, PartyType)`; raw1150 body `[Int32 ItemNum, Int32 1]`; raw1303 13-byte body and branch arithmetic; raw327 initializes pair-store by EventType and names the fields as personal `point/fdPoint` and `accPoint/fdAccPoint`; Type47 EventType34 UI reads the personal point field.
 
 **Still open:**
-1. The business meanings of the three raw 1303 DWORD fields and status values 0/4.
-2. Raw 1258 failure semantics (no dedicated receive-dispatch case was found).
-3. How `fdPoint` is applied to personal `fdPoint/fdAccPoint` in the Server, whether raw 1150's field1 literal 1 represents count/slot/flag, and whether `usp_competitionEvent_addPoint` is the correct persistence routine.
-4. Raw 1739 contribution-list request/ACK schema and whether that UI path belongs to Atelier.
-5. How PartyType149 is used and when it is granted; do not infer teams.
+1. The business conditions represented by raw1303 status 0 versus status 4.
+2. Raw1303 DWORD2 / `InventoryRefreshItemArg` exact relationship to raw1150 ItemNum.
+3. Raw1258 failure semantics (no dedicated receive-dispatch case was found in the examined dispatcher).
+4. The authoritative DB routine/transaction for consuming one Potion ItemNum and adding its configured personal score atomically; `usp_competitionEvent_addPoint` matches status-0 arithmetic but is not yet proven as the intended raw1150 producer.
+5. Raw1739 contribution-list request/ACK schema and whether that UI path belongs to Atelier.
+6. How PartyType149 is used and when it is granted; do not infer teams.
 
 Do not seed team aggregates, do not infer that 148/149 are teams, and do not patch point/reward procedures from the resource rows alone.
 
 ## 5. Next trace frontier
 
-Continue from raw 1303 parser `0x14079E780`: trace the opaque keys feeding the pair store at object+0x96F0 and inspect readers of that pair to decide whether its two DWORDs are point/accPoint or another UI state. Then resolve vtable callbacks +0x21B0/+0x21B8/+0x21C0 and the raw 1258 default path. Only after response semantics are proven should the Server award handler call a personal-score persistence routine.
+Continue from the raw1150 server consume/persistence gap: run the read-only inventory diagnostic against active `tr_game_db` to identify item descriptor class, whether the four ItemNums live in `tblAvatarUser` or `tblAvatarUserCharacter`, and the authoritative deletion/consume procedure and triggers. In parallel, trace raw1303 status0/status4 callback vtable slots (+0x21B0/+0x21B8/+0x21C0) and DWORD2 to settle status meaning and refresh-item identity. Only then design one atomic personal-score + inventory update; no team aggregate.
 
 ## 6. Verification boundary
 
