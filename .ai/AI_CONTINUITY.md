@@ -1237,3 +1237,12 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Accordingly, the §21 static absence of primary Type28 remains a correct structural observation, but **must not be presented as a likely cause of the 2025_atelier Event page blank**. Close this candidate unless a direct Atelier resource/call edge appears.
 - Type10 path correction: dispatcher case `0x141722A31–0x141722A4D` calls B280 with dispatcher+0x18 context; B4B0 builds GroupNum↔condition-key relations from row pointers. A separate B8F0 consumer sends outer op `0x15` (21). None is an alternate D60+0 root writer or a Type9/C8A0 call.
 - Next continuation: return to PartyUserInfo nested row/footer semantics and actual `2025_atelier` resource/call data. Do not keep spending G01 effort on legacy Groups 3691–3699. No code/DB/client asset changed or tested.
+
+## 2026-12-29 — Atelier TeamIndex / PartyType crosswalk saved
+
+- Current Atelier GameRoomUI entry 8 sets TeamIndex1=148. Client parser stores it as WORD at object+0x3BFC; room-count code compares against base and base+1. This supports the current 148/149 adjacent room-index pair.
+- Type47 PartyType gate separately accepts 148/149. ItemPoint catalogue has four rows for PartyType148, not 149. The separate Scenario data still has 127/128 matching Winter2024 Last Chaos (GameRoomUI base127); treat Atelier's copy as legacy unless a TeamJoin callback edge proves it is active.
+- Existing Server PartyType lookup is not EventType-scoped: latest UserCompetitionEventPartyInfo row by UserNum can override login state. A log 149/0 is compatible with the pair but can still be stale/login data. EnsureDefaultSubParty returns first configured mapping or 0.
+- Added dedicated crosswalk report. No DB, C# or Client resource changes; no build/live test.
+- Closed a callback listener false lead: [CTRLobbyUI+0x2D00] points to child, then child+0x30 is listener. +0x2D30 stores are unrelated object members; 0x14123BD70 is a zeroing cleanup store. Listener registration writer remains open.
+- Next: prove same-session PartyType source and exact EventType34/PartyJoin data contract, then member count/SubPartyType/reward rows and nested PartyUserInfo schema. Keep serializer/DB unchanged meanwhile.

@@ -4,7 +4,17 @@ Last consolidated: 2026-12-29
 Canonical scope authority: `.ai/WORK_REGISTRY.md`
 Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`
 
-## Latest G01 frontier — root-28 candidate closed; resume PartyUserInfo / Atelier-specific path (2026-12-29)
+## Latest G01 frontier — Atelier 148/149 team-index crosswalk (2026-12-29)
+
+- Focused report: reports/R188607/G01_Atelier_2025_PartyType_TeamIndex_Crosswalk.md; PartyUserInfo report §§23–24.
+- Current Atelier GameRoomUI sets TeamIndex1=148. Client stores it at object+0x3BFC and room-list counts compare both the base and base+1; current room-index pair is therefore 148/149.
+- Type47 PartyType gate independently accepts 148/149; ItemPoint catalogue provides four PartyType148 item rows only. No reason to reject 149 from that omission.
+- Atelier Scenario still says 127/128, the previous LastChaos pair; treat as copied legacy until a direct TeamJoin callback proves it.
+- Server TryLoadExistingParty reads most recent UserCompetitionEventPartyInfo without EventType filter, and LoadPartyOntoAccount overrides login PartyType. Logged 149/0 can still be stale persisted/login data. Do not create EventType34 DB rows yet.
+- Listener false lead closed: callback wrapper reads [CTRLobbyUI+0x2D00] then child+0x30. +0x2D30 stores are separate; 0x14123BD70 is a null cleanup store.
+- Next: resolve same-session PartyType source and EventType34 row contract, then derive member counts/SubPartyType/reward rows; separately finish PartyUserInfo nested row/footer semantics and trace the TeamJoin callback. Do not change serializer/DB until these facts are proven.
+
+
 
 - Focused report: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md` §§21–22.
 - The prior static finding remains: Type9 -> `0x14172C8A0` is the only direct D60+0 root-creation caller found, via `0x141722A27`. Similar inserts target D60+0xD20/+0xD50 or temporary maps.

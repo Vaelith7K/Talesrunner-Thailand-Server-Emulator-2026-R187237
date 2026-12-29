@@ -1066,3 +1066,21 @@ Further disassembly of the same Client EXE (SHA-256 unchanged: `9b7526b6b2bc4986
 - **Still established:** Type9/C8A0 creates D60 roots from the retained primary ConditionGroup row's fdType. The only direct C8A0 callsite found in the inspected .text is `0x141722A27`.
 - **Not established:** whether any installed `2025_atelier` Mission/resource record relies on a different primary Type/fdType; whether this mission path is used by the current Event page; and whether the live Event blank is caused by any D60 map condition.
 - Do not continue spending the next G01 batch tracing groups 3691–3699. Resume the PartyUserInfo Client wire/DB contract and the actual Atelier-specific call/data path. No Server C#, SQL/DB or Client resource was changed; no build, live DB query, runtime memory capture or live Client test was performed.
+
+## 23. Atelier TeamIndex / PartyType crosswalk (2026-12-29)
+
+See the new focused report reports/R188607/G01_Atelier_2025_PartyType_TeamIndex_Crosswalk.md.
+
+- Current eventchannelgameroomui.data entry 8 is 2025 Atelier and sets TeamIndex1=148; GameRoomUI parser 0x1401D5389–0x1401D53A9 stores it as WORD at object+0x3BFC.
+- Client room-count consumer 0x1401D66BA–0x1401D66EA counts room entries matching this base; second consumer 0x1401D8748–0x1401D877C separately matches the base and base+1. Thus 148/149 is the current adjacent room-index pair.
+- The older Last Chaos GameRoomUI row has TeamIndex1=127; Winter2024 Scenario names Devil=127 / Angel=128. Atelier Scenario still contains 127/128, indicating copied legacy values rather than a verified current Atelier PartyJoin mapping.
+- Type47's PartyType gate separately allows 148/149. ItemPoint resource has four rows for PartyType148 only; no row149 does not invalidate the second team.
+- Server TryLoadExistingParty selects the latest UserCompetitionEventPartyInfo row by UserNum without an EventType condition. LoadPartyOntoAccount applies it as an override. EnsureDefaultSubParty chooses the first mapping or returns 0. Therefore log PartyType149/SubPartyType0 may be a legacy persisted row or login state; correlate resolution-source log before using it as a new EventType34 seed.
+- Do not patch DB or serializer yet. MemberCount, semantic team labels, SubPartyType and PartyUserInfo nested data remain open.
+
+## 24. PartyUserInfo listener-offset false lead closed (2026-12-29)
+
+- Callback wrapper 0x141625C40 dereferences [CTRLobbyUI+0x2D00], then reads the listener pointer from child-object +0x30 and calls its vtable +0x40.
+- The earlier candidate stores at 0x14123EC76 and 0x141245D7C write this+0x2D30, a direct base-object member, not the nested [child+0x30] slot. The latter allocates/stores a 0x50-byte object in a separate method; no class/slot equivalence was established.
+- The direct [r14+0x2D00] store at 0x14123BD70 writes zero during cleanup after the existing child pointer has been traversed/released. It is not a non-null listener registration.
+- No non-null writer to CTRLobbyUI+0x2D00 or child+0x30 was identified. This remains unresolved and should not be pursued by treating +0x2D30 as the listener slot. Generic registration helpers or indirect assignment remain possible.

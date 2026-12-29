@@ -5940,3 +5940,13 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Corrected Type10 understanding: dispatcher case at 0x141722A31 calls B280 using dispatcher+0x18 context; B280 clones the condition aggregate and B4B0 builds GroupNum↔condition-key relations using stored row pointers. It is separate from D60 dispatcher+0x10 / Type9 C8A0. B8F0 is later invoked by a separate dispatcher branch and emits outer op0x15 (21); it is not Type9.
 - C8A0 direct root creation still has one direct caller at 0x141722A27. This remains static analysis only.
 - Next work must stop tracing groups 3691–3699 and return to PartyUserInfo nested row/footer contract plus Atelier-specific calls/resources. No C#, SQL/DB, Client resources, build or live Client test changed/performed.
+
+## 2026-12-29 — G01 Atelier TeamIndex / PartyType crosswalk
+
+- New report: reports/R188607/G01_Atelier_2025_PartyType_TeamIndex_Crosswalk.md.
+- Research eventchannelgameroomui.data entry 8 is Atelier with TeamIndex1=148. Client parser 0x1401D5389–0x1401D53A9 stores the WORD at object+0x3BFC; room-count consumers 0x1401D66BA–0x1401D66EA and 0x1401D8748–0x1401D877C use base and base+1. This supports current pair 148/149 in room-index context.
+- Historical cross-check: Last Chaos GameRoomUI uses base127 and Winter2024 Scenario says Devil127/Angel128. Atelier Scenario retains 127/128, so treat as copied/legacy until a direct TeamJoin callback proves consumption.
+- Type47 PartyType comparator independently accepts 148/149; ItemPoint file has four PartyType148 rows only. Do not treat absence of 149 in that one file as invalid.
+- Server stale-data risk confirmed: TryLoadExistingParty reads most recent UserCompetitionEventPartyInfo by UserNum only (no event filter); LoadPartyOntoAccount applies positive row as override. EnsureDefaultSubParty returns first configured mapping or 0. A logged 149/0 can be a persisted old row or login value; do not seed EventType34 from it until source resolution is known.
+- Closed false lead: CTRLobbyUI callback uses [CTRLobbyUI+0x2D00] then child+0x30; previous +0x2D30 stores are unrelated direct members. 0x14123BD70 writes null during cleanup, not registration. Listener writer remains unresolved.
+- No C#, SQL/DB, Client asset, build or live test changed/performed.

@@ -1,0 +1,143 @@
+# G01 — R188607 Atelier 2025 PartyType / TeamIndex crosswalk
+
+- Recorded: 2026-12-29 (Asia/Bangkok)
+- Target Client: R188607
+- Client executable: Library trgame_unpacked(1).exe
+- SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4
+- Research repo: Vaelith7K/TalesRunner-R188607-Server-Research
+- Research main revision: b3d8e191e06aadc5932c1b74cd3066180571bceb
+- Server repo/branch: Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237 / work/r187237-room-inner-opcode-compat
+
+## 1. Result
+
+The R188607 Atelier resource and Client code provide substantially stronger support for a two-team index pair 148/149 than for using the copied 127/128 values in atelier_scenariodata.data as the current Atelier party assignment.
+
+This is a crosswalk, not yet a complete DB seed specification:
+
+- Atelier's GameRoomUI resource sets TeamIndex1=148.
+- The Client stores that field as a WORD and has two room-count paths that compare room entries against the base TeamIndex and against base plus one.
+- An earlier GameRoomUI entry (Last Chaos) uses base 127; its paired Winter2024 scenario resource names Devil/Angel PartyTypes 127/128. This is a matching historical pattern.
+- Type47's separate PartyType gate accepts only 148 or 149 (147 < PartyType < 150). This numerically agrees with the 148/149 room-index pair, but the TeamIndex field is not the operand read by the Type47 PartyType gate.
+- Atelier's ItemPoint catalogue contains PartyType 148 rows but no PartyType 149 row. This confirms an Atelier item-point mapping for 148; it does not invalidate 149 as the other team.
+- The current Atelier scenario file still says Angel=128 / Devil=127, the same values as Winter2024. It should be treated as copied legacy scenario data unless a current Type47/Scenario call edge proves it is consumed for Atelier PartyJoin.
+
+Do not combine selector TypeID 47, backend EventType 34, TeamIndex 148, PartyType 148/149, SeasonPass kind 19, Collection group/type 23/187, or harvest type 386 into one ID namespace.
+
+## 2. Source resource facts
+
+### 2.1 GameRoomUI: current Atelier base index
+
+Research blob script/eventchannel/eventchannelgameroomui.data = 59292289933525e04f2045dc4351014e89d68094.
+
+Entry "8" identifies the 2025 Atelier room UI and declares:
+
+- GuiFileName: gui3/2025_Atelier/gameroom/gameroom_2025_Atelier.gui
+- GuiFileNameTeam: same GUI
+- TeamIndex1: 148
+- SingleTeamCountRoomKind: 392,393,394,395,396,397,398,399,400
+
+The Atelier room catalogue script/eventchannel/winter2025/atelier_roominfo.txt = e4de55a02815115cf80631a8c03d3fd855dd3290 defines room kinds 392–402 (maps 5314–5318 and 80301/80302). The row schema's fdTeamMode is zero (Single) for these entries. It does not provide a PartyUserInfo row structure, member-count value, or subparty mapping.
+
+### 2.2 Client use of TeamIndex1
+
+The executable contains the literal TeamIndex1 at file offset 0x1CDE760 / VA 0x141CDF360.
+
+- Parser at 0x1401D5389–0x1401D53A9 resolves the key TeamIndex1, reads it through the common numeric getter, and stores the result as a 16-bit value at object+0x3BFC.
+- Consumer at 0x1401D66BA–0x1401D66EA loads object+0x3BFC, walks entries with stride 0x368, and counts room entries whose 16-bit field at entry+0x8C equals the configured base index.
+- A second consumer at 0x1401D8748–0x1401D877C compares each room entry's field against the configured TeamIndex and TeamIndex+1, maintaining separate counts for both values.
+
+This demonstrates that TeamIndex1 is an active GameRoomUI base selector and that the associated room-list logic treats the base and its next index as two distinct team-index values. It does not prove a direct assignment from this struct field into CNetClientManager+0x9788 or a PartyUserInfo header; Type47 PartyType must still be treated as a separate Client field.
+
+### 2.3 Historical pair cross-check
+
+The same GameRoomUI resource has entry "4" (2024 Last Chaos) with TeamIndex1=127.
+
+Research script/eventchannel/winter2024/winter2024_scenariodata.data = 42238cf65fe1c0a72d70fa6a92d55ea5749fe9b2 defines:
+- DevilPartyType=127
+- AngelPartyType=128
+
+That is consistent with the Client's base/+1 room-index pattern for the earlier event.
+
+By contrast, Research script/eventchannel/winter2025/atelier_scenariodata.data = 38f0f611fa3fccecdea4be8867599bba21f9a0cb still defines the same DevilPartyType=127 / AngelPartyType=128, even though the Atelier GameRoomUI entry's base is now 148. This strongly suggests the Scenario numbers were carried forward from Winter2024 rather than updated for the new room-index pair. The six 2025_atelier_teamjoin_1203_*.gui resources and teamjoinstart.gui exist, but their serialized GUI contents do not declare the actual PartyType/DB mapping.
+
+The EXE's ASCII string pool contains TeamIndex1 but no literal AngelPartyType, DevilPartyType, RandomJoinReward or SelectJoinReward. This negative string-search is supporting caution only; it is not proof that a generic or external resource loader never consumes those keys.
+
+## 3. Independent Type47 PartyType evidence
+
+The existing Client trace in R188607_Atelier_Type47_Feature_Request_Matrix.md §1 and R188607_Type47_Gate_Configurable_Parameters.md establishes that Type47 activation method 0x14016CCC0 tests Client manager field +0x9788 using strict bounds:
+
+147 < PartyType < 150
+
+So only 148 and 149 pass. This is a separate check from GameRoomUI TeamIndex1.
+
+The Atelier item-point resource script/clientiteminfo/essencompetitionevent_itempoint.txt = c09f2a1c6b14c18e4502396b421df2be046a4ef8 contains four records with fdPartyType=148:
+
+| ItemNum | Points | PartyType | AddSeasonPassPoint |
+|---:|---:|---:|---|
+| 132388 | 100 | 148 | false |
+| 132394 | 1,000 | 148 | false |
+| 132400 | 10,000 | 148 | false |
+| 132406 | 50,000 | 148 | false |
+
+No PartyType 149 row occurs in this file. The item catalogue therefore proves a PartyType-148 point source, not a full mapping for both teams. It is not safe to infer from its omission that PartyType149 is invalid.
+
+## 4. Server data provenance and stale-row risk
+
+Current Server source AgentServer/AgentServer.Packet/CompetitionEventHandle.cs has these behaviours:
+
+- competitionEvent_partyJoin calls usp_competitionEvent_partyJoin with eventType=ServerSettings.useCompetitionEvent; the active configuration was recorded as 34.
+- TryLoadExistingParty reads fdPartyType, IFNULL(fdSubPartyType,0) from UserCompetitionEventPartyInfo, filtered only by fdUserNum, ordered by fdJoinDateTime DESC LIMIT 1. It does not add an fdEventType predicate.
+- LoadPartyOntoAccount applies a positive persisted party row as an override to the PartyType already loaded by usp_login.
+- EnsureDefaultSubParty queries the first EssenCompetitionEventSubParty.fdSubPartyType for the main PartyType; if none is returned (or the lookup fails), it returns 0.
+- competitionEvent_partyUserInfo takes the SubPartyType from the last stored procedure row returned, then builds the current flat model fields.
+
+Therefore a gate log of partyType=149 subPartyType=0 is not, by itself, proof that a current EventType-34 join assigned PartyType149. It can originate from the most recent row in UserCompetitionEventPartyInfo or from the login-loaded account field. It is consistent with the likely 148/149 pair, but its source must be correlated with the same login session's resolution log before it is treated as the new event's intended DB assignment.
+
+The current unscoped UserCompetitionEventPartyInfo lookup is a compatibility risk when old event rows remain in the database. Do not patch its WHERE clause without first confirming the actual R188607 schema and the authoritative current event discriminator; the deployed legacy table may not have a usable event column.
+
+## 5. Crosswalk summary — do not collapse the numeric domains
+
+| Domain | Current value | Meaning / evidence | Confidence |
+|---|---:|---|---|
+| Event-channel selector | 47 | 2025Atelier,45,47; catalogue's EventChannel TypeID/tree key | Confirmed |
+| Server Competition Event setting | 34 | Passed to usp_competitionEvent_partyJoin as eventType | Confirmed Server-side; DB row not established |
+| GameRoomUI TeamIndex base | 148 | Atelier record "8", stored as WORD and consumed by room counts | Confirmed |
+| Adjacent TeamIndex | 149 | Client counts base and base+1 as separate room-index values | Confirmed as room-index value |
+| Type47 PartyType gate | 148 or 149 | Strict comparator 147 < manager+0x9788 < 150 | Confirmed accepted range |
+| ItemPoint PartyType | 148 | Four Atelier item point records | Confirmed for these rows only |
+| Scenario Angel/Devil values | 128 / 127 | Same legacy values as Winter2024 Last Chaos; not a verified Atelier PartyJoin mapping | Copied/stale candidate |
+| SeasonPass kind/group | 19 / 1 | atelier_seasonpassdata.data | Separate namespace |
+| Collection group/type | 23 / 187 | atelier_myateliercollectiondata.data | Separate namespace |
+| TradingPost harvest type | 386 | atelier_tradingpostdata.data | Separate namespace |
+
+## 6. What is now safe to conclude — and what remains open
+
+Safe conclusions:
+
+1. The current Atelier GameRoomUI base is 148, and Client room-list code recognises the base and base+1 pair 148/149.
+2. Type47's PartyType gate independently allows 148 and 149.
+3. PartyType148 is directly referenced by Atelier item-point data.
+4. The 127/128 values in Atelier Scenario data match the previous Winter2024 Last Chaos pair and must not be copied into an EventType-34 DB seed without a proven current Scenario/PartyJoin edge.
+5. Existing Server lookup can reuse a prior event's latest PartyType row because it does not filter by EventType.
+
+Still open:
+- Exact meaning of each side (Angel/Devil or other team names) for the 2025 Atelier pair.
+- Direct Client dataflow, if any, from GameRoomUI TeamIndex base into PartyJoin / manager PartyType.
+- Whether EventType34 is definitively the Server backend discriminator for this active event, and which current DB rows/procedure tables define it.
+- MemberCount/capacity values for GameDataCompetitionEventInfo rows.
+- Whether SubPartyType should be 0 or a current subparty set; no R188607 subparty mapping has been established.
+- Reward row semantics returned by PartyJoin, and complete PartyUserInfo nested row/footer semantics.
+
+## 7. Next actions
+
+1. Trace the same-session PartyType resolution source (login vs persisted UserCompetitionEventPartyInfo) and decide how the current schema must isolate EventType34 without importing old rows.
+2. Trace the Type47 team-choice GUI/Scenario callback to determine whether the TeamIndex 148/149 values are passed as PartyType values or selected from another current resource.
+3. Derive member-count, SubPartyType and PartyJoin reward result sets from current R188607 Client behavior/resources; do not copy old 2021 table values.
+4. Continue PartyUserInfo nested row/footer analysis before changing the populated serializer or creating new tables/procedures.
+
+## 8. Verification boundary
+
+- Verified Client executable hash and static instruction addresses above.
+- Verified Research resource blobs/hashes and source contents listed above.
+- Verified current Server C# source paths and query shape.
+- No SQL migration, database edit, build, runtime-memory capture, Server startup, or live Client test was performed.
