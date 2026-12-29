@@ -11,9 +11,9 @@ namespace AgentServer.Packet
     /// raw 1739 as CONTRIBUTE_ITEM_LIST_REQ, and raw 1224 as ACC_TEAMPOINT_REQ.
     /// These requests are not mapped to a legacy AgentServer logical handler.
     /// Capture the actual decrypted frame before the shared enum switch; do not
-    /// infer field widths, score ownership, or a team model from the names alone.
+    /// raw 1150's itemNum/body are statically resolved below; other request bodies and score persistence remain unproven.
     /// In particular, the 1224 name is not treated as an Atelier team-score path.
-    /// No ACK or persistence mutation is performed until the payload contract is proven.
+    /// No ACK or persistence mutation is performed until the server ACK/persistence contract is proven.
     /// </summary>
     public static class CompetitionEventItemPointR188607Handle
     {
@@ -47,19 +47,19 @@ namespace AgentServer.Packet
             // The decrypted outer frame contains a 2-byte opcode and trailing sequence byte.
             int bodyBytes = Math.Max(0, packetBytes - 3);
             int sequenceByte = decryptedPacket[packetBytes - 1];
-            int pointAddUseItemArg0 = rawOpcode == PointAddUseItemRequest && bodyBytes >= 4
+            int itemNum = rawOpcode == PointAddUseItemRequest && bodyBytes >= 4
                 ? ReadInt32LE(decryptedPacket, 2) : int.MinValue;
-            int pointAddUseItemArg1 = rawOpcode == PointAddUseItemRequest && bodyBytes >= 8
+            int arg1 = rawOpcode == PointAddUseItemRequest && bodyBytes >= 8
                 ? ReadInt32LE(decryptedPacket, 6) : int.MinValue;
             string requestShape = rawOpcode != PointAddUseItemRequest
                 ? "opaque-pending"
-                : (bodyBytes == 8 && pointAddUseItemArg1 == 1 ? "matches-static-client-builder" : "differs-from-static-client-builder");
+                : (bodyBytes == 8 && arg1 == 1 ? "matches-static-client-builder" : "differs-from-static-client-builder");
             string payloadHex = BitConverter.ToString(decryptedPacket);
 
             Log.Warning(
-                "R188607 CompetitionEvent ItemPoint request captured connectionId={ConnectionId} session={Session} userNum={UserNum} rawWire={RawWire} requestName={RequestName} packetBytes={PacketBytes} bodyBytes={BodyBytes} requestShape={RequestShape} pointAddUseItemArg0={PointAddUseItemArg0} pointAddUseItemArg1={PointAddUseItemArg1} sequenceByte={SequenceByte} ackSent=false persistenceChanged=false reason=payload-contract-pending packet={PacketHex}",
+                "R188607 CompetitionEvent ItemPoint request captured connectionId={ConnectionId} session={Session} userNum={UserNum} rawWire={RawWire} requestName={RequestName} packetBytes={PacketBytes} bodyBytes={BodyBytes} requestShape={RequestShape} itemNum={ItemNum} arg1={Arg1} sequenceByte={SequenceByte} ackSent=false persistenceChanged=false reason=server-ACK-and-persistence-contract-pending packet={PacketHex}",
                 client.ConnectionId, client.session, client.CurrentAccount.UserNum, rawOpcode,
-                RequestName(rawOpcode), packetBytes, bodyBytes, requestShape, pointAddUseItemArg0, pointAddUseItemArg1, sequenceByte, payloadHex);
+                RequestName(rawOpcode), packetBytes, bodyBytes, requestShape, itemNum, arg1, sequenceByte, payloadHex);
 
             // No ACK, reward, point update, or team aggregate is emitted here.
             return true;
