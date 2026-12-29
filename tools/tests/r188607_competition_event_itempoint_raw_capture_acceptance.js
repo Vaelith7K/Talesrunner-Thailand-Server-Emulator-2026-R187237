@@ -14,6 +14,8 @@ const txBroad = read('protocol-maps/R188607/agent_tx_broad.tsv');
 const opcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const partyUserAck = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs');
 const partyUserRow = read('AgentServer/AgentServer.Packet.Send/CompetitionPartyUserInfo.cs');
+const itemHandle = read('AgentServer/AgentServer.Packet/ItemHandle.cs');
+const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const pairReport = read('reports/R188607/G01_Atelier_ItemPoint_Startup_Load_and_First_Runtime_Use_2026-12-30.md');
 const inventoryDiagnostic = read('database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql');
 const rawRequests = [1150, 1739, 1224];
@@ -71,6 +73,16 @@ ok(pairReport.includes('CActiveItems.useItem') && pairReport.includes('raw2064')
    'inventory consumption gap and read-only DB diagnostic are documented');
 ok(inventoryDiagnostic.includes('tblAvatarItemDesc') && inventoryDiagnostic.includes('tblAvatarUserCharacter') && inventoryDiagnostic.includes('usp_deleteUserItemList'),
    'diagnostic checks exact potion descriptors, both inventory stores and existing delete routine');
+
+ok(opcodeTable.includes('new Entry("eServer_GET_AVATAR_ITEM_ONE_REQ", 542, 1324)'),
+   'raw542 maps to the legacy inventory-refresh request handler');
+ok(connection.includes('case Opcodes.eServer_GET_AVATAR_ITEM_ONE_REQ:') && connection.includes('ItemHandle.Handle_GetAvatarItemOne(this, packetReader, b);'),
+   'logical raw542 dispatches to the one-item inventory refresh handler');
+ok(itemHandle.includes('Handle_GetAvatarItemOne(ClientConnection Client, PacketReader reader, byte last)') &&
+   itemHandle.includes('int num = reader.ReadLEInt32();') && itemHandle.includes('getAvatarItemOne(currentAccount, itemnums, out var aItemInfo)'),
+   'raw542 body is read as one ItemNum Int32 for inventory refresh');
+ok(pairReport.includes('Raw1303 DWORD2 is an inventory refresh ItemNum') && pairReport.includes('exact equality with the ItemNum from the triggering raw1150 request'),
+   'report records the DWORD2 refresh identity and preserves the unproven request echo relation');
 
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
 console.log('INFO: raw 1150 body is statically two Int32 fields (second is 1); ItemNum is confirmed, raw 1739/1224 bodies, ACKs and score persistence remain pending.');
