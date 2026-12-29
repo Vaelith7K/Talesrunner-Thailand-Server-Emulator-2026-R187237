@@ -769,3 +769,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Registration call near `0x14074BF4F` supplies constants 0x47E (1150), 0x4EA (1258), and 0x517 (1303), supporting request/failure/success packet ID relationship. Do not infer parameter semantics beyond IDs.
 - Capture adapter decodes/logs arg0 and arg1 at packet offsets 2 and 6 only for raw 1150 and flags an eight-byte body with arg1==1. Raw1739/raw1224 remain opaque. No ACK/DB mutation.
 - Next: resolve callback data source for wrapper `0x140F23050` and prove whether arg0 is ItemNum from the ItemPoint config. No build or live Client capture yet.
+### 2026-12-30 — Raw1150 ItemNum semantics and Competition Point Potion gate confirmed
+
+- UI action/type 0x00B2 at 0x140F1D62F obtains current PartyType WORD from NetClientManager+0x9788 and selected ItemNum DWORD from [RDI+0x1C]. It calls `0x140CBF290(manager, itemNum, partyType)`.
+- `0x140CBF290` performs a 12-byte map row lookup: DWORD row+0 compared to ItemNum; WORD row+8 compared to PartyType. It does not read DWORD row+4 (the point amount).
+- Match => `MSG_USE_COMPETITION_POINT_POTION_CHECK` / message ID 0xE12; no match => `MSG_USE_COMPETITION_POINT_POTION_NOT_EXIST` / 0xE13. Confirms Competition Point Potion gate.
+- Selected ItemNum is passed into callback wrapper 0x140F23050, which passes the same positive Int32 into builder 0x14070DA90. Builder emits raw 1150 body [Int32 ItemNum, Int32 literal 1]. Capture handler now logs `itemNum` and `arg1`, while leaving ACK/persistence pending.
+- Caveat: parser loader dispatcher caller at 0x1419086D2 passes a different singleton (0x142AEF400 via 0x1415CD200) than lookup helper's manager singleton 0x14298A2E0 via 0x140031CD0. Row layout/key contract matches, but direct map-instance identity is not proven; report records the discrepancy.
+- Server action must validate active EventType34, allowed PartyType/config, ItemNum, event window, count semantics, replay/duplicate behavior; then apply personal fdPoint/fdAccPoint. No team aggregate logic.
+- Next: trace raw 1150 ACK body and Server-side item-use reward semantics; resolve which resource registry is populated for lookup helper. Raw1739 and raw1224 still opaque/unclassified for Atelier.
