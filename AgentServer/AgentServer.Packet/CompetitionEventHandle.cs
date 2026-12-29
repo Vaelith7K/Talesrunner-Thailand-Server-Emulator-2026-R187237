@@ -61,7 +61,7 @@ namespace AgentServer.Packet
 					: TryLoadExistingParty(currentAccount.UserNum, out joinPartyType, out SubPartyType);
 				if (!alreadyJoined)
 				{
-					competitionEvent_partyJoin(currentAccount.UserNum, activeEventType, out exinfo, out joinPartyType, out SubPartyType, out result, out alreadyJoined);
+					competitionEvent_partyJoin(currentAccount.UserNum, activeEventType, isR188607, out exinfo, out joinPartyType, out SubPartyType, out result, out alreadyJoined);
 				}
 				else
 				{
@@ -500,7 +500,7 @@ ORDER BY e.fdKind
 			return list;
 		}
 
-		private static void competitionEvent_partyJoin(int UserNum, int eventType, out List<ExchangeItemInfo> exinfo, out int joinPartyType, out int SubPartyType, out eCompetitionEventResult result, out bool alreadyJoined)
+		private static void competitionEvent_partyJoin(int UserNum, int eventType, bool eventScopedLookup, out List<ExchangeItemInfo> exinfo, out int joinPartyType, out int SubPartyType, out eCompetitionEventResult result, out bool alreadyJoined)
 		{
 			exinfo = new List<ExchangeItemInfo>();
 			joinPartyType = 0;
@@ -537,7 +537,10 @@ ORDER BY e.fdKind
 			{
 				if (ex.Message != null && ex.Message.IndexOf("already join party", StringComparison.OrdinalIgnoreCase) >= 0)
 				{
-					if (TryLoadExistingPartyForEvent(UserNum, eventType, out joinPartyType, out SubPartyType))
+					bool existingParty = eventScopedLookup
+						? TryLoadExistingPartyForEvent(UserNum, eventType, out joinPartyType, out SubPartyType)
+						: TryLoadExistingParty(UserNum, out joinPartyType, out SubPartyType);
+					if (existingParty)
 					{
 						alreadyJoined = true;
 						result = eCompetitionEventResult.eCompetitionEventResult_OK;
