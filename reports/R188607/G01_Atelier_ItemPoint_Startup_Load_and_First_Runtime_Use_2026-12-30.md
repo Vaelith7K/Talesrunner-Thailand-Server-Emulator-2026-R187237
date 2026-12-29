@@ -33,35 +33,35 @@ These are ItemPoint resource values, not a team scoreboard. Atelier points are p
 - Parser prologue sets R14=RCX; at 0x140CE2FE1–0x140CE2FEB it adds 0x160 and clears the old map container. Accepted lines pass through three integer conversions at 0x140CE338F, 0x140CE344A, and 0x140CE3505.
 - At 0x140CE35A0–0x140CE35D5, the parser allocates a 12-byte row when needed and writes the first two converted DWORD values to row bytes +0..+7 and the third converted value, widened from WORD, to +8..+11. This storage matches the order of the first three CSV columns (fdItemNum, fdPoint, fdPartyType). The fourth boolean is not parsed/stored by this observed parser function; whether another path consumes it remains open.
 
-## 3. First runtime use: presence filter only
+## 3. Earlier generic resource-list filter lead — not the ItemPoint read path
 
 A cross-reference scan found function 0x140CE6B60 and its single caller 0x14011C646:
 
 - Caller 0x14011C646 obtains an object from 0x140031CD0, passes a source list at [r14+0x14B0] and two temporary value ranges, and calls 0x140CE6B60.
 - 0x140CE6B60 iterates candidate pointers in a range held by its object argument ([object+0xF8] through [object+0x100]).
 - At 0x140CE6C1D, it checks candidate [candidate+0x160] != 0. It then compares candidate WORD [candidate+2] against values in one supplied list and DWORD [candidate+0x9C] against values in the second list. Candidates satisfying both list tests are appended to an output pointer vector.
-- This is a real runtime consumer of the +0x160 resource-presence field, but the function does not dereference an ItemPoint row, compare ItemNum, or read the numeric point value. The exact semantic labels for the candidate object's fields and the caller's filters are not yet proven.
+- This is a generic UI resource-list candidate filter only. It has no proven relationship to the ItemPoint map or Atelier score; do not use it as the ItemPoint lookup or score getter. The actual ItemPoint read path is `0x140CBF290`, documented in Section 9.
 
 ## 4. What is now proven vs. still open
 
-**Proven:** exact startup resource path; dispatcher-to-parser call; parser's map initialization and 12-byte row write; first runtime non-null/presence check and list filter.
+**Proven:** startup resource load; exact 12-byte map record layout; same singleton object is passed from startup dispatcher to parser and then used by the Potion lookup helper; read-side `(ItemNum, PartyType)` existence test; raw 1150 ItemNum body; raw 1303 response parser and its 13-byte read contract.
 
 **Still open:**
-1. An actual read-side lookup/dereference of the 12-byte ItemPoint records.
-2. Whether the fourth fdAddSeasonPassPoint boolean is consumed in another path.
-3. Whether items 132388/132394/132400/132406 flow to a personal-score packet.
-4. Exact outgoing request builder, body fields, Server opcode/handler, and whether it calls usp_competitionEvent_addPoint or another personal-score routine.
-5. How PartyType 149 is used and how/when it is granted to a player.
+1. The business meanings of the three raw 1303 DWORD fields and status values 0/4.
+2. Raw 1258 failure semantics (no dedicated receive-dispatch case was found).
+3. How `fdPoint` is applied to personal `fdPoint/fdAccPoint` in the Server, whether raw 1150's field1 literal 1 represents count/slot/flag, and whether `usp_competitionEvent_addPoint` is the correct persistence routine.
+4. Raw 1739 contribution-list request/ACK schema and whether that UI path belongs to Atelier.
+5. How PartyType149 is used and when it is granted; do not infer teams.
 
 Do not seed team aggregates, do not infer that 148/149 are teams, and do not patch point/reward procedures from the resource rows alone.
 
 ## 5. Next trace frontier
 
-Start with caller 0x14011C050 and the object collection used by 0x140CE6B60. Resolve what object [candidate+0x160] represents and whether a separate getter iterates/looks up the records. Search from that read to packet builders; correlate only after the request body is known. Keep the personal-score contract and current profile isolation intact.
+Continue from raw 1303 parser `0x14079E780`: trace the opaque keys feeding the pair store at object+0x96F0 and inspect readers of that pair to decide whether its two DWORDs are point/accPoint or another UI state. Then resolve vtable callbacks +0x21B0/+0x21B8/+0x21C0 and the raw 1258 default path. Only after response semantics are proven should the Server award handler call a personal-score persistence routine.
 
 ## 6. Verification boundary
 
-Static Client executable disassembly and Research resource inspection only. No C# source changes, DB mutation, Release build, AgentServer startup, or live R188607 Client test occurred during this trace.
+Static Client executable disassembly, Research resource inspection, and GitHub source edits only. A raw-request capture-only adapter was added, but no capture has been observed. No DB mutation, Release build, AgentServer startup, live R188607 Client test, or acceptance-script execution occurred.
 
 ### 2026-12-30 — Qualification of the first runtime filter lead
 
@@ -84,7 +84,7 @@ The R188607 native Client opcode-name table and the live branch's broad RX/TX ma
 | 472 | `eServer_COMPETITION_EVENT_CONTRIBUTE_ITEM_LIST_ACK` | none |
 | 1224 | `eServer_COMPETITION_EVENT_ACC_TEAMPOINT_REQ` | none |
 
-`AgentServer.Network.Connection.ClientConnection.HandleReceived` reads the original Client value into `wire`, resolves it into `num`, and already supports profile-guarded raw interception before `switch ((Opcodes)num)`. The new `CompetitionEventItemPointR188607Handle` uses that established pattern for raw 1150, 1739 and 1224. It captures the complete decrypted frame and frame/body sizes, then returns without ACK, stored-procedure call, reward mutation, or point update. Raw 1150 now has a statically proven 8-byte two-DWORD request body; the semantic identity of DWORD0 remains unresolved. Raw 1739 and 1224 bodies remain opaque.
+`AgentServer.Network.Connection.ClientConnection.HandleReceived` retains the original Client value in `wire`, resolves it into `num`, and supports profile-guarded raw interception before `switch ((Opcodes)num)`. `CompetitionEventItemPointR188607Handle` intercepts raw 1150, 1739 and 1224 only for R188607. It logs the complete decrypted frame and does not send an ACK or mutate DB state. Raw 1150 body is statically confirmed as 8 bytes: `Int32 ItemNum`, `Int32 1`; raw 1739 and 1224 remain opaque.
 
 The `ACC_TEAMPOINT_REQ` packet is captured only as an unclassified named request; it is not interpreted as an Atelier team score. Atelier remains a personal-score event, and no team aggregate logic or DB changes were introduced.
 
@@ -96,12 +96,12 @@ Static disassembly of the Client executable identifies a sender for the raw `0x0
 - Builder `0x14070DA90` calls packet-header helper `0x1406BB240` with `EDX=0x47E`.
 - The builder serializes the saved incoming `EDX` value as the first DWORD of the body, advances the output pointer by 4, then serializes a second DWORD with literal value `1`. It sends through `0x1406E8F90`.
 - The single direct caller found is wrapper `0x140F23050`. It rejects `EDX <= 0`, saves the positive value, obtains the send context via `0x14003B050`, then passes that saved value as `EDX` to `0x14070DA90`.
-- Therefore the statically established body contract for raw 1150 is exactly 8 bytes: `Int32 arg0` (positive caller-supplied value; semantic identity not yet proven) followed by `Int32 1`. It is not yet safe to rename `arg0` as `ItemNum` or a quantity without resolving the UI callback's data source.
+- Therefore raw 1150 body is exactly 8 bytes: `Int32 ItemNum` (selected object's `[RDI+0x1C]`) followed by `Int32 1`. The ItemNum meaning is confirmed by the UI lookup/confirmation gate in Section 9; the literal `1` has not yet been assigned business semantics.
 - Registration initializer near `0x14074BF4F–0x14074BF6B` passes raw request `0x47E` alongside `0x4EA` (1258) and `0x517` (1303) to a registration helper. This corroborates the request/failure/success ID set, but the helper argument roles beyond the observed constants are not assigned here.
 
 The capture adapter now decodes and logs the two DWORDs for raw 1150 at offsets 2 and 6 (after the two-byte outer opcode), flags whether the packet matches the static eight-byte shape and second-field constant, and still preserves the full decrypted frame. Raw 1739 and 1224 remain opaque.
 
-Next Client trace: resolve how the positive value reaches wrapper `0x140F23050` (function-pointer/callback registrations reference it at `0x140F1D6E2`, `0x1412BFC92`, and `0x141349130`) and whether the originating value is sourced from the ItemPoint table's `fdItemNum` field.
+Next Client trace: start at the receive dispatcher for raw 1303 (`0x1406C7380` → `0x14079E780`) and map the three DWORD fields/status branches to Server-side point update and refresh semantics.
 ## 9. ItemPoint use callback: the first DWORD is ItemNum
 
 Static disassembly resolved the previously unknown first DWORD in raw 1150:
@@ -115,8 +115,47 @@ Static disassembly resolved the previously unknown first DWORD in raw 1150:
 
 ### Resource-owner identity qualification
 
-The read-side helper and parser use matching 12-byte row layout and the same `(DWORD ItemNum, WORD PartyType)` fields. However, do not yet claim the two object instances are identical: the single dispatcher caller found at `0x1419086D2` enters the loader with `RBX` sourced from `0x1415CD200` (singleton at `0x142AEF400`), whereas `0x140031CD0` returns singleton `0x14298A2E0` for the lookup helper. The constructors/vtables differ. This may be parallel resource registries or a second population path; a direct object-identity link remains open. The lookup helper is conclusively the Competition Point Potion gate from its callsite and UI message strings, but the ItemPoint CSV parser's exact population relationship to that lookup's map must remain qualified until linked.
+The parser and read-side helper use the **same singleton instance**, not parallel registries:
+
+- Startup owner function `0x141906630` calls `0x140031CD0` at `0x1419077B9`; it saves the returned singleton in `RBX` at `0x1419077BE`.
+- The owner keeps that value in `RBX` and passes it as `RCX` to dispatcher `0x140CE5200` at `0x1419086D2` (`mov rcx,rbx` at `0x1419086CF`).
+- Dispatcher calls parser `0x140CE2E40` at `0x140CE5622` with that same resource object; parser owns the ItemPoint map at `this+0x160`.
+- The Potion UI lookup at `0x140F1D648` independently obtains the same singleton through `0x140031CD0` and calls `0x140CBF290` with it; the lookup helper reads the hash-map storage at `+0x168/+0x178/+0x180` belonging to the ItemPoint map at `+0x160`.
+
+The prior note that loader path `0x1419086D2` used singleton `0x142AEF400` was an incorrect caller attribution and is withdrawn. The correct identity chain proves that the startup-loaded ItemPoint rows are the rows checked by the Competition Point Potion lookup.
 
 ### Consequence for Server implementation
 
 The Client validates that `(ItemNum, current PartyType)` exists in its local ItemPoint table before it sends raw 1150. The Client-side path does not add `fdPoint` to a client-side total; it sends the ItemNum and constant 1 for Server-side processing. This supports implementing the award as a personal score mutation only after the Server has verified the active EventType34 membership, allowed PartyType, current event window, ItemNum/PartyType configuration, count semantics, and anti-replay/duplicate rules. Do not use `ACC_TEAMPOINT_REQ` or any team aggregate for this Atelier action.
+
+## 10. Raw 1303 success-ACK receive parser and side-effect paths
+
+### Receive dispatch
+
+- Client inbound outer dispatcher is `0x1406C7380`. It selects a handler through the raw-opcode relative jump table at `0x1406E5B88` (base `0x140000000`).
+- Raw 1303 selects parser `0x14079E780`.
+- Raw 1258 has no dedicated entry in this receive dispatcher table: its table slot resolves to the generic diagnostic/default target `0x1406E59D7`. This is only a statement about the examined receive table; do not claim the failure response is ignored by every Client subsystem.
+
+### Raw 1303 parser body
+
+`0x14079E780` reads a fixed 13-byte body, sequentially:
+
+| Order | Width | Parser local | Semantic status |
+|---:|---:|---|---|
+| 1 | 4 bytes | `[rbp-0x31]` | DWORD0; business meaning unresolved |
+| 2 | 4 bytes | `[rbp-0x21]` | DWORD1; business meaning unresolved |
+| 3 | 4 bytes | `[rbp-0x2D]` | DWORD2; passed into GET_AVATAR_ITEM_ONE_REQ |
+| 4 | 1 byte | `[rbp-0x59]` | status selector |
+
+The parser uses read helper `0x1402DF230` for each field. No packet sample has yet confirmed this body at runtime; 13 bytes is the static receive-parser read contract.
+
+### Status branches observed
+
+- `status == 4`: branch begins at `0x14079E818`. An indirect helper call at IAT slot `0x141C67320` follows string construction/lookup and yields opaque key `EBX`. At `0x14079EA52–0x14079EAB5`, the parser finds/creates a keyed pair record in the response object's `+0x96F0` store, adds DWORD0 to pair slot +0 and DWORD1 to pair slot +4, then calls `0x140721370` with DWORD2. It next invokes the response object's vtable slot `+0x21B8` with DWORD0.
+- `status == 0`: branch starts at `0x14079EADA`. A key derived through the string path is used with helper `0x1407DAEA0`; that helper adds DWORD0 to both DWORD slots of a keyed pair in the response object's `+0x96F0` store. The parser then sends raw 1280 (`eServer_COMPETITION_EVENT_PARTY_INFO_REQ`, no body) via `0x14070D970`, calls `0x140721370` with DWORD2, and invokes vtable slot `+0x21B0` with DWORD0.
+- Other status values call a virtual method at vtable slot `+0x21C0` and return.
+- `0x140721370` constructs raw 542 (`eServer_GET_AVATAR_ITEM_ONE_REQ`) and serializes the supplied DWORD2 as its 4-byte body. This proves the third ACK DWORD is passed as the avatar-item request argument; it is strongly consistent with the consumed ItemNum but should remain labelled `AvatarItemOneArg` until a runtime sample or an explicit register/dataflow comparison closes that semantic identity.
+
+### Current proof boundary
+
+The Client success-ACK parser reveals a pair-store update and refresh behavior, but DWORD0/DWORD1 are not yet named `point`/`accPoint`, the `+0x96F0` key is not yet identified as a PartyType or event type, and status 0/4 business meanings remain unassigned. Do not implement SQL updates by mapping these fields to `fdPoint/fdAccPoint` yet. The Server still needs to validate raw 1150's ItemNum against the active EventType34 PartyType configuration and apply the authoritative personal score; no team aggregate path is involved.
