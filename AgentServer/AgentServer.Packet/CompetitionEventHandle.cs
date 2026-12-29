@@ -84,7 +84,7 @@ namespace AgentServer.Packet
 					{
 						competitionEvent_partyUserInfo(currentAccount.UserNum, out SubPartyType, out existingInfo);
 					}
-					if (SubPartyType > 0)
+					if (isR188607 || SubPartyType > 0)
 					{
 						currentAccount.SubPartyType = SubPartyType;
 					}
@@ -114,7 +114,7 @@ namespace AgentServer.Packet
 					{
 						competitionEvent_partyUserInfo(currentAccount.UserNum, out SubPartyType, out partyUserInfo);
 					}
-					if (SubPartyType > 0)
+					if (isR188607 || SubPartyType > 0)
 					{
 						currentAccount.SubPartyType = SubPartyType;
 					}
