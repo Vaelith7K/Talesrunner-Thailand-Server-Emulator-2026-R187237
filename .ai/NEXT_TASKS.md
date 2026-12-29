@@ -829,3 +829,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - The supplied `usp_competitionEvent_pointReward` body chooses aggregate `GameDataCompetitionEventInfo.fdPoint` when `EssenCompetitionEventInfo.fdGroup=1`, otherwise personal `UserCompetitionEventPartyInfo.fdAccPoint`. Whether the Atelier Client actually invokes this procedure is not proven; do not seed fdGroup/reward rows until the R188607 reward path/resource is traced.
 - The personal AddPoint routine does not consume inventory and declares no explicit transaction. It is not yet a complete raw1150 implementation. Raw1303 status 0 arithmetic matches it, but status0 business meaning and raw1150 status choice remain unproven.
 - **Next:** trace Client status0/status4 selection at raw1150 confirmation/callback and the ACK virtual slots +0x21B0/+0x21B8/+0x21C0; obtain live read-only DB output for Potion descriptor/inventory class and all persistent inventory mutators; only then design an atomic personal-score + item-consumption path. Raw1150 remains capture-only; no team aggregate.
+
+
+### 2026-12-30 — ItemPoint acceptance harness syntax correction
+
+- Fixed a duplicate top-level `const connection` declaration in `tools/tests/r188607_competition_event_itempoint_raw_capture_acceptance.js`; it previously caused a parse-time SyntaxError before any assertion could execute.
+- Added a guard that the EventType34 AddPoint crosswalk preserves the personal-only scope and explicitly records that the legacy point procedure does not consume inventory.
+- No production handler, opcode, or SQL was changed. The full Node test and Release build have not been executed; GitHub workflow remains manual-only and this script is not currently wired into it.
+- Continue with Client raw1303 status selector/callback provenance and read-only live DB inventory-consumption evidence. No team aggregate work.

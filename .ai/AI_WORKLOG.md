@@ -6119,3 +6119,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - `usp_competitionEvent_addPoint` does not consume inventory and contains no explicit transaction. It is not a complete raw1150 solution. Raw1303 status0 arithmetic matches its personal update, but status0's business condition and the raw1150 status choice remain unproven.
 - Added focused report `reports/R188607/G01_Atelier_EventType34_Personal_AddPoint_DB_Crosswalk_2026-12-30.md`. No production code/SQL changed; no DB mutation, build, runtime, packet capture or live Client test.
 - Next: trace Client status0/status4 selection at the raw1150 confirmation callback and virtual slots +0x21B0/+0x21B8/+0x21C0; retrieve live read-only inventory mutation definitions and prove the atomic consume + personal score boundary. Raw1150 remains capture-only.
+
+
+### 2026-12-30 — ItemPoint acceptance harness parse failure corrected
+
+- Continuation source review found `tools/tests/r188607_competition_event_itempoint_raw_capture_acceptance.js` declared the same top-level `const connection` twice, which makes Node throw a SyntaxError before any assertions execute.
+- Removed the redundant declaration and added a guard for the documented EventType34 personal AddPoint DB crosswalk: it must remain personal-only and must not be mistaken for an inventory-consuming raw1150 implementation.
+- GitHub source updated directly on the active branch. A local clone/test attempt could not resolve github.com from the execution environment; the GitHub Actions workflow is manual-only and was not dispatched. Therefore no test pass, build, DB mutation, or live Client verification is claimed.
+- Next: pursue the raw1303 status 0/4 selector/callback dataflow and wait for read-only live DB diagnostics of Potion inventory backing and persistent delete/consume routines. Keep raw1150 capture-only; no team aggregate.

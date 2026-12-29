@@ -1411,3 +1411,8 @@ The supplied 2026-12-29 MariaDB routine export has now been read in full. `usp_c
 The supplied `usp_competitionEvent_pointReward` uses `EssenCompetitionEventInfo.fdGroup` to choose aggregate `GameDataCompetitionEventInfo.fdPoint` versus personal `UserCompetitionEventPartyInfo.fdAccPoint`; Atelier's actual reward request/ACK/resource path is still unproven, so do not seed `fdGroup` or reward rows yet.
 
 Focused report: `reports/R188607/G01_Atelier_EventType34_Personal_AddPoint_DB_Crosswalk_2026-12-30.md`. This is a routine-export crosswalk, not live DB runtime verification. The AddPoint procedure itself does not consume Potion inventory and has no explicit transaction. Raw1150 remains capture-only until the Client status0/status4 selection, persistent inventory consume contract, and atomic transaction are proven. See the focused report for exact boundaries.
+
+
+## 2026-12-30 G01 follow-up — ItemPoint acceptance harness syntax fix
+
+The existing raw ItemPoint acceptance script contained a duplicate top-level `const connection` declaration and therefore could not parse under Node. The duplicate declaration has been removed and the script now guards the EventType34 personal AddPoint DB crosswalk (personal-only; no inventory consumption). This is a source correction, not a test-pass claim: local repository access failed at DNS resolution in this session, the manual GitHub workflow was not dispatched, and no Release build was run. Resume Client raw1303 status selector/callback trace and the user's read-only DB inventory-consumption result. Keep raw1150 capture-only and do not add team aggregates.

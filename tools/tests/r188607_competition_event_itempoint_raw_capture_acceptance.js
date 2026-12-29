@@ -15,9 +15,10 @@ const opcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R188607Opco
 const partyUserAck = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs');
 const partyUserRow = read('AgentServer/AgentServer.Packet.Send/CompetitionPartyUserInfo.cs');
 const itemHandle = read('AgentServer/AgentServer.Packet/ItemHandle.cs');
-const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+
 const pairReport = read('reports/R188607/G01_Atelier_ItemPoint_Startup_Load_and_First_Runtime_Use_2026-12-30.md');
 const inventoryDiagnostic = read('database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql');
+const personalAddPointReport = read('reports/R188607/G01_Atelier_EventType34_Personal_AddPoint_DB_Crosswalk_2026-12-30.md');
 const rawRequests = [1150, 1739, 1224];
 const serverAckNames = [
   'eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK',
@@ -73,6 +74,8 @@ ok(pairReport.includes('CActiveItems.useItem') && pairReport.includes('raw2064')
    'inventory consumption gap and read-only DB diagnostic are documented');
 ok(inventoryDiagnostic.includes('tblAvatarItemDesc') && inventoryDiagnostic.includes('tblAvatarUserCharacter') && inventoryDiagnostic.includes('usp_deleteUserItemList'),
    'diagnostic checks exact potion descriptors, both inventory stores and existing delete routine');
+ok(personalAddPointReport.includes('EventType 34') && personalAddPointReport.includes('personal') && personalAddPointReport.includes('does not consume inventory') && personalAddPointReport.includes('no team aggregate'),
+   'EventType34 AddPoint crosswalk preserves the personal-only contract and blocks a non-atomic raw1150 shortcut');
 
 ok(opcodeTable.includes('new Entry("eServer_GET_AVATAR_ITEM_ONE_REQ", 542, 1324)'),
    'raw542 maps to the legacy inventory-refresh request handler');

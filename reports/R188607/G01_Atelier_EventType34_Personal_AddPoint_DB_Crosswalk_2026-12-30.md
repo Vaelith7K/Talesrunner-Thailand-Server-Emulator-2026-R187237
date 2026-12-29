@@ -56,3 +56,12 @@ This is a conditional crosswalk, not proof that Atelier's My Atelier reward UI i
 3. Prove the Server-side consume contract and transaction boundary before wiring raw1150 to a personal point update.
 4. Trace the Atelier reward UI's request, ACK parser, and resource table before deciding whether `usp_competitionEvent_pointReward` or another reward path is used.
 5. Keep raw1150 capture-only until those proofs are complete. No team aggregate work.
+
+
+## 6. Acceptance harness correction — 2026-12-30
+
+During continuation review, the raw ItemPoint acceptance script was found to declare `const connection` twice in the same top-level scope. Node rejects that file during parsing with a duplicate lexical declaration, so none of its assertions can run. Removed only the redundant second declaration.
+
+The script now also reads this report and asserts that the EventType34 AddPoint crosswalk records the personal-only scope and the fact that AddPoint does not consume inventory. This guards against using that legacy point-only procedure as a complete raw1150 implementation or reintroducing a team aggregate.
+
+Verification boundary: source edit only. The repository is not available through this session's local shell because outbound GitHub DNS resolution failed; the complete Node acceptance suite and Release build have **not** been executed. The GitHub workflow is manual-only and does not currently include this ItemPoint acceptance script; do not claim CI ran.
