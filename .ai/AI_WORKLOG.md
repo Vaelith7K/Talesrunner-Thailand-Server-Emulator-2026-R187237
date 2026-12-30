@@ -6178,3 +6178,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - This sharpens, but does not overstate, the earlier result: raw1258 is indeed registered/named as raw1150's failure response, yet this examined Client dispatcher treats its slot as generic unknown protocol. It does not prove the response body is empty or that no other subsystem can handle it.
 - Updated the focused report, active next-task queue, continuity notes, and acceptance assertion. No production code, ACK serializer, SQL, DB data, or configuration changed. The static acceptance script was updated but not executed; no build, DB mutation, startup, packet capture, or live Client test is claimed.
 - Next: keep raw1150 capture-only and obtain the active DB diagnostic output plus exact deployed persistent inventory-mutator definitions before designing the atomic personal score + one-item debit path. No team aggregate.
+
+
+### 2026-12-30 — raw1258 generic response registry pre-dispatch hook
+
+- Continued the dispatcher trace to `0x1406C7423`: before selecting the raw parser, `0x1406C7380` calls `0x140767240` with `client+0x188` and the incoming raw opcode.
+- `0x140767240` checks the response-registration array for that opcode, then clears the matching node's state byte at `node+2` recursively through child nodes. Registration helper `0x140767300` had created the raw1150 request node and raw1303/raw1258 response nodes.
+- This qualifies the earlier raw1258 conclusion: generic response-state bookkeeping happens pre-dispatch for a registered response, but it does not read payload fields or select a packet-specific parser/callback. Raw1258 then still hits the `0x1406E59D7` Unknown-protocol fallback.
+- Updated focused report, NEXT_TASKS, continuity and static regression assertion. No production code, ACK serializer, SQL, DB data, or config changed. Test/build/live validation not performed.
+- Next: obtain the user's expanded READ-ONLY inventory query output and exact `SHOW CREATE` definitions of persistent inventory mutators; retain capture-only raw1150 until an atomic personal score + Potion debit contract is proven.

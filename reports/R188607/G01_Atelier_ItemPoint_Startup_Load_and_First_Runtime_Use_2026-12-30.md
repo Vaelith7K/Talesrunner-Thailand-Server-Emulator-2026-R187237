@@ -248,11 +248,13 @@ The last raw1303 DWORD is passed unchanged into `0x140721370`. That function bui
 
 Therefore raw1303 DWORD2 is an inventory **ItemNum selector for a subsequent one-item refresh**. Its business role is now stronger than the former generic `InventoryRefreshItemArg` label. What is not yet proven is that this number is always identical to the ItemNum from the triggering raw1150 request; the server could return a different item to refresh, and no runtime sample has been observed.
 
+Before the raw-opcode parser table is selected, the inbound dispatcher at `0x1406C7380` calls response-state helper `0x140767240` at `0x1406C7423`, passing the Client's response-registration structure at `client+0x188` and the incoming raw opcode. The helper looks up the corresponding opcode node and, when present, clears its state byte at node+2 recursively across its registered child nodes. The request initializer `0x140767300` builds this request/response node relationship for raw1150→raw1303/raw1258. This is generic per-opcode response bookkeeping only: the pre-dispatch helper does not inspect the packet payload or invoke a typed ACK parser/callback.
+
 The receive dispatcher raw1258 default target `0x1406E59D7` takes the generic diagnostic branch rather than a raw1258-specific payload parser:
 - It calls `0x1407608A0` to format the protocol name/diagnostic value.
 - It calls the logger `0x14002AEC0` with format string `0x141D48938` = `[%s]Unknown. protocol=%s` and context string `0x141D48960` = `CCommunityClient::dispatchPacket`.
 - It then releases the temporary diagnostic buffer through `0x140029E90`.
-No typed payload fields are read and no packet-specific ACK callback is selected on this table slot. Thus the Client initializer's raw1150→raw1258 registration and the native opcode name identify it as the named failure response, but they do not establish a body schema or a usable failure-ACK contract. This finding is scoped to the examined receive dispatcher; it does not rule out a different subsystem handling the ID. Do not fabricate an empty or structured raw1258 response.
+No typed payload fields are read and no packet-specific ACK callback is selected on this table slot. Thus the Client initializer's raw1150→raw1258 registration and the native opcode name identify it as the named failure response, but they do not establish a body schema or a usable failure-ACK contract. The generic pre-dispatch response-state reset does run for a registered raw1258 node, but this is not a typed payload parser/callback. This finding is scoped to the examined receive dispatcher; it does not rule out a different subsystem handling the ID. Do not fabricate an empty or structured raw1258 response.
 
 
 ## 15. Raw1150 Client request initiation — complete static sender chain

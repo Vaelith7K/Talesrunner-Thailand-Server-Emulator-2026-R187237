@@ -1465,3 +1465,10 @@ The dedicated ItemPoint parser `0x140CE2E40` performs three integer conversions 
 The raw1150 request registration statically associates raw1303 and raw1258 as its two response IDs. The raw1258 slot in the examined receive dispatcher resolves to `0x1406E59D7`, whose generic diagnostic branch calls `0x1407608A0`, logs `[%s]Unknown. protocol=%s` using context `CCommunityClient::dispatchPacket`, and releases the temporary diagnostic buffer. No typed raw1258 payload reader or packet-specific callback is selected on that slot.
 
 Keep the distinction explicit: the opcode-name table/registration calls raw1258 a failure ACK, but the examined Client dispatch path has no dedicated parser. Its body schema and any alternate subsystem handling remain unknown. Do not send a guessed empty/structured raw1258 ACK. Continue with raw1150 capture-only until the deployed persistent inventory mutator and atomic personal-score transaction are proven.
+
+
+## 2026-12-30 G01 — raw1258 pre-dispatch bookkeeping qualification
+
+The inbound dispatcher `0x1406C7380` calls `0x140767240` at `0x1406C7423` before the raw parser table, passing `client+0x188` and the incoming raw opcode. The helper looks up the opcode's registered node and, when present, clears its state byte at node+2 recursively across its child nodes. The raw1150 initializer `0x140767300` builds the request/response registration nodes for raw1303 and raw1258.
+
+Therefore a registered raw1258 does trigger generic response-state bookkeeping, but this is not a typed payload parser or ACK callback. After that pre-dispatch side effect, raw1258 still reaches `0x1406E59D7` and the generic `Unknown. protocol=%s` diagnostic. Its body schema remains unknown; do not send a guessed empty/structured failure ACK.

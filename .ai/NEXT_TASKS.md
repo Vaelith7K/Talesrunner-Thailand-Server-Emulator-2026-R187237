@@ -888,3 +888,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - The target branch calls `0x1407608A0` and logs `[%s]Unknown. protocol=%s` (`0x141D48938`) under `CCommunityClient::dispatchPacket` (`0x141D48960`), then releases the temporary diagnostic buffer. No typed payload reads or packet-specific ACK callback were observed on this slot.
 - Classification: registered/named failure response, but generic unknown-protocol fallback in the examined dispatcher. This does not establish an empty body, payload schema, or whether another subsystem handles the ID.
 - **Next:** do not synthesize raw1258. Keep raw1150 capture-only; obtain the owner's read-only inventory diagnostic and deployed mutator definitions, then prove one atomic Potion debit + personal EventType-34 score update and capture the actual raw1303 response.
+
+
+### 2026-12-30 — raw1258 generic response-state bookkeeping qualification
+
+- Incoming dispatcher `0x1406C7380` calls `0x140767240` before the raw parser table, passing `client+0x188` and the incoming raw opcode.
+- The helper looks up the registered opcode node and clears its state byte at node+2 recursively across related child nodes. The registration helper `0x140767300` establishes the raw1150 request node and response nodes raw1303/raw1258.
+- Thus raw1258 is not completely untouched: generic response-state bookkeeping runs before dispatch. It still has no typed payload parser or packet-specific ACK callback in the examined table; it proceeds to `0x1406E59D7` and the Unknown-protocol diagnostic. Do not invent an empty/body schema.
+- **Next:** inventory diagnostic results and exact deployed mutator definitions; maintain capture-only raw1150 pending atomic personal-score + Potion debit proof.

@@ -104,6 +104,8 @@ ok(pairReport.includes('0x14074BF4F') && pairReport.includes('0x140767300') && p
    'Client registration helper binds raw1150 to raw1303 success and raw1258 failure response IDs');
 ok(pairReport.includes('0x1406E59D7') && pairReport.includes('Unknown. protocol=%s') && pairReport.includes('CCommunityClient::dispatchPacket') && pairReport.includes('no typed payload parser'),
    'raw1258 is documented as the generic unknown-protocol diagnostic slot, not a typed failure-ACK parser');
+ok(pairReport.includes('0x140767240') && pairReport.includes('client+0x188') && pairReport.includes('clears its state byte at node+2 recursively') && pairReport.includes('does not inspect the packet payload'),
+   'incoming registered raw1258 receives generic response-state bookkeeping before its unknown-protocol dispatch, without a typed payload parser');
 ok(pairReport.includes('LANGUAGECODE') && pairReport.includes('language header') && pairReport.includes('strongest Client-side candidate'),
    'report documents the header-adjusted string-table ordinal and distinguishes the Client-required status4 key from the unverified Server response');
 
