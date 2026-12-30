@@ -6471,3 +6471,13 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Idempotency: the outer PartyJoin procedure rejects an already-joined user before AfterProcess; C# existing-member path does not send PartyJoinOK. Preserve both protections.
 - No DB write, SQL execution by assistant, build, Server startup, or live-client test was performed. User has only supplied Navicat query results and deployed routine definitions.
 - Next: inspect all references to RewardGroupID11961 in Essen event configuration (including JoinRatioReward and PointReward) and compare the full header schema/values for representative giveMethod0 groups. Then prepare a guarded, reversible DB-only insert of the missing header and update of EventType34/PartyType148 fdRewardGroupID to11961, with preflight/backup/postflight and rollback. Test one first join and one repeat join for exactly-once delivery.
+
+
+### 2026-12-31 — Added guarded Atelier first-join reward migration
+
+- User returned the Group11961 cross-reference UNION query with no matching rows; it is one result set by SQL UNION design. User returned full valid Group11587 header values: fdLuckyDependency=0, fdGiveMethod=0, fdMaxGiveCount=0, fdMinGiveCount=0.
+- Added `database/migrations/R188607_Atelier_FirstPartyJoin_RewardGroup11961.sql` (commits `1ee68ba03695df387ab336eacbfbf758496b678b`, guard hardening `a99cfeae8ea0c4b3a3fa34fd1a23530441a92d51`). It inserts the missing 11961 header only when the exact three detail rows and expected 34/148 state are present, then updates only EventType34/PartyType148 from rewardGroup0 to11961. It snapshots the original Atelier row in a temporary table, reports affected-row counts, includes pre/postflight checks, and deliberately does not COMMIT.
+- Update is additionally guarded by exact parent-header settings (0/0/0/0), exact detail rows, and existing header. No other event/party mapping is modified.
+- Important: existing PartyType148 members will not receive a retroactive reward because the deployed PartyJoin procedure rejects repeat joins before AfterProcess. Do not delete/reset membership to force a grant. Test first-join with a user who has never joined PartyType148.
+- Script was committed and read back from GitHub. It has NOT been executed against MariaDB. No DB write, build, startup or Client test is claimed.
+- Next: user reviews/runs the migration in Navicat, checks inserted header=1, updated Atelier rows=1, exact postflight outputs, and explicitly COMMITs only if all values match; otherwise ROLLBACK. Then test first join on a fresh membership and repeat join for no duplicate.
