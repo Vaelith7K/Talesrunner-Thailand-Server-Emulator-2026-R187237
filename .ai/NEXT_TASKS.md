@@ -1502,3 +1502,10 @@ Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-1
 Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
 
 **Next:** Release build; boundary tests at 03:59, 04:00–04:58, 04:59 and after 05:00 with raw381 capture and visible ScheduleInfo verification.
+
+
+### Source-structure correction — 2026-12-31
+- `R188607ScheduleInfoActor` is now wrapped in its own `namespace AgentServer.Holders` block at the end of the existing `LoginTrafficActor.cs`.
+- The existing AgentServer.csproj already compiles `AgentServer.Holders\LoginTrafficActor.cs`; no project-file change is needed.
+- Follow-up GitHub readback assertions passed 31/31 after the correction. No actual compile has been run.
+- Latest code/test commits: actor namespace correction `a2ac35fee57ea7c3a75ac09f6650bb9ec198bc44`; test guard correction `41297d37c5f0f6d83a10f68d0c095c539c7e7587`.
