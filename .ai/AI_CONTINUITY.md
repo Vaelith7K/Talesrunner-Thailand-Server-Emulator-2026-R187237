@@ -1980,3 +1980,16 @@ Active R188607 capture handler `EventChannelRenewalR188607Handle` consumes raw r
 4. After both services restart and PlayerCount data is present, verify the PlayerCount ACK includes IDs392–400/402, then test Join_1 room creation/entry.
 5. Diagnose remaining Event GUI panels from the EventChannelRenewal capture logs and implement exact ACKs one by one after payload proof.
 No PlayerCount DML, handler/ACK changes, service restart, build or current-session live-client retest was performed.
+
+
+## 2026-12-31 — PlayerCount schema returned; reversible UI eligibility test ready
+
+User returned exact EssenCompetitionEvent_PlayerCount schema: PK fdRoomKindID; NOT NULL fdMin, fdMax, fdUse; no other indexes; no triggers; current historical rows include Spring2025 RoomKinds369–374=1/8/1 and Summer2025 RoomKinds381–386 with varying limits. No Atelier target rows exist.
+
+Client resource comparison: all ten Atelier RoomKinds392–400/402 use TeamMode0 (Single); 2025 Spring PlayerCount shows an active 1/8/1 precedent across six seasonal EventChannel RoomKinds. Summer2025 shows varying MinUser, so TeamMode does not guarantee a single cap. Prepared 1/8/1 as a reversible controlled UI-eligibility candidate, not recovered production truth.
+
+Created:
+- database/diagnostics/G01_Atelier_PlayerCount_Apply_Test.sql (all-or-none, checks no target rows, no triggers, and all ten exact RoomKindInfo rows 54/61/3; adds a separate rollback ledger).
+- database/diagnostics/G01_Atelier_PlayerCount_Rollback_Test.sql (deletes only unchanged 1/8/1 batch rows and preserves the ledger for verification).
+
+User must back up DB first and run Apply in Navicat. On successful 10-row readback, restart AgentServer and RoomServer, then test Client PlayerCount ACK membership, grey card activation and Join_1 room entry. Do not Ready/start/GoalIn: all seven Atelier MapInfo rows remain absent. No DB write/restart/build/client retest was performed.
