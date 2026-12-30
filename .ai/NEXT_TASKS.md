@@ -1,29 +1,49 @@
 # ACTIVE NEXT TASKS — R188607
 
-## AUTHORITATIVE G01 SERVER-FIRST CHECKPOINT — 2026-12-31 (supersedes older task bullets below)
+## AUTHORITATIVE G01 SERVER-FIRST CHECKPOINT — 2026-12-31 (RoomKind DB gap)
 
-**Direction:** G01 Lobby Event remains the only active implementation group. Continue with Server/DB behavior that can be exercised against the R188607 Client. Do not reopen completed Atelier reward or ItemPoint work without new contradictory evidence.
+**Direction:** G01 Lobby Event remains the only active implementation group. Continue with server/database contracts that can be proven from R188607 resources and the deployed Server/DB. Do not guess RoomKind values or switch into unrelated Client reverse work.
 
 ### Completed and user-verified
-- EventType34 / PartyType148 personal Atelier DB seed is committed.
-- RewardGroup11961 parent and detail rows are committed and attached to EventType34/PartyType148. Fresh-account first PartyJoin reward test passed.
-- R188607 raw1150 ItemPoint live test passed: user used ItemNum132400 ten times; Client/user-observed personal score increased by 100,000. The attached AgentServer log contains exactly ten matching raw1150 transaction-committed records, each with `ackQueued=true`, raw ACK1303 and status4. Same session logs PartyUserInfo PartyType148/SubPartyType0.
-- Existing R188607 raw1150 transaction handler and raw-wire ACK serializer are used; no DB/SP/C# changes were needed during the live test.
-- R188607 Atelier QuickJoin existing-room MapNum filtering is implemented for RoomKinds 392–400 and 402. Empty-room creation remains fail-closed without DB RoomKindInfo and PlayerCount rows.
+- EventType34 / PartyType148 Atelier membership and RewardGroup11961 first-join reward are committed; fresh-account PartyJoin reward test passed.
+- raw1150 ItemPoint live test passed: user consumed ItemNum132400 ten times and observed +100,000 personal points. Uploaded AgentServer log shows ten matching transaction-committed records, each point=10,000 and ackQueued=true rawAck=1303 status4.
+- Existing-room Atelier QuickJoin MapNum filtering is implemented for RoomKinds392–400 and 402.
+
+### Latest RoomKind DB snapshot returned by user (2026-12-31)
+- essenroomkindid has only rows 381–387 in the requested range. No rows exist for Atelier RoomKinds392–400 or 402.
+- essencompetitionevent_playercount has only rows 381–387; no 392–402 rows.
+- EssenMapNumByRoomKind exists but returned no rows for RoomKinds392–402.
+- Comparison rows, not Atelier values: RoomKinds381–386 use GameMode54 / Channel61 / PlayMode3; 387 uses GameMode9 / Channel59 / PlayMode2. PlayerCount rows: 381=4/8, 382=8/8, 383=8/8, 384=8/8, 385=12/12, 386=8/8, 387=4/8; all fdUse=1.
+- Active settings remain competitionEventOn=true / useCompetitionEvent=34.
+- usp_getRoomKindID is a direct SELECT projection of RoomKindID, GameMode, Channel, PlayMode from essenroomkindid.
+
+### Client resource vs Server DB boundary
+- Research main resource script/eventchannel/winter2025/atelier_roominfo.txt gives Join_1..Join_10 → RoomKinds392–400 and 402, MapNums 5314, 5315, 80301, 80302, 5316, 5317, 5314, 5314, 5314, 5318, and TeamMode=0 (Single). It also has fdRoomMode equal to the RoomKindID and ItemMode=3.
+- eventchannelgameroomui.data entry 8 sets TeamIndex1=148 and SingleTeamCountRoomKind=392–400 (402 is deliberately absent from this count list).
+- These are Client presentation/resource fields. They do not establish Server DB GameMode/Channel/PlayMode or PlayerCount.
+- A concrete cross-check disproves treating fdRoomMode as GameMode: Summer2025 Client resource rows have fdRoomMode318–323, while DB GameMode is 54 for RoomKinds381–386. Do not insert GameMode392–402.
+
+### Server loader/runtime implications
+- AgentServer and RoomServer RoomHolder.LoadRoomKindInfo() load RoomKindID/GameMode/Channel/PlayMode from usp_getRoomKindID.
+- Both load enabled PlayerCount rows (fdUse=1) into MinUser/MaxUser.
+- NormalRoom.setGameMode applies GameMode-dependent default slot count, overrides max with PlayerCount.MaxUser when present, and PlayMode==2 auto-readies the entrant. PlayerCount.MinUser is also used by start validation.
+- AgentServer Atelier QuickJoin creation requires a RoomKindInfo row. It classifies the request as Event when Channel==61, or when RoomKindID>=310 and a PlayerCount entry exists. Therefore Channel and PlayerCount cannot be guessed or treated as interchangeable.
+- RoomServer MapRoomKind loader reads EssenMapNumByRoomKind; when useMapNumByRoomKindIDCheck is true and no mapping exists, current source logs the mismatch but continues room creation. This empty mapping is not the primary RoomKindInfo blocker. AgentServer already has the R188607 Atelier MapNum crosswalk.
 
 ### Next tasks (in this order)
-1. Obtain actual DB rows for RoomKind392–402 from `essenroomkindid` and `EssenCompetitionEvent_PlayerCount`; also inspect the deployed `usp_getRoomKindID` body if not already returned in this latest DB snapshot. Do not guess GameMode/Channel/PlayMode/min/max/use values.
-2. Once actual rows are known, implement only the minimum R188607-specific RoomKind loader/compatibility needed; keep empty-room creation fail-closed until all required values and PlayerCount gates are verified.
-3. Perform the consolidated Release build and controlled R188607 Client validation for the changed G01 paths. No Release build result is currently claimed.
-4. Continue the remaining Lobby Event bootstrap/Type47/Event Channel feature panels, prioritizing the currently failing or blank page path and recording each request → handler/data → ACK → Client result.
+1. Run database/diagnostics/G01_Atelier_RoomKind_MapInfo_Contract_ReadOnly.sql to inspect usp_getMapInfo, usp_getRoomKindAttr, map-related table columns, and the active map-check setting. Do not CALL any procedure based only on its name; review its body first.
+2. Use the returned usp_getMapInfo definition to query the exact map-info rows for MapNums 5314, 5315, 80301, 80302, 5316, 5317, 5318. Confirm the maps exist and their server-side PlayMode/RuleType contract.
+3. Find an authoritative source for RoomKind GameMode/Channel/PlayMode and PlayerCount Min/Max/Use for Atelier. Do not copy 381–386 or invent limits.
+4. Only after exact values are supported, prepare an insert-only guarded DB migration for RoomKinds392–400 and 402; include preflight/postflight and manual COMMIT. No PartyType/reward changes.
+5. Test empty-room QuickJoin for a known Join_ entry, then verify actual room creation and map assignment.
+6. Perform the consolidated Release build and continue remaining Lobby Event / Event Channel gates.
 
 ### Verification boundary
-- ItemPoint evidence: uploaded AgentServer log shows ten raw1150 requests for ItemNum132400; ten transaction-committed records each report point=10,000 and `ackQueued=true rawAck=1303 status=4`. The user reports the resulting 100,000 total. The log does not independently provide before/after SQL rows or a TX-side packet capture.
-- First PartyJoin reward pass is user-reported; its original log/inventory screenshot was not supplied.
-- No Release build or full Lobby Event end-to-end pass is claimed.
-- Focused ItemPoint implementation: `reports/R188607/G01_Atelier_Server_ItemPoint_Transaction_and_RoomKind_Implementation_2026-12-30.md`.
-- Live test report: `reports/R188607/G01_Atelier_ItemPoint_Raw1150_Live_Test_Results_2026-12-31.md`.
-- Reward report: `reports/R188607/G01_Atelier_First_PartyJoin_Reward_132340_132338_132379_2026-12-30.md`.
+- The resource and DB row gaps are confirmed; exact target GameMode/Channel/PlayMode and Min/Max remain unresolved.
+- ItemPoint and PartyJoin reward passed, but no Release build or complete Lobby Event end-to-end pass is claimed.
+- Focused resource report: reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md.
+- Focused implementation report: reports/R188607/G01_Atelier_Server_ItemPoint_Transaction_and_RoomKind_Implementation_2026-12-30.md.
+- Latest DB frontier: reports/R188607/G01_Atelier_RoomKind_DB_Gap_Results_2026-12-31.md.
 
 ---
 
