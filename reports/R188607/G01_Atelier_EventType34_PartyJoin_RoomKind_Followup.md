@@ -57,3 +57,54 @@ Not confirmed:
 ## Next action
 
 Execute the new read-only diagnostic and return the result sets, especially RoomKind 392–402, PlayerCount 392–402, and both SHOW CREATE procedure bodies. Then trace raw220 request fields against those procedure parameters and decide the smallest R188607-only single-party membership path. Do not seed PartyType148/149, SubParty, rewards or room caps from guesses. Keep raw1150 capture-only until membership and the atomic personal-score/item-debit transaction are proven.
+
+
+## Second SQL return — schema/indexes, missing Atelier rows, and live procedures (2026-12-30)
+
+### Confirmed schema and keys
+
+- `EssenCompetitionEventInfo`: columns include EventType, PartyType, RewardGroupID, point/member-count settings, group/reset/daily-limit/bonus/reward flags. Its only returned PK is `fdPartyType`.
+- `GameDataCompetitionEventInfo`: PK is composite `(fdEventType, fdPartyType)`.
+- `UserCompetitionEventPartyInfo`: PK is composite `(fdUserNum, fdPartyType)`; it stores personal `fdPoint`, `fdAccPoint`, join time, received reward level, optional SubPartyType and SeasonPass reward level. It has no EventType column.
+- `essenroomkindid`: PK `fdRoomKindID`, with GameMode, Channel and nullable PlayMode.
+- `essencompetitionevent_playercount`: PK `fdRoomKindID`, with Min/Max/Use.
+- Returned result sets for the requested RoomKind392–402 and player-count rows were empty. Therefore there is currently no DB evidence to assign those room kinds a Channel/PlayMode or player cap. Do not invent rows.
+
+### Exact legacy PartyJoin behavior and its EventType34 failure mode
+
+The active settings are `competitionEventOn=true` and `useCompetitionEvent=34`.
+
+`usp_competitionEvent_partyJoin(userNum,eventType)`:
+1. Rejects a user already present in `UserCompetitionEventPartyInfo` for a PartyType appearing in `EssenCompetitionEventInfo` for the requested EventType (except PartyType7).
+2. Selects one PartyType from `GameDataCompetitionEventInfo` for the EventType, lowest `fdMemberCount`.
+3. Selects a SubPartyType from the global GameData/Essen subparty intersection for that chosen PartyType, lowest member count.
+4. Calls AfterProcess and returns PartyType/SubPartyType.
+
+`usp_competitionEvent_partyJoin_AfterProcess(userNum,joinPartyType,subPartyType,diffPercent)`:
+- Resolves EventType from global setting `useCompetitionEvent`, not from a passed EventType.
+- Reads reward group and member-count EXP limit from EssenCompetitionEventInfo matching active EventType and PartyType.
+- Updates GameData member counts if EXP gate allows.
+- Inserts or refreshes UserCompetitionEventPartyInfo; insertion writes all eight positional columns.
+- Executes optional party/subparty/join-ratio rewards.
+
+**Critical:** with active EventType34 but no Essen/GameData EventType34 Party rows, the first selector cannot produce a valid joinPartyType. The second selector cannot produce a valid Atelier SubParty either. AfterProcess cannot resolve the EventType34 reward/EXP configuration, and the positional membership insert cannot safely be reached with a NULL PartyType. Thus the current generic procedure is not a working EventType34 join path in the current DB state.
+
+### Design consequence for personal Atelier points
+
+The UserCompetitionEventPartyInfo schema already supports personal score per user/PartyType via fdPoint/fdAccPoint, but it is keyed by PartyType, not EventType. Existing AddPoint logic (documented in prior G01 evidence) uses this membership row and is deliberately personal for EventType34. The minimum viable path must therefore establish a valid membership row for the one PartyType used by the ItemPoint/Atelier path, without adding team/subparty semantics. PartyType148 is a candidate indicated by the resource evidence, but the SQL supplied here does not yet prove that it is the complete or exclusive membership contract. Do not add PartyType149 or Team A/B.
+
+### What remains missing
+
+- RoomKind392–402 and PlayerCount392–402 returned no rows.
+- User reports result sets 3 and 4 as not found; no definitions/data were returned for them.
+- No Client raw220 payload evidence was included in this SQL return.
+- No Atelier EventType34 Essen/GameData PartyType definition or reward group exists in the supplied results.
+- The exact Atelier room registration / RoomKind seeding source remains unproven.
+
+### Next investigation
+
+1. Inspect R188607 Client raw220 PartyJoin callsite and raw207 RandomJoin/Type47 flow separately; do not conflate PartyJoin with room entry.
+2. Trace Atelier room kinds392–402 from R188607 client resources and server RoomKind loading to determine whether those IDs must exist in DB or are not used by this particular event flow.
+3. Check exact raw220 handler behavior and any existing R188607-specific adapter before deciding whether to use a minimal direct single-Party membership insert or seed the generic procedure's minimum configuration.
+4. Keep raw1150 capture-only until the membership row is established and the atomic personal score + item debit transaction is implemented and validated.
+5. No DB writes, handler changes, reward seeds, PartyType149, SubParty seeds or RoomKind/player-cap rows are authorized by this evidence.
