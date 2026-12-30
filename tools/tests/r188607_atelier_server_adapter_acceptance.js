@@ -23,6 +23,7 @@ const dbReport = read('reports/R188607/G01_Atelier_Live_DB_Procedure_Contract_20
 const itemPointReport = read('reports/R188607/G01_Atelier_EventType34_Personal_AddPoint_DB_Crosswalk_2026-12-30.md');
 const roomReport = read('reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md');
 const atelierSeed = read('database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql');
+const partyJoinSeedDiagnostic = read('database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql');
 
 ok(itemPoint.includes('Profile.ProfileId, "R188607"'),
    'ItemPoint handling is isolated to R188607');
@@ -137,6 +138,10 @@ ok(atelierSeed.includes('EssenCompetitionEvent_JoinRatioReward') &&
    atelierSeed.includes('Expected: ZERO rows') &&
    atelierSeed.includes('no 148 SubParty row exists'),
    'operator seed preflights and postflights the independent EventType34 JoinRatioReward cursor');
+ok(partyJoinSeedDiagnostic.includes('EssenCompetitionEvent_JoinRatioReward') &&
+   partyJoinSeedDiagnostic.includes('fdCompetitionType = 34 AND fdPartyType IN (148,149)') &&
+   partyJoinSeedDiagnostic.includes('expected output is ZERO rows'),
+   'read-only PartyJoin diagnostic exposes the EventType34 JoinRatioReward stop condition');
 ok(atelierSeed.includes('START TRANSACTION;') &&
    !atelierSeed.includes('\nCOMMIT;\n'),
    'EventType34 seed remains open for explicit operator review/commit');
