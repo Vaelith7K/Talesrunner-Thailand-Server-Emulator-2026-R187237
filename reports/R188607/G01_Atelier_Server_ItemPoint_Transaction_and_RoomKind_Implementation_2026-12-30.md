@@ -1,156 +1,1075 @@
-# G01 — R188607 Atelier Server ItemPoint transaction + QuickJoin RoomKind implementation
+# ACTIVE NEXT TASKS — R188607
 
-- Date: 2026-12-30 (Asia/Bangkok)
-- Target: R188607 / 2025 Atelier / EventType34
-- Server repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
-- Branch: `work/r187237-room-inner-opcode-compat`
-- Scope decision: Server/DB implementation only. No further raw220 Client reverse engineering in this task batch.
+## AUTHORITATIVE G01 SERVER-FIRST CHECKPOINT — 2026-12-30
 
-## 1. Room QuickJoin — committed Server fix
+**Direction correction:** Stop Client reverse work on raw220 TypeSelect/TeamSelect callbacks. That queue is paused; do not spend the next session on vtables, disassembly, callback ownership or new addresses. G01 progress now means Server/DB behavior that can be built and exercised with the R188607 Client.
 
-Changed `AgentServer/AgentServer.Packet/GameRoomHandle.cs`.
+### Completed Server changes
+- `GameRoomHandle.cs`: R188607 Atelier RoomKinds 392–400 and 402 now retain the exact resource MapNum filter when searching existing rooms even when RoomKindInfo has not loaded. Other profiles remain on the original behavior. Team parity filtering still requires actual Channel metadata.
+- Empty-room creation still fails closed without DB RoomKindInfo and enabled PlayerCount rows. Do not guess GameMode/Channel/PlayMode/min/max.
+- raw1150 ItemPoint now has an R188607-only transaction path: validates exact request body and the four resource ItemNums/point values; locks active event settings, exactly one EventType34 PartyType148 membership and the ordinary inventory row; debits exactly one item; preserves existing delete-helper attribute/Collection cleanup; calls the existing personal AddPoint procedure on the same caller-owned MySqlTransaction; verifies both personal counter deltas; commits; and only then queues raw-wire 1303 status4.
+- raw1739 and raw1224 remain capture-only. No team aggregate, PartyType149 or SubParty behavior was added.
 
-The R188607 Client resource crosswalk is:
+### DB compatibility seed proposed, not executed
+- New SQL: `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql`.
+- It inserts one EventType34/PartyType148 Essen definition and one matching GameData candidate; fdGroup=0 personal mode, fdRewardGroupID=0 (no fabricated join rewards), member-count EXP limit=0.
+- No PartyType149, SubParty, reward group, team aggregate or RoomKind data is seeded.
+- **Additional reward guard:** AfterProcess has an independent EssenCompetitionEvent_JoinRatioReward cursor. Both the read-only seed diagnostic and the insert-only seed query EventType34 + PartyType148/149 there; the result must be zero rows before COMMIT. A zero main fdRewardGroupID alone is not sufficient.
+- Because UserCompetitionEventPartyInfo has no fdEventType column, the seed also requires zero pre-existing PartyType148 membership rows before INSERT; any row could be reclassified as EventType34. The read-only diagnostic reports this aggregate count too.
+- The seed leaves the transaction open for review; operator must inspect preflight and postflight, confirm zero prior Party148 memberships and zero JoinRatioReward rows, and COMMIT only if all values are exact. Otherwise ROLLBACK. Guarded rollback file is adjacent.
+- User's current DB still lacks EventType34 definitions/membership, so raw1150 must fail closed without consuming ItemNum132400 until this seed is reviewed/applied and PartyJoin creates the membership.
 
-| RoomKindID | MapNum |
-|---:|---:|
-| 392 | 5314 |
-| 393 | 5315 |
-| 394 | 80301 |
-| 395 | 80302 |
-| 396 | 5316 |
-| 397 | 5317 |
-| 398 | 5314 |
-| 399 | 5314 |
-| 400 | 5314 |
-| 402 | 5318 |
+### Verification boundary
+- Static source-text assertions against the latest GitHub files: 27/27 passed.
+- Committed Node acceptance script: `tools/tests/r188607_atelier_server_adapter_acceptance.js`; local Node script execution was not performed.
+- No Release build, DB DML, AgentServer startup, raw capture or live Client test has been run. Do not call the feature client-verified.
 
-The exact RoomKind mapping is applied only when `Client.Profile.ProfileId == R188607`.
+### Next tasks (in this order)
+1. Have the operator run the read-only seed diagnostic first and return its output. Review/run the 34/148 seed only if the prior PartyType148 membership count and EventType34/PartyType148 JoinRatioReward results are both zero; return all seed postflight rows before COMMIT.
+2. Verify generic PartyJoin creates exactly one PartyType148 membership with SubPartyType 0; verify PartyUserInfo returns EventType34 and points=0.
+3. Test raw1150 using the already-owned ItemNum132400: inventory count -1, fdPoint +10000, fdAccPoint +10000, and raw1303 status4 queued only after commit.
+4. Obtain actual RoomKind392–402 and PlayerCount392–402 rows before enabling empty-room creation.
+5. Perform the consolidated Release build and controlled Client validation.
 
-Behavior now:
-- Existing-room QuickJoin always starts with the normal RoomKind/player-slot/password/play-state filters.
-- When DB RoomKind metadata is missing, R188607 Atelier still applies the Client-provided MapNum constraint for the ten known RoomKind IDs.
-- Other profiles keep the existing metadata-dependent MapNum behavior.
-- Team parity filtering remains conditional on actual RoomKindInfo Channel 46/47; no Atelier team parity or channel was invented.
-- Empty-room creation still fails closed when RoomKindInfo or enabled PlayerCount metadata is absent. This is deliberate because the live DB returned no rows for RoomKinds392–402 in either loader table; GameMode/Channel/PlayMode and min/max caps remain unknown.
+Focused implementation report: `reports/R188607/G01_Atelier_Server_ItemPoint_Transaction_and_RoomKind_Implementation_2026-12-30.md`.
 
-Source commit: `b2d664e2be774e6cadc7a9f2b46764c19926ad92`.
-
-## 2. raw1150 ItemPoint — Server transaction implementation
-
-Changed `AgentServer/AgentServer.Packet/CompetitionEventItemPointR188607Handle.cs`, added `AgentServer/AgentServer.Packet.Send/CompetitionEventItemPointR188607Ack.cs`, and added the ACK file to `AgentServer/AgentServer.csproj`.
-
-Supported request:
-- R188607 raw wire 1150 only.
-- Body must be exactly `ItemNum:Int32, count:Int32`.
-- Count must equal 1.
-- Allowed ItemPoint rows only:
-  - 132388 → 100
-  - 132394 → 1,000
-  - 132400 → 10,000
-  - 132406 → 50,000
-- All four descriptors are checked against the known ordinary inventory contract: `fdCharacter=0`, `fdPosition=178`, matching `fdItemKind=69/70/71/72`, `fdCanStack=1`, `fdNotDeleteWhenExpired=0`.
-
-Transaction behavior:
-1. Requires the selected Server profile and cached setting to be R188607 / EventType34 / competition event enabled.
-2. Opens one direct MySqlConnection and one caller-owned MySqlTransaction.
-3. Locks and rechecks `competitionEventOn` and `useCompetitionEvent` in `tblServerSettingInfo`.
-4. Locks the EventType34 membership rows and requires exactly one membership, PartyType148. No PartyType149, faction or subparty row is accepted.
-5. Locks the owned `tblAvatarUser` row and requires at least one item.
-6. Decrements one item directly, removes an empty inventory row and its `tblAvatarUserAttr` children when the stack reaches zero.
-7. Reproduces the legacy `usp_deleteUserItem` Collection side effects in the same transaction: descriptor point delta, element deletion and released-element count decrement. The live cleanup output showed no mapping/element rows for these four Atelier Potion IDs, so these operations currently have no side effect for the known data.
-8. Calls the supplied transaction-neutral `usp_competitionEvent_addPoint(userNum, point)` on the same connection and same transaction.
-9. Reads the personal row again and requires exact increases to both `fdPoint` and `fdAccPoint`.
-10. Commits only after all checks pass.
-
-If settings, descriptor, membership, inventory or exact score delta fail, the transaction rolls back and the handler emits no success ACK. The failure response raw1258 is not synthesized because its Client body/parser contract has not been established. raw1739 and raw1224 remain capture-only and cannot mutate score or inventory.
-
-## 3. raw1303 success response
-
-Added raw-wire serializer `CompetitionEventItemPointR188607Ack`:
-- opcode 1303 (sent via `ClientConnection.SendAsyncRaw`, not normal logical TX mapping);
-- DWORD0 = point delta;
-- DWORD1 = accumulated-point delta;
-- DWORD2 = consumed ItemNum for the Client's one-item inventory refresh;
-- status = 4 for the active `useCompetitionEvent=34` personal pair update.
-
-The handler queues this packet only after the transaction helper returns success after COMMIT. No fake logical opcode or broad TX map entry was added.
-
-Source commits:
-- Handler transaction: `1977378cc351c248971c76bdd61152ce92b05f74`
-- Raw ACK serializer: `6cab8f95b359adcf47c06ce5b8205e1bea00150d`
-- AgentServer project compile include: `3d67743eeda84902ee8df10fb99b96f20faeef08`
-
-## 4. EventType34 DB contract — minimal one-party seed proposed, not executed
-
-The user's MariaDB 10.4.28 output confirms:
-- active settings are `competitionEventOn=true`, `useCompetitionEvent=34`;
-- no EventType34/PartyType148 or PartyType149 definition exists in `EssenCompetitionEventInfo`;
-- no matching EventType34 Party candidate exists in `GameDataCompetitionEventInfo`;
-- `UserCompetitionEventPartyInfo` stores personal `fdPoint/fdAccPoint` by `(fdUserNum,fdPartyType)` and has no EventType column;
-- the legacy PartyJoin procedure selects from `GameDataCompetitionEventInfo`, then AfterProcess requires the matching `EssenCompetitionEventInfo` row and inserts the membership.
-
-The table-column diagnostic gives the minimum non-null Essen columns as EventType, PartyType, Name and RewardGroupID; defaults exist for point/member count/member EXP limit/group mode. The personal reward path is `fdGroup=0`; join reward ID zero suppresses speculative grants. On that basis, a narrow, insert-only proposal was committed:
-- one Essen definition: EventType34, PartyType148, name `2025 Atelier`, RewardGroupID=0, fdGroup=0, member limit=0;
-- one GameData candidate: EventType34, PartyType148, point=0, memberCount=0;
-- no PartyType149, no SubParty, no reward rows, no team aggregate and no RoomKind rows.
-
-Files:
-- `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql`
-- `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Rollback.sql`
-
-The migration intentionally leaves the transaction open for operator review; run COMMIT only when its postflight returns exactly the one 34/148 row in each table with fdGroup=0 and reward group 0. Otherwise ROLLBACK. The rollback is guarded and will not delete either config row while any user membership row for PartyType148 exists.
-
-**No database writes were performed by this session.** The user must review and execute the migration on the target DB before the new membership path can succeed.
-
-## 5. Remaining RoomKind DB block
-
-The live DB currently has no `essenroomkindid` or `essencompetitionevent_playercount` rows for RoomKinds392–402. The Server can now filter existing rooms by map, but cannot create an empty Atelier room without actual GameMode/Channel/PlayMode and PlayerCount min/max/use values. A read-only query remains in:
-`database/diagnostics/G01_Atelier_RoomKind_Data_Contract_ReadOnly.sql`.
-
-No RoomKind DB values were guessed or seeded.
-
-## 6. Static source checks and validation boundary
-
-A source-text acceptance sweep was executed against the latest GitHub branch files and passed **27/27 assertions**, covering:
-- raw1150 packet length and value validation;
-- four ItemPoint IDs and point amounts;
-- cached + database EventType34 guards;
-- exact one-row PartyType148 membership check;
-- inventory locking/debit and legacy Collection cleanup;
-- AddPoint execution on the same MySqlTransaction;
-- exact personal score delta validation;
-- transaction helper success before raw ACK;
-- raw1303 serializer field order and status4;
-- pre-dispatch raw request interception and no fake legacy opcode mapping;
-- R188607-only RoomKind map filtering and all ten resource pairs;
-- no empty-room creation when RoomKind metadata is missing.
-
-The committed Node test is `tools/tests/r188607_atelier_server_adapter_acceptance.js`. The 23/23 run was an in-session static check against fetched GitHub source, not an execution of that local Node test file.
-
-No .NET Release build, MariaDB DML test, AgentServer startup, packet capture or live Client test was executed. Do not mark ItemPoint client-verified yet.
-
-## 7. Next action
-
-1. User reviews and runs the minimal EventType34/PartyType148 SQL seed; verifies exactly one candidate and personal fdGroup=0.
-2. Restart AgentServer if the active setting snapshot changed; log in and check Type47 PartyUserInfo establishes PartyType148 and SubPartyType0.
-3. Test PartyJoin once, then use the owned 132400 item in a controlled test; verify inventory decrements by exactly one and personal fdPoint/fdAccPoint each increase by 10,000, then verify the raw1303 status4 response and refreshed item count.
-4. Separately provide actual RoomKind392–402 and PlayerCount values before enabling empty-room creation.
-
-Do not resume raw220 Client reverse work as the next action. The next evidence should be DB seed results, Server logs, build output and controlled Client behavior.
+---
 
 
-## 8. JoinRatioReward safety gate added to the proposed seed
-
-A further read of the supplied live usp_competitionEvent_partyJoin_AfterProcess body confirmed that the routine has a reward cursor independent of the main fdRewardGroupID and optional SubParty reward group. It queries EssenCompetitionEvent_JoinRatioReward by active EventType, selected PartyType and fdDiffPercent, then grants every matching nonzero reward group. Consequently, fdRewardGroupID=0 alone is not sufficient to prove that the generic PartyJoin path cannot grant a ratio reward.
-
-The insert-only seed was hardened with a read-only preflight and postflight query for fdCompetitionType=34 AND fdPartyType=148 in EssenCompetitionEvent_JoinRatioReward. The operator must see ZERO rows in both result sets before committing. Any row blocks the seed commit until its reward meaning is reviewed. The migration still does not create or delete JoinRatioReward rows, reward groups, SubParty definitions or items.
-
-The committed static acceptance script now checks that this independent reward cursor is surfaced by the SQL seed and that the seed remains open (no automatic COMMIT). This is source-level guard coverage only; the Node script was not executed, no SQL was run, no database write occurred, and no Release build or live Client test was performed.
+Last consolidated: 2026-12-29
+Canonical scope authority: `.ai/WORK_REGISTRY.md`
+Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`
 
 
-## 9. Read-only seed diagnostic aligned with the reward guard
 
-The strictly read-only diagnostic database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql now includes the JoinRatioReward table in its column/index metadata and returns any EventType34 rows for PartyTypes148/149. The expected result for the intended personal 34/148 seed is zero rows. This lets the operator inspect the same independent reward cursor before applying the write-capable seed, with no transaction or database mutation.
 
-The static acceptance harness was extended to assert that the diagnostic reports this exact EventType34/PartyType148/149 stop condition. This remains source-level coverage; the Node test, SQL diagnostic, migration, Release build and Client path have not been executed in this session.
+
+## Superseding Client packet-path update — exact Atelier Join_ raw207 builder (2026-12-30)
+
+- Hash-verified Client `trgame_unpacked(1).exe`: SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- `Join_` prefix at `0x140D4F76F` resolves Join_1..Join_10 and directly invokes packet builder `0x140739F50`. Payload after opcode is RoomKindID LE32, three bytes (constant 2, row+0x3C, derived code 4/5/6/3 from row+0x30), MapNum LE32, final LE32 result from helper `0x140D530A0` (semantics unknown). Server Handle_RandomEnterRoom reads exactly int32, 3 bytes, int32, int32.
+- `RandomJoin_` is another direct raw207 path. `TeamJoin_` and `GroupJoin_` are callback/state paths with no direct raw207 builder observed.
+- Correction: `0x140D51AA2` is `RandomJoin_{}`, not SelectJoin. No literal SelectJoin found in this EXE. Outgoing raw220 sender/body remains unknown; a generic mapper's kind12→220 branch is a lead only.
+- Detailed field/addresses/capture limitations: `reports/R188607/G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md`. Do not conflate room QuickJoin with EventType34 personal membership or use guessed data.
+
+## Superseding G01 update — Atelier RoomKind resource crosswalk (2026-12-30)
+
+- Research R188607 `atelier_roominfo.txt` maps Join_1..Join_10 to RoomKind 392–400 and 402 and MapNum 5314, 5315, 80301, 80302, 5316, 5317, 5314, 5314, 5314, 5318. All ten rows are TeamMode=0 (Single); this is lobby/game-room configuration, not a backend score aggregation rule. Detailed raw values and provenance: `reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md`.
+- GameRoomUI entry 8 has TeamIndex1=148 and SingleTeamCountRoomKind=392–400, omitting 402 although Join_10 uses 402. Keep the entry list and count subset separate. 401 is absent from this Atelier roominfo list.
+- Server RoomHolder reads RoomKind/GameMode/Channel/PlayMode through `usp_getRoomKindID` and enabled Min/Max/Use through `EssenCompetitionEvent_PlayerCount`. User reported no 392–402 rows in either table. Thus Server cannot load those RoomKind metadata records and empty-room QuickJoin creation cannot pass its RoomKindInfo lookup; actual Channel/capacity values remain unknown. Existing-room search can still match by RoomKindID but cannot apply the configured MapNum filter when RoomKindInfo is absent.
+- Server ClientConnection dispatch confirms raw207 QuickJoin and raw220 Competition PartyJoin are distinct routes. RandomJoin is not PartyJoin. SelectJoin's final raw220 builder/body remains unproven.
+- Added strictly READ-ONLY `database/diagnostics/G01_Atelier_RoomKind_Data_Contract_ReadOnly.sql` for RoomKind/PlayerCount 381–402, optional map lookup and deployed `usp_getRoomKindID` definition. Execute and return results before proposing any RoomKind/cap/map seed.
+- Do not infer Channel/GameMode/PlayMode/min/max, do not copy older Channel46/47 team balancing, do not add PartyType149/SubParty/rewards, and preserve personal Atelier score semantics. No DB or production C# changes, build or live test in this checkpoint.
+
+## Superseding G01 update — EventType34 seed contract complete; personal score model (2026-12-30)
+
+- The latest user result confirms no rows for EventType34/PartyTypes148/149 in EssenCompetitionEventInfo or GameDataCompetitionEventInfo; no SubParty mappings for 148/149; and no membership for the user holding ItemNum132400. The full event-type inventory contains legacy rows through EventType32, with no 34. Several entries have one PartyType; EventType32 → PartyType140 is the highest listed EventType and closest listed PartyType to 148/149.
+- Schema keys are now known: EssenCompetitionEventInfo PK=fdPartyType; GameDataCompetitionEventInfo PK=(fdEventType,fdPartyType); UserCompetitionEventPartyInfo PK=(fdUserNum,fdPartyType) and has no EventType column. Exact PartyJoin, AfterProcess, PartyUserInfo and AddPoint signatures are known.
+- **User correction:** EventType34 scores are personal, with no competing scoring factions. Only PartyType148 appears in the ItemPoint table. Do not seed both 148/149 as candidates; the legacy least-member PartyJoin procedure would distribute users across them.
+- Client RandomJoin raw207 is QuickJoin-to-room and dispatches to GameRoomHandle.Handle_RandomEnterRoom; Competition PartyJoin raw220 is a separate membership request. The generic QuickJoin code uses PartyType parity only for Channel46/47 room-capacity placement. Atelier room Channel values remain unknown until checked against usp_getRoomKindID.
+- **Next:** run the new READ-ONLY single-party reference diagnostic for EventType32/PartyType140 plus usp_getRoomKindID definition and PlayerCount rows for room kinds392–402. Then decide whether the old PartyJoin can safely serve a single PartyType148 candidate or requires an R188607-only adapter. Do not mutate the DB or implement score/team aggregates until the raw220 Client body and reference row settings are understood. Keep raw1150 capture-only.
+ 
+
+## Latest G01 frontier — EventType-34 membership/PartyJoin DB gap (2026-12-30)
+
+- The user executed `G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. Current inventory now has one owned ItemPoint Potion: `tblAvatarUser`, ItemNum 132400, count 1. All four descriptors (132388/132394/132400/132406) are `fdCharacter=0`, `fdPosition=178`, `fdCanStack=1`, `fdNotDeleteWhenExpired=0`.
+- No matching `EssenItemCollectionDesc` or `UserItemCollectionElements` rows exist for the four ItemNums. Their current debit path needs no Collection point/element cleanup. Relevant Collection, inventory, membership and event-definition tables are InnoDB.
+- Settings: `competitionEventOn=true`, `useCompetitionEvent=34`. Yet there are no `EssenCompetitionEventInfo` definitions for EventType34/PartyTypes148 or 149, and no linked UserCompetitionEventPartyInfo membership rows.
+- This blocks `usp_competitionEvent_addPoint`: its event-scoped membership lookup can `LEAVE main_proc` silently. Do not treat a successful CALL/no SQL exception as a point award.
+- Live `usp_competitionEvent_partyJoin` also selects the join PartyType from `GameDataCompetitionEventInfo` for the requested EventType, then delegates to AfterProcess which reads `EssenCompetitionEventInfo` and inserts UserCompetitionEventPartyInfo. The latest seed diagnostic confirms no EventType34 rows in GameDataCompetitionEventInfo, no SubParty map for 148/149, and no owner membership.
+- Routine signatures now confirmed: `usp_giveItemByUserNum(usernum,pcharacter,position,itemkind,pGiveCount,OUT ret)`; `usp_deleteUserItem(usernum,itemdescnum,Count,deleteAll,OUT retval)`; `usp_competitionEvent_addPoint(userNum,point BIGINT)`. No grant is needed for the current snapshot and no grant was executed.
+- **Next:** run the new READ-ONLY `G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql` to inspect full schema/indexes and existing 34/148/149 rows across Essen and GameData main/subparty tables, including membership rows for the existing Potion owner. Then decide the narrow R188607-only membership/PartyJoin compatibility path. Keep raw1150 capture-only; do not create speculative team totals, rewards, rows or ACK semantics.
+
+## Latest G01 frontier — Atelier 148/149 team-index crosswalk (2026-12-29)
+
+- Focused report: reports/R188607/G01_Atelier_2025_PartyType_TeamIndex_Crosswalk.md; PartyUserInfo report §§23–24.
+- Current Atelier GameRoomUI sets TeamIndex1=148. Client stores it at object+0x3BFC and room-list counts compare both the base and base+1; current room-index pair is therefore 148/149.
+- Type47 PartyType gate independently accepts 148/149; ItemPoint catalogue provides four PartyType148 item rows only. No reason to reject 149 from that omission.
+- Atelier Scenario still says 127/128, the previous LastChaos pair; treat as copied legacy until a direct TeamJoin callback proves it.
+- Server TryLoadExistingParty reads most recent UserCompetitionEventPartyInfo without EventType filter, and LoadPartyOntoAccount overrides login PartyType. Logged 149/0 can still be stale persisted/login data. Do not create EventType34 DB rows yet.
+- Listener false lead closed: callback wrapper reads [CTRLobbyUI+0x2D00] then child+0x30. +0x2D30 stores are separate; 0x14123BD70 is a null cleanup store.
+- Next: resolve same-session PartyType source and EventType34 row contract, then derive member counts/SubPartyType/reward rows; separately finish PartyUserInfo nested row/footer semantics and trace the TeamJoin callback. Do not change serializer/DB until these facts are proven.
+
+
+
+- Focused report: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md` §§21–22.
+- The prior static finding remains: Type9 -> `0x14172C8A0` is the only direct D60+0 root-creation caller found, via `0x141722A27`. Similar inserts target D60+0xD20/+0xD50 or temporary maps.
+- **Correction:** ConditionGroup groups 3691–3699 link to Mission 70–78 and Chaos War contribution-point missions with 2021 time windows. Their Type28 rows are secondary under primary Type27. Do not treat missing primary Type28 as evidence the 2025_atelier Event Map needs root28.
+- Type10/B280/B4B0 uses the separate dispatcher+0x18 relation context; B4B0 builds GroupNum-to-condition links. B8F0 later dispatches op0x15 (21). This is not C8A0/Type9 or D60.
+- **Next:** stop tracing legacy groups 3691–3699. Resume PartyUserInfo nested row/footer semantics (without changing populated serializer until semantics are explicit) and trace only resource/call edges tied to `2025_atelier`. Avoid speculative DB seeds or mapping old 2021 mission rows into new Atelier tables.
+
+
+
+- Focused report: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md` §21.
+- Client executable SHA-256 revalidated: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- D60+0 root creation is statically traced through Type9 -> `0x14172C8A0`; full .text direct-call scan found one direct caller at `0x141722A27`. The other suspicious inserts target D60+0xD20 or D60+0xD50, or local/caller-supplied temporary maps.
+- D050 root miss skips root-specific child traversal, but may still emit operation15 and populate D60+0xD50 for later type16 replay. Do not characterize the path as a total no-op.
+- The current Research ConditionGroup table contains nine fdType28 rows but zero retained primary rows; Type9/C8A0 therefore cannot derive a root28 from this resource. This is static evidence only; installed resource identity, live D60 roots and Atelier UI dependency remain unproven.
+- **Next:** follow Type10 -> B4B0 -> operation9 GroupNum production for groups 3691–3699; verify installed Mission resource identity; separately establish PartyUserInfo nested row/footer semantics before any populated serializer or new DB schema change. Do not seed old 2021 rows or infer that a DB edit can create Client-local D60 state.
+
+## Active execution: G01 — Lobby Event ONLY
+
+> **2026-12-24 timing correction:** LobbyChannelDlgEvent.gui is preloaded during CTRLobbyUI initialization via the main Lobby root's ChannelModeDlgBase anchor (0x14123CA1F → 0x14123CA60 → 0x14122E8C2). The EventChannelBtn mode-2 branch later only shows the cached root. Capture the resolver and child +0x10 during Lobby entry, not just after clicking. Do not confuse ChannelBonusBase with ChannelModeDlgBase. Resolver null is not synonymous with missing file: distinguish provider/read, TRGUIDescFile type, version +0x15C > 6, internal descriptor pointer and non-Dialog branches. Full detail: Frontier §28 / Native Trace §14.
+
+> **2026-12-26 root provenance resolved:** CTRLobbyUI loads `gui\\FrameBase\\Main_Frame.gui` and stores its root at `+0x18` (`0x14123C23F–0x14123C244`); it separately loads `gui\\lobby\\lobby.gui` at `+0xF90` (`0x14123C4F0–0x14123C4F8`). `ChannelModeDlgBase` preload uses the Lobby root, while `SubLobbyFrame/EventChannelBtn` lookup calls `0x1416D72A0` with the Main_Frame root at `0x14123CCCF` and stores result `+0xEC8`. Therefore no `SubLobbyFrame` string in lobby.gui is expected. The missing evidence is the actual `gui/FrameBase/Main_Frame.gui` resource/tree: it is absent from Research, both repos' path history, and this session's Library/workspace; `GameLauncher.zip` is launcher source only. Next: inspect Main_Frame.gui or capture its live child-tree lookup results. Do not repeat RCX identity investigation or infer null. See Frontier §33 / Native Trace §20.
+
+> **2026-12-26 resolver algorithm + control inventory:** `0x1416D72A0` splits path segments on `/` (`0x141D22C68`) and resolves existing child records in order. `0x1416D6C70` rejects a parent with bit `0x100` at `+0x18`, then scans child container `+0x88/+0x98` and exact-compares child name at `+0x60` / length `+0x78`; missing/blocked returns null. `SubLobbyFrame` must be found before `EventChannelBtn` can be examined. The Main_Frame constructor also resolves nine SubLobbyFrame controls, storing EventChannelBtn at `+0xEC8`; full callsite/field inventory is Frontier §34.3. The constructor then attaches `CHANNEL_INFO_DESC_EVENT` to the EventChannelBtn control, and its later mode-2 handler sends Boolean true to `0x1416D4610` for that control. Those are presentation/state uses, not callback-binding proof. Next runtime discriminator: inspect the actual Main_Frame child records and compare `+0xEC8` to the hit-tested ImageButton; do not claim the click registration is solved. See Frontier §34 / Native Trace §21.
+
+> **2026-12-26 selected-control state trace:** EventChannelBtn name branch invokes `0x141244960` at `0x141243015`, which calls `0x1416D4610(false)` for `+0xEC8` at `0x1412449E0`; after mode-2 child show and conditional `0x1410620D0` descriptor load, it calls `0x1416D4610(true)` for the same pointer at `0x141243088` (state byte at control `+0x1FF`, store `0x1416D4620`). This is state behavior after the handler branch is reached, not registration proof. The setter always stores the Boolean at `+0x1FF`, but its vtable `+0x168` parent notification is conditional on `[control+0x1F8] == 2` plus parent/child checks; see Frontier §36 / Native Trace §23. Also distinguish Lobby-root `NpcMatchModeChannelBtn`/`RainbowLeagueBtn` at `+0xEF0/+0xEF8` from the nine Main_Frame SubLobbyFrame controls. See Frontier §35 / Native Trace §22.
+
+> **2026-12-24 TypeID47 gate corrected:** the useCompetitionEvent value is read from the process-wide CNetClientManager singleton at 0x142A9C6E0, member tree +0x93C8. The object is RTTI-confirmed CNetClientManager; GS:0x58/+0x2C is only MSVC static-init guard bookkeeping, not per-thread storage. TypeID47 passes only when imported CRT atoi(value_string)==34 (call 0x1410591A5, IAT 0x141C67320). Exact raw value/provider and the code/resource/packet that populates this manager map remain unknown. Capture the manager pointer, map entry/string, atoi EAX, predicate AL, then factory registry/constructor. Details: Selector Configurable Parameters §9; Frontier §29; Native Trace §§15–16.
+
+> **2026-12-24 ServerSetting producer→consumer link:** R188607 raw193/logical1200 is the initial settings packet. Client handler 0x1406CBC90 clears CNetClientManager+0x93C0 and repopulates it from count:Int32 + key/value strings with UInt16 byte lengths, then sets +0x93D0. This is the exact map read by TypeID47 useCompetitionEvent. Server sends all tblserversettinginfo rows with fdOnlyServerSetting=false before LOGIN_OK/PartyUserInfo, but it does not seed useCompetitionEvent; a missing or server-only DB row leaves the Client key absent/default "0" and fails atoi==34. The deployed row/value is unknown. Raw1201's current builder matches Client parser; WriteAnsiFixed_intSize is misleadingly named but writes a short length. No serialization change. Resume by correlating actual DB row → outgoing raw193 → Client +0x93D0/map/atoi. Details: Selector Parameters §10 / Frontier §30 / Native Trace §17.
+
+> **2026-12-25 setting snapshot / per-login trace:** AgentServer loads settings during Form1.Init and caches raw193 in DBInit.GameServerSetting before LoginTrafficManager starts. ServerSettingManager edits DB/grid only; it does not refresh the runtime holder/cache. Restart AgentServer after changing a row. Added R188607-only log marker TraceR188607Type47ServerSetting immediately before raw193 send; read its Missing/ServerOnly/ClientVisible state, value, fdOnly flag, visible count and packet bytes, then correlate with Client 0x1406CBC90 / +0x93D0 / 0x1410592DA. This log is a startup-snapshot observation, not live DB query or Client receipt. Full detail: Selector Parameters §10.7–10.9 / Frontier §31 / Native Trace §18.
+
+Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system implementation while G01 is active. Their findings remain preserved and are registered under their owning group in `.ai/WORK_REGISTRY.md`.
+
+### G01 task sequence
+
+1. **G01-001 — Event Channel entry and gate**
+   - **Server source-order and provenance milestone:** usp_login.partyType initializes Account.PartyType; a positive latest UserCompetitionEventPartyInfo.fdPartyType overrides it, while no row/lookup error/non-positive persisted value preserves the usp_login value. PartyUserInfo replay is gated on effective Account.PartyType > 0, not row existence. The R188607-only diagnostic records both sources, lookup/row status, applied flag, final value and send decision. PartyUserInfo serializes status, PartyType:Int16, then SubPartyType:Int16; the Client writes PartyType to CNetClientManager+0x9788.
+   - Expanded tools/tests/r188607_type47_gate_source_order_acceptance.js in the manual workflow. In addition to PartyType/usp_login source ordering, PartyUserInfo field order and no forced LOGIN_OK 148/149, it guards the ServerSetting startup snapshot → raw193 producer contract, Client-visible row filter, separate competitionEventOn/useCompetitionEvent keys and the R188607-only diagnostic. The exact test body was exercised against GitHub-read source files through an in-memory V8 fs/path harness and passed; this is not a Node CLI run. GitHub Actions and Windows build were not run.
+   - Parameter source record: reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md.
+   - DB evidence boundary: the supplied main tr_game_db dump is an LFS pointer only; its SQL payload is not available in the repository. The log DB dump does not include the party tables. See reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md §7.
+   - **2026-12-22 TCP enqueue-order follow-through:** successful LOGIN_REQ enters LoginProcess from the ClientConnection ReceiveActor; LOGIN_OK then PartyUserInfo are submitted in call order as Tcp.Write messages to the same connection actor. This confirms Server enqueue order, not Client processing/click timing. See reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md §9.
+   - **2026-12-23 static entry-path correction (full Research tree recheck):** Do not mark the visible `EventChannelBtn` click edge complete. At Research main `9be91d63932e102f3f6e887f44d81dd665279d94`, the recursive 5,560-entry tree has only `gui/lobby/lobby.gui` under `gui/lobby/` (blob `e953f3c82345410055149b2c73b13e2387805e8d`); no companion callback/GUI sidecar exists in that directory. The complete decoded blob still has two ImageButton records, one visual resource occurrence and no readable action/callback token. `script/eventchannellistinfo.txt` blob `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6` confirms `2025Atelier,45,47`. This narrows the checked-in resource boundary only; native registration or a live click-correlated trace is still required. Static disassembly now proves that the `CTRLobbyUI::onButtonClick` exact-name branch for `EventChannelBtn` activates/shows `LobbyChannelDlgEvent.gui` through child-manager mode 2 and invokes the child descriptor loader. This is handler-branch-to-dialog proof, not proof that either serialized visible ImageButton is registered to the handler. Separately, the Research catalogue row `2025Atelier,45,47` and the executable's TypeID47 factory/class/context route are independently proven; the actual child GUI descriptor (including a TypeID47 record), selector-row population and row-click callback linking to TypeID47 are not proven. This supersedes the earlier wording that described catalogue selection → Type47 activation as a proven end-to-end edge. Research `gui/lobby/lobby.gui` has two visible `EventChannelBtn` ImageButton records, but no readable action/callback binding was found. Neither visible button has a proven edge to the native name-match branch, selector population, or the generic `LobbyBtn` callback. Keep EventChannelBtn click → selector unresolved; do not connect it to `GoToPark_169`. See Foundation Audit §2026-12-23 and Control Separation §2026-12-23.
+   - **Still open — exact visible/row event edge:** the primary `CTRLobbyUI` vtable is `0x141EFB498`; slot `+0x28` points to `CTRLobbyUI::onButtonClick` at `0x141242760`. Generic broadcaster `0x140031440` can invoke listener slot `+0x28`, but it is shared Engine fan-out and no evidence shows the relevant listener vector contains this Lobby singleton for the EventChannelBtn control; treat it only as a candidate mechanism, not proof. More importantly, the child selector resource `gui/lobby/LobbyChannelDlgEvent.gui` is absent from the Research tree, so its actual descriptor rows/control identifiers cannot currently be read. Recover that GUI resource or its installed-client equivalent, then identify the registered control and the callback that activates TypeID47. The Type47 class's vtable +0x90 method `0x14016E8F0` dispatches TypeID47 into the active child context; its TypeID47 dispatcher branch `0x141059CD0` finds the registered ID47 object, resolves its associated control/object, writes Lobby state `CTRLobbyUI+0xF40=9`, and stores the TypeID/object back to context +0x20/+0x28. A separate generic callback `0x140D483F0–0x140D486A4` dispatches runtime DWORD `[callbackObject+0x124]` into the same active child context; owner and exact control identity remain unassigned. Neither has yet been tied to a selector row click. `EventBtn1`–`EventBtn5` are excluded: their `0x1410E2F30` name handler belongs to RTTI class `CTRFarmUIEventDlg`, not the Channel selector. `0x1410629C0` is the separate `NpcMatchModeChannelBtn` path. `CTRNetPlayManager::openEventChannel` at `0x14164CF00` has a traced direct caller chain from `CTRLogoIntroUI::onEndIntro` (`0x1412546A0`), not from a proven selector-row callback; do not use it as surrogate proof. Separately capture PartyType resolution/writer, `loadGUI` result and raw2170 command4 from one actual connection. Do not force 148/149 or patch LOGIN_OK. Full evidence: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md` §§9,11–13.
+   - **2026-12-23 native EventChannelBtn → selector-dialog activation (static proof):** `SubLobbyFrame/EventChannelBtn` is resolved at `0x14123CCB4` through `0x1416D72A0` and stored at `CTRLobbyUI+0xEC8`. RTTI identifies the exact-name branch at `0x141242FC8` as `CTRLobbyUI::onButtonClick`; it invokes the child manager at `CTRLobbyUI+0x2C70` with mode 2. The manager's child `+0x10` is loaded through `0x141061BC0` from `gui\\lobby\\LobbyChannelDlgEvent.gui` and the mode-2 path makes its root visible via vtable `+0x8`. Therefore the native handler branch → dedicated Lobby Channel dialog activation is proven. The visible serialized ImageButton → native callback registration edge remains unproven; likewise the selector's row population and row-selection callback remain open. Do not claim the actual visible click or Type47 selection handoff is live-verified. Full trace: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md`.
+   - **2026-12-23 native child TypeID factory / Type47 context route:** Immediately after child GUI activation, EventChannelBtn calls `0x1410620D0` with the active child `CTRLobbyUI+0x2C80` and `EDX=1`. It processes 0x28-byte descriptors, resolves each GUI control name, reads TypeID from the first DWORD and calls factory `0x141059330`. The map at `0x14105950C` maps TypeID47→selector3→`0x14105ACA0`→`CTRWinterChannel2025Dlg` constructor `0x14016BB50`; RTTI confirms direct base `CTREventChannelDlg`. Type47 vtable +0x90 (`0x14016E8F0`) obtains active child context and dispatches ID47 into `0x141059540`; the TypeID47 branch `0x141059CD0` performs control/object resolution, sets Lobby state +0xF40 to 9, and stores ID/object at context +0x20/+0x28. This proves a connected native **descriptor-loader/factory/Type47-context architecture**, but does not prove the missing child GUI actually declares TypeID47 or that a visible selector-row click invokes this method. Exact parameter table and impact are in `R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §8; addresses/caveats in Native Trace §§11–12.
+   - **2026-12-23 evidence-boundary guard:** corrected the Control Separation report's stale summary so it distinguishes native dialog activation, TypeID47 factory capability, and the still-unproven descriptor/row-click edges. Added `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` and a manual-workflow step to prevent future reports from claiming a complete visible click-to-Type47 path without the missing descriptor/callback evidence.
+
+
+   - **Client writer inventory:** manager construction initializes +0x9788 to zero; LOGIN_OK reads UInt16 zero there; successful PartyUserInfo and PartyJoin ACK parsers write PartyType to +0x9788 and SubPartyType to +0x978A. The actual comparator is 0x140D3F510; 0x140D3FFF0 is a separate flag check. Bounds 147/150 come from packed DWORD 0x00960093 at 0x14016BDB6. See `R188607_Type47_Gate_Configurable_Parameters.md` §11.
+   - **Server send tracing:** the R188607-only helper tags login PartyUserInfo, successful PartyJoin ACK, post-join PartyUserInfo, already-joined PartyUserInfo and explicit PartyUserInfo responses with their outgoing PartyType/SubPartyType.
+   - **Still open:** correlate those logs with raw2170 command4 from the same live session and establish the last successful field writer at the actual Type47 activation time. The visible root click-to-selector callback edge is also unresolved; see the correction above. Do not force 148/149 or patch LOGIN_OK.
+   - **2026-12-23 Channel Info raw350 receive/body boundary:** raw1463 `eServer_CHANNEL_INFO_REQ` → logical1811 calls `LobbyHandle.Handle_GetOfficialCompetitionOpenTime`, consumes one Int32 and queues current raw350 `eServer_CHANNEL_INFO_ACK` → logical2055 with Server-only body `[1,0,0,0]`. Client main receive dispatch routes raw350 at `0x1406E4273` to `0x140793E00`; that routine does not read from the supplied packet cursor through `0x1402DF230`, instead operates the pending callback/container at manager `+0x97E8` and invokes callback interface `+0x6618` vtable `+0x21E0`. Thus raw350 receive dispatch is proven, but four body-field semantics/validation and the UI effect are not. Leave the serializer unchanged. Raw1811 `eServer_EVENT_CHANNEL_GET_USER_POINT_REQ` → logical3006 is a different request, intercepted before shared dispatch, with Client ACK raw1277. Never route raw1811 into Channel Info. Full trace: Control Separation report §2026-12-23 raw350 addendum.
+   - **Caller-attribution correction:** the directly traced raw1463 builder `0x1407296B0` has a caller at `0x140D0890F` within helper `0x140D08260`; all three direct wrapper callers (`0x140D07CE2`, `0x140D07E1F`, `0x140D07F5F`) reference the RoyalRumble GUI family, including `Lobby_RoyalRumble_Main.gui`, `Lobby_RoyalRumbleGuide.gui`, `Lobby_RoyalRumbleGuideDlg.gui`, and control `CoopDlgBack`. Its request array is `count=1`, `value[0]=0`; Server currently reads only the count. This is not evidence for EventChannelBtn / LobbyChannelDlgEvent / TypeID47 bootstrap. Keep raw1463/RoyalRumble separate, and leave the Server parser/ACK unchanged until array semantics and raw350 callback consumer are proven.
+   - **2026-12-23 activation discriminator refinement:** For a fresh Type47 root Dialog, the constructor sets root flag bit 0x2 before registry insertion, and its descriptor has no reuse key; the earlier frame/update-order theory is withdrawn. The remaining local gate dependency is PartyType 148/149 and successful `loadGUI` returning a non-null Atelier root (absent later flag-clear evidence). A same-connection/session raw2170 nested command4 proves PartyType passed, `loadGUI` succeeded and activation reached its two-request send stage; absence alone cannot distinguish PartyType rejection from `loadGUI` failure. Correlate `TraceR188607Type47GateWrite`, PartyType source-resolution/PartyUserInfo send, Client `CTRUserInterface::loadGUI` diagnostics and raw2170 command4. Do not change LOGIN_OK reserve fields or force PartyType.
+   - **Lobby selector parameter provenance:** Research `script/content/lobbychanneldlg_init.data` blob `c4468e7333557ed5f56ec0f571aa36c2a8710f5b` contains `NpcMatchMode="0"`; Client reads it via `0x14124AAD0` and stores the returned string at caller object `+0x28`. Meaning remains unknown. `script/eventchannellistinfo.txt` blob `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6` contains `2025Atelier,45,47`; columns are control ID, display order and Event Channel type. Client parser object is loaded into global `0x142B40AD0`; its later virtual methods are used, but GUI row materialization is not assigned. Full field provenance/impact/risk record: `reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md`.
+   - **2026-12-24 command-ID route traced (supersedes the first callback checkpoint):** corrected API registration map: `allocCommandID` implementation `0x1418A9CF0` is registered from `initGameScript` `0x1418ABDEC`; `setCommandID` implementation `0x1418B66F0` is registered from `initGUIScript` `0x1418B85D3`. Both use Boost.Python `scope_setattr_doc` import `0x141C67950`. `0x1418B6731` is only the setCommandID error path; `0x141BD2FE8` is memcmp. `setCommandID(controlId,name)` resolves a GUI control through `CGUIManager` (`0x141702710`, RTTI confirmed), then writes the resolved command ID to control+0x54. `CGUIFrameButton` RTTI/vtable `0x141F61800`, slot+0x78=`0x1416D9780`, can invoke `CCommandManager::fireOnCommand` at `0x1419D20B0`. EventChannelBtn's actual control ID, script call, command target and link to `CTRLobbyUI::onButtonClick` remain open. **Next:** decode the `ImageButton` record/GUI loader → CGUIFrameButton instance/control ID; find `setCommandID` script call; resolve `fireOnCommand` target registration and whether it reaches `CTRLobbyUI`. Full details: `reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md` §§2,6–8.
+   - **2026-12-24 CCommandTarget vs click-listener boundary:** `CTRLobbyUI` automatically registers through `CCommandTarget` constructor `0x1419D1C50` / helper `0x1419D2370` into CCommandManager vector table at manager+0x40 keyed by ID&0x7fff. This table dispatches target slot+0x08; root slot+0x08 `0x141028F40` handles EXIT ID0x385, while EventChannelBtn is primary slot+0x28 `0x141242760`. Default `IntTRUserInterface` slot+0x28 (`0x14002F620`) forwards descriptor DWORD to target slot+0x08; these are separate mechanisms. Direct `0x140031440` caller families were classified as Capture::RenderJobCharacterExt (`0x140030140` RTTI; callsites `0x1400308AD/E9`), geometry notifications (`0x14100DD1A–DD89`), and CTRObjectView layout (`0x1412DBEC0`), not Lobby click dispatch. **Next:** resolve nested `CTRCommonUIBase+0x100` initializer `0x140FC0F20`, then find concrete registration/forwarding for `IUserInterfaceListener+0x10` or primary `CTRLobbyUI*` into a slot+0x28 listener vector. Full evidence/frontier: `R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md` §§8–10.
+   - **2026-12-24 BottomBar/secondary-interface RTTI correction:** nested object `CTRLobbyUI+0x100` created by `0x140FC0F20` is `CTRBottomBarDlg` (COL `0x142660910`, TypeDescriptor `0x14295ED68`), another CCommandTarget-derived subobject, not the Lobby click listener. `CTRLobbyUI` RTTI hierarchy places `IUserInterfaceListener` at +0x10; its secondary vtable slot+0x28 is no-op `0x140029BC0`, while primary slot+0x28 is `onButtonClick` `0x141242760`. Any callback registration must carry the primary root pointer or a proven forwarding adapter. **Next:** trace primary-root/adapter insertion or the post-constructor `CGUIButton+0x208` owner store in root GUI setup `0x14123C0A0–0x14123E3C4`; use `0x1416D72A0` and retained control `+0xEC8` as anchors. Full details: frontier report §11.
+   - **2026-12-24 mouse click dispatch and three downstream routes:** `CGUIManager` `0x141702C30` maps `WM_LBUTTONDOWN 0x201→event2`, `WM_LBUTTONUP 0x202→event3`, and `WM_LBUTTONDBLCLK 0x203→event4`; correct the earlier temporary left-up=4 note (it is event3). Mouse dispatch `0x141703280` calls hit-tested `CGUIButton` slot+0x48 (`0x1416D4740`). Event3 at `0x1416D4B14` revalidates pressed/hit-test state, invokes callback vector +0x1E0 via `0x1416DA030`, sends `(commandID +0x54, controlID +0x50)` to associated `CGUIControl+0x78` via `0x1416D9780`, then invokes optional owner +0x208 with event3 if present. These are three separate downstream mechanisms. The name binder `0x1412480A0` resolves a child by `0x1416D6C70` and appends a callback via `0x1416D9F80`; root uses it for GoBuff/GoEveryDay/GoItemLottery/Close under +0x2E28 and Yes/SkipBtn/TutorialBtn_01 under +0x2E78, not EventChannelBtn. `CGUIControl+0x78` propagates command/control IDs to its own parent if flag0x20; otherwise it invokes CCommandManager `0x1419D20B0` (target slot+0x08), not root onButtonClick slot+0x28. No EventChannelBtn callback vector entry, command ID, or owner assignment is proven. **Next:** decode its ImageButton record/control ID; inspect exact CGUIManager table instance and EventChannelBtn's +0x1E0/+0x54/+0x208; find missing GUI script/resource bindings or a concrete live click observation. Full details: frontier report §§19–21.
+
+   - **2026-12-24 runtime ControlID allocator / CommandID API follow-through (supersedes the prior static-ID decoding step):** Research gui/lobby/lobby.gui has EventChannelBtn ImageButton descriptor first DWORD 0; GUI parser 0x1413E206E passes it to resolver/factory, and ImageButton factory 0x140132B40 allocates a runtime ID from the GUI-manager generation/free-slot path before registration. The static resource therefore cannot supply a numeric ControlID; 0x14440 is geometry. Client setCommandID(controlId,name) API is separately registered from initGUIScript at 0x1418B85D3 (implementation 0x1418B66F0) and writes command ID to control +0x54; allocCommandID is registered separately from initGameScript. No EventChannelBtn call/binding was found in the checked Research snapshot. Command dispatch through associated CGUIControl+0x78 → CCommandManager targets CCommandTarget slot +0x08, not Lobby primary onButtonClick slot +0x28. **Next:** stop deriving a numeric ID from static resource; obtain the loaded EventChannelBtn instance's generated ControlID and actual +0x1E0 callback vector / +0x54 command / +0x208 owner through the installed GUI/script package or a runtime Client observation. Keep all three activation routes separate. Full proof table and provenance: R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md §22.
+
+
+   - **2026-12-24 PC Room owner-route exclusion + complete selector resource-tree check:** the explicit CTRLobbyUI root-init writes found to CGUIButton+0x208 in 0x14123C0A0–0x14123E3C4 assign CTRLobbyUI+0xDD0 to PcRoomOnBtn / PcRoomOffBtn (0x14123DCE5, 0x14123DD5C). RTTI identifies +0xDD0 as CGUIButtonEventNotify; slot-0 handler 0x141240210 checks those exact PC Room control names and does not call primary CTRLobbyUI::onButtonClick. This route is not EventChannelBtn. Correct root initializer is 0x14123B720; 0x14123BC10 is the destructor. Separately, the full Research recursive tree at main 9be91d63932e102f3f6e887f44d81dd665279d94 (5,560 entries; tree 1fd5cfd9d7b65802fa1bd1f4524e26007809ddb1) has no gui/lobby/LobbyChannelDlgEvent.gui; gui/lobby/lobby.gui is the only tracked file under gui/lobby/. lobbychanneldlg_init.data contains only NpcMatchMode=0; the 2025Atelier,45,47 row is catalogue metadata, not the missing custom descriptor. EventChannelRenewal resources select the older 2023_DimensionTryOut family and are not Atelier replacements. **Next:** obtain the installed R188607 selector GUI or runtime-loaded descriptor vector, then correlate the generated EventChannelBtn ControlID with its actual callback/command/owner values and a click. Do not infer any of these from PC Room. See Frontier §§24–25 and Control Separation's 2026-12-24 addendum.
+
+
+   - **2026-12-24 conditional selector-root failure chain:** child root setup calls `0x141061BC0` from `0x14122E8C2`; resolver `0x1413E1CA0` at `0x141061C67` returns the pointer stored to child context `+0x10` at `0x141061C6C`. A null pointer enters `ERR_INIT_USER_INTERFACE` at string VA `0x141CE4118`, passed to generic message UI `0x14136D6B0`. The descriptor loader `0x1410620D0` checks that same +0x10 at `0x141062115` and returns at `0x141062987` before descriptor iteration/factory `0x141059330`. Parent `CTRLobbyUI::onButtonClick` calls it at `0x141243039` then resumes at `0x14124303E` without checking load success. **If** the installed Client resolver returns null, the selector descriptors/TypeID47 object and the Type47 raw2169/raw2170 bootstrap are suppressed for that route even though parent Lobby UI work continues. This is not proof that the installed file is absent or that resolver null means file-not-found; no installed resource package/runtime result is available. See Frontier §26. Next live discriminator: inspect the actual installed selector GUI or capture the resolver result, child-context +0x10 and ERR_INIT_USER_INTERFACE on the same Client click; do not patch Server ACKs for this pre-ACK failure.
+
+
+   - **2026-12-24 selector asset source/provenance closure:** exact path history for gui/lobby/LobbyChannelDlgEvent.gui is zero commits in both Research and Emulator; global file search across all three accessible owner repositories returns zero hits. Legacy TRTH_SERVER_2021 recursive tree (3,119 entries) has no LobbyChannel/EventChannel path and is not a valid R188607 resource substitute. The mounted /mnt/data/r188607 has the unpacked EXE and GameLauncher.zip only; the 78-entry zip is a Launcher bundle, no GUI/resource archive or Game.exe, and its manifest Game.exe hash/size are still placeholder/0. **Blocker:** obtain the installed R188607 resource package or live resolver capture for the same click (0x1413E1CA0 return, child context +0x10, ERR_INIT_USER_INTERFACE). Do not fabricate/borrow a selector GUI or patch Server ACKs before a Type47 object exists. See Frontier §27.
+
+
+2. **G01-002 — Type47 activation / Event page bootstrap**
+    - **2026-12-23 USERPOINT_VER2 / StockExchange separation:** corrected crosswalk raw1127→logical1924 request and raw364→logical1010 ACK. Client raw364 parser 0x140793F60 reads three u32 values, stores (type,total,current) in CGameUserPointManagement, and invokes callback +0x21e8. The generic request builder writes internal identifier1924 plus three u32 values from a UI event-0x193 caller; Server Handle_GetUserPoint reads only the first and calls usp_requestUserPoint. The trailing request fields, deployed procedure contract, and any StockExchange caller requesting MyPoint keys 0x4b1 / 0x4b2 remain unresolved. Keep this distinct from outer2168 / command20. Full record: R188607_StockExchange_Atelier_GUI_Trace.md §§78A–80.
+   - Preserve the traced Type47 path and activation requests: raw2169 ItemCollection inner2/theme23/flag0; raw2170 TR Auction command4.
+   - **2026-12-25 parent-vs-feature bootstrap boundary:** Type47 activation 0x14016CCC0 performs local root/Trading Post/Mission setup and then submits raw2169 Group23 plus raw2170 command4. Their responses initialize CollectionType187 count and Auction state/time respectively; raw2184 command0 is child Mission/Lottery only. No inspected callsite waits for these ACKs to render the parent Type47 page, so none is evidenced as its page-open trigger. Raw2170 stays capture-only because authoritative current Auction phase/deadline/attendance data are missing. See Feature Matrix addendum 2026-12-25 and Control Separation report.
+   - **2026-12-25 Lobby root lookup vs resource resolver separation:** new Frontier §32 records that `SubLobbyFrame` is not in the checked Lobby GUI blob even though native code walks `SubLobbyFrame/EventChannelBtn`. The next static/runtime discriminator is the actual root pointer passed to `0x1416D72A0` and the first/second component lookup results, not another scan for generic EventChannel packets. Do not infer null from a missing resource string; do not confuse this path lookup with the separate `0x1413E1CA0` load of `LobbyChannelDlgEvent.gui`.
+   - **2026-12-24 Type47 local initializer / Trading Post count-source trace:** activation method `0x14016CCC0` calls local Trading Post initializer `0x1401708B0` after the PartyType/root-state gates and before sending raw2169 Group23 and raw2170 command4; it later calls local Mission counter `0x140170690` in the same method. Trading Post config `script/eventchannel/winter2025/atelier_tradingpostdata.data` blob `97ddbc43cd8d4e17364da50ae22e2b26a53d8f38` has 3 TabInfo rows: (Type101, item132291, condition100), (Type102, item0, condition1700), (Type103, item132307, condition100). Native helper maps condition100 to Client inventory count and condition1700 to Client manager `+0x96F0` key2; Type meanings and key2 business source remain unknown. These are local reads, not Server ACK fields. Initializer formats Count1–Count3 against the loaded Type47 root; checked root/Sylinder/TradingPost GUI blobs do not contain those names, but missing controls are skipped. This is an unresolved resource/code mismatch, not proof of a page-open failure. Mission counter separately updates root `MissonCount` from local Mission row states 2/5. Full parameters/risks: `R188607_Atelier_TradingPost_Configurable_Parameters.md`. No ACK/DB implementation is justified from this pass.
+   - **Separate the two Type47 PointGathering configs:** parent Type47 controller loads `EventChannelPPVer2Data.data` through `0x1402289A0` (PGNum87/PuzzleKind37); child Mission page loads `EventChannelDailyMission.data` through `0x140213AD0` (PGNum82/MissionType67/PuzzleKind33). The Mission page constructor callsite is `0x14020FE8B`; do not substitute parent PGNum87 for child Mission PGNum82.
+   - The Mission page initializer sends raw2184 command0/arg0=0. That wire argument does not itself identify PGNum; server-side context resolution remains unproven. See `R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`.
+   - **2026-12-22 capture-route evidence correction:** `ClientConnection.cs` intercepts the seven raw requests only for logged-in R188607 sessions, passes them to the capture handler and returns before shared logical dispatch. That proves receipt/consumption, not which UI control/page originated the request. Corrected the inline comment that had overclaimed UI attribution. No dispatch behavior changed. If any request is part of page bootstrap, its no-ACK capture behavior is a plausible blocker, but page correlation and ACK body remain unproven.
+   - **2026-12-22 CSV provenance cross-check:** compared all 743 active profile table entries with tracked `csv/trgame_unpacked_opcode.csv` (blob `2173d22a6af13dbc1022c03f434129183b844a8d`, 2,457 rows): 742 exact-name entries match raw values with zero mismatches; one documented GetGameOption alias is intentional. Duplicate Library files without `(2)` are a different 2,450-row CSV and must not be used as the R188607 source. Corrected source provenance comment in `R188607OpcodeTable.cs`. See Foundation Audit §2026-12-22 CSV provenance.
+   - **2026-12-22 Client class-family qualification:** executable RTTI strings show legacy `CTREventChannelRenewal*` classes separately from `CCTREventChannelScenarioWinter2025`. Although the seven EVENT_CHANNEL opcode names are in the executable, there is no proven link from any Atelier control to those seven requests. Keep protocol identity confirmed, but Atelier page/control association unproven until action-correlated capture or Client call-chain evidence. See Foundation Audit §2026-12-22 class-family boundary.
+   - **2026-12-22 Client executable cross-check:** supplied `trgame_unpacked(1).exe` (50,590,720 bytes, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) contains all 14 exact EVENT_CHANNEL request/ACK opcode-name strings, plus `SubLobbyFrame/EventChannelBtn`, `CTRNetPlayManager::openEventChannel`, `CTREventChannelLoader::loadFile`, Winter2025 Atelier paths and `CTREventChannelScenarioWinter2025`. This proves symbol/resource presence, not the click call edge. The supplied 20s pcapng is unsuitable for payload evidence (only 443 TCP payload bytes total; 237 one-byte payload segments, no complete game frame established). Next: recover actual parser/serializer call sites from the Client binary and cross-check body contracts. See Foundation Audit §2026-12-22 executable/capture cross-check.
+   - **2026-12-22 opcode/resource crosswalk:** the seven intercepted raw requests (726/799/1070/1227/1579/1797/1811) are named `eServer_EVENT_CHANNEL_*` in the R188607 manifest, logical 3000–3006, with paired ACKs 2036/1007/450/1237/927/748/1277. Raw 1811 is correctly intercepted before shared dispatch; raw 1463 separately maps Channel Info to logical 1811. The `eventchannelrenewal*.data` files select only the older `2023_DimensionTryOut` family, while the verified Atelier room/UI assets are under `winter2025` and `gui3/2025_atelier`; do not conflate the two. See Foundation Audit §2026-12-22 opcode crosswalk.
+   - **2026-12-22 GUI binary re-audit:** Research `gui/lobby/lobby.gui` (blob `e953f3c82345410055149b2c73b13e2387805e8d`, Research main `9be91d63932e102f3f6e887f44d81dd665279d94`) was decoded and scanned. `EventChannelBtn` occurs as ImageButton controls with visual-state properties; `NewImg2025_Atelier` is an Image control. No readable click/command/script/callback property token was found. This does not prove the control is inert; the native callback edge remains unverified. See Foundation Audit §2026-12-22.
+   - **2026-12-22 activation discriminator:** Type47 activation requires two local guards: PartyType 148/149, then the separate UI-root flag predicate at 0x140D3FFF0. A false predicate checks fallback state and may deactivate or return through the epilogue; either way the request pair is suppressed. A same-connection raw2170 command4 capture proves PartyType passed, CTRUserInterface::loadGUI returned a non-null root, the root-state predicate passed and activation reached its send stage; absence alone remains ambiguous. The exact root path, null-return branch and false-predicate fallback are documented in R188607_Type47_Gate_Configurable_Parameters.md §13. Section §14 now confirms that the common geometry helper tests mask 0x100, not the predicate's mask 0x2; two direct .text OR sites set mask 0x2 on UI nodes after rectangle comparisons, but neither is proven to be the Atelier root object. Do not treat the rectangle helper as proof that the root predicate is satisfied. R188607 raw2169/inner2/group23 now has a dedicated Group23→CollectionType187 read adapter; other groups remain on the generic ItemCollection path and the separate inner6 individual claim remains capture-only. TR Auction remains capture-only and can leave Auction state unavailable, but no source proves its missing ACK blanks the entire parent page. MissionBtn raw2184 command0 is child-page bootstrap, not parent Event Channel bootstrap. **2026-12-22 GUI dependency closure:** nine Type47 GUI surfaces were checked against the Research resource tree. Root Lobby's 2025-local assets and two 2024 Nightmare dependencies are present; its unresolved root reference is common gui/Total/1024_BaseFrame02.png, which is not tracked in the Research snapshot. This is not proof it is missing from the installed Client. Mission child dependencies are present except common GUI assets; Auction/SeasonPass retain some legacy gui2 dependencies absent from the snapshot. See R188607_Atelier_Type47_Feature_Request_Matrix.md. Use any available Client-side diagnostic to distinguish: (a) PartyType check rejects before loadGUI, (b) CTRUserInterface::loadGUI failed! after PartyType passed, and (c) root loaded but second predicate false. Raw2170 command4 on the same connection means the flow passed all three stages. Continue tracing the actual root UI binding/load failure and activation response path; do not infer failure from the Research snapshot alone.
+   - **My Atelier Group23 read correction:** R188607 raw2169/inner2/group23/flag0 maps `CollectionGroup=23` to Client-configured `CollectionType=187`; it counts distinct `fdID` CollectionNum values and reuses the existing inner5/status0/value ACK. Invalid user/DB query failures withhold ACK. See configurable-parameter report §§10,12.
+   - **Atelier Category Group21 refresh correction:** R188607 raw2169/inner2/group21/flag0 maps `CollectionGroup=21` to Client-configured `CollectionType=175`; callbacks `OnRecvContentsMileageReceiveReward` and `onRecvMissionGiveRewardOK` issue this post-notification refresh. The new R188607-only handler counts distinct `fdID` values and reuses inner5/status0/value; invalid user/DB query failures withhold ACK. Group21 is not routed through the Group23 adapter or Generic query. See configurable-parameter report §14.
+   - Keep all other ItemCollection groups/themes and profiles on their existing routes.
+
+3. **G01-003 — PointGathering and TR Auction**
+   - **Client parser milestone:** R188607 raw2184 command-0 Mission/Lottery request and command-1 response parser are now traced from the uploaded executable. Command-1's variable record layout and nested Client lookup-key list are documented in `reports/R188607/R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md`. The Server capture adapter logs the proven `0 → 1` response selector but remains fail-closed.
+   - **Config lineage milestone:** Type47's parent PPVer2 loader independently selects PGNum87, while the child Mission page loader selects PGNum82 (MissionType67/PuzzleKind33). PGNum82 Client step rewards map thresholds 10–130 to groups11948–11960. These Client config values do not prove Server progress/claim rows; don't infer PGNum from command0 arg0=0 or hardcode either board in the raw adapter. See `R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`.
+   - **Existing Server data candidate only:** `CompetitionEventHandle.Handle_PointGatheringMyInfo` reads `UserPointGathering(fdPoint, fdAccPoint)` and emits the separate compact `PointGathering_MyInfoAck`. This cannot be substituted for raw2184 command1's status/header/count/variable-row/nested-key response. The source tree has no demonstrated raw2184 data/claim schema; no live DB schema was inspected.
+   - **Mission RewardBtn request milestone:** the linked Atelier Reward dialog's `RewardBtn` emits raw2184 command5 with arg0=Mission page PGNum (from the Mission loader's object field) and arg1=integer property `rewardPoint`. The capture handler now logs both args. Incoming selector5 is structurally status/key/value but has not been proven as this action's ACK; keep expectedResponseCommand=-1. The property semantics, runtime values, reward catalogue and claim transaction remain open. See `R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md` §11.
+   - **Mission row claim request milestone:** row `GetBtn` and `AllGetBtn` use outer raw370, body `[Int32 9, Int32 rowKey]`. AllGetBtn iterates ten rows and sends individual claims only when Client keyed state is 2. Downstream Client success/failure consumers are now located at `0x141726890` / `0x1417269F0`, with wrappers `0x1415EB790` / `0x1415EBFF0`; these are not yet tied to raw629/raw66 receive parsers. Candidate raw370→logical733 and raw629 entries remain outside explicit approval lists; raw66 has no profile-table entry, and raw629/raw66 parser bodies remain unverified. Existing logical733 Server reward handler may lack kind9 `MissionInfo` hydration because ordinary user-mission load excludes kind9; the Type47 page's preceding add/load path is not proven. **Safety follow-through:** `Type47MissionRowClaimR188607Handle` now intercepts logged-in R188607 raw370 requests with first Int32 kind 9 before logical dispatch, captures `[9,rowKey]` and connection/session identity, and returns without ACK/DB mutation. Other raw370 kinds are not captured by this guard. See `R188607_Type47_Mission_GetBtn_Raw370_Contract_Gap.md` §9.
+   - **G01 cross-feature capture correlation:** EventChannelRenewal raw requests, My Atelier inner6, Season Pass GetBtn raw1000 and Stock Exchange raw2168 now log ConnectionId/Session, matching PointGathering raw2184, TR Auction raw2170 and the raw370 kind-9 guard. This is diagnostic correlation only; it does not attribute the legacy EventChannelRenewal family to an Atelier control.
+   - **Still open:** semantic names for command-1 fields and nested keys, authoritative R188607 progress catalogue/data source, per-user persistence, reward semantics, and transaction rules. Other outgoing commands 2/5/7/9 have known request shapes, but their response pairings are not assumed. Keep raw2184 separate from legacy `CompetitionEventHandle.Handle_PointGatheringMyInfo` and its `PointGathering_MyInfoAck` contract.
+   - Client resource and configurable-value inventory: `reports/R188607/R188607_PointGathering_Client_Resource_Crosscheck.md` and `reports/R188607/R188607_PointGathering_Configurable_Parameters.md`.
+   - **Client ACK parser milestone:** TR Auction request 4→ACK5 has the conditional optional Int64 plus `state:Int32` / `time:Int64`; request 6→ACK7 has `count` plus 25-byte records (`type:Int32, take:Byte, bid/item/bidCost/minCost/maxCost:Int32`). Callback/vtable bindings are traced to `OnRecvGetAuctionInfo` and `OnRecvGetAttendanceResult`. ACK9/11/13/15 are status-only. See `R188607_EventChannelRenewal_Bootstrap_Trace.md` §29.
+   - **Join argument milestone:** request cmd12's second Int32 is parsed from the Atelier `BiddingPrice` Edit control; GUI `MaxNumChars=20`; first Int32 remains opaque and the local `+0xE4` comparison value is only an upper-bound candidate. See §30 and `R188607_PointGathering_Configurable_Parameters.md`.
+   - **2026-12-22 resource boundary:** Research `eventchannelauction.data` Entry2 (`SelectIndex="2"`) provides Atelier GUI paths and raw integer JoinWait/Bidding/Break values 5/10/5; the unit is not specified. `eventchannelauctionresult.data` provides GUI paths only. Neither supplies live Auction `state/time` or attendance rows. The independent Server-time protocol and Client synchronized Unix-millisecond clock are now traced; see `R188607_PointGathering_Configurable_Parameters.md` §§11,13 and Bootstrap Trace §31.
+   - **2026-12-23 Client state/time crosswalk:** ACK5 state maps 1=`AuctionStart`, 2=countdown, 3=`BattleState7`, 4=`AuctionResultWait`, 5=`AuctionResultEnd` (unknown fallback=`BattleState7`). State2 `time` is an absolute Unix-epoch-millisecond deadline in the Client's synchronized Server-time Clock. The conditional optional Int64 (status1/6) is also consumed by a timer against that same clock, but its business meaning is unresolved. Server-time request raw762→logical716 is answered by `HandlePingTime` with `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()`; logical ACK1287→raw1926.
+   - **Still open:** authoritative current Auction phase/state and deadline source, phase transition rules, optional Int64 meaning, status-result semantics, attendance source, bid/item/cost semantics, transaction/settlement rules and authoritative R188607 DB structures. Do not derive state/deadline from static timer integers or invent an empty ACK.
+   - Preserve capture-only guards until the data source, business rules and transaction behavior are proven. Keep raw2170 separate from raw2162→logical2170 Thank Offering; future ACKs must use the raw-send transport seam.
+
+4. **G01-004 — My Atelier individual reward**
+   - **Client parser milestone:** inner7 `EVENT_REWARD_ACK` is status Int32, then on success a count Int32 followed by `count` pairs of Int32 values (8 bytes per pair). A one-pair result calls vtable slot `+0x3310`; zero/multiple-pair results call `+0x3318`. The callback pair values are forwarded into Client keyed state, but their business meanings are not proven. See `R188607_Lobby_Event_Control_Separation_Type47.md` §My Atelier EVENT_REWARD_ACK inner7.
+   - **Request contract already traced:** inner6 sends selected-row DWORD from row `+0x80`, second Int32 zero, and flag 1. Selected-row DWORD semantic remains unresolved. Server acceptance test now asserts the argument offsets and trailing sequence-byte frame accounting.
+   - **Group-read status:** CollectionGroup23→CollectionType187 and Atelier Category CollectionGroup21→CollectionType175 use separate R188607-specific read routes, each counting distinct CollectionNum IDs and reusing the Client-verified ACK5 order with DB-failure no-ACK behavior. Deployed DB and live UI refresh remain unverified. **Still open for individual claims:** selected-row argument meaning, authoritative reward rows, atomic claim rules, duplicate protection and inner7 status/error semantics.
+   - Keep current R188607 inner6 capture-only guard fail-closed until evidence supports implementation.
+
+5. **G01-005 — Remaining Lobby Event controls and mission status**
+   - **Season Pass GetBtn protocol milestone:** Client `GetBtn` sends raw outer 1000 with `PassKind:Int32`, constant byte 3, `GroupIndex:Byte`, trailing byte 0. Client expects raw1743 Reward ACK: status, count, 20-byte rows, then one metadata block (two Int32, two bool bytes, two Int64, subCount and 3-byte subrecords). R188607 raw1000 is intercepted before the legacy switch and remains capture-only. The first two Int32s used by the Client's local key/value update are the metadata fields, not the first two fields of each 20-byte reward row. See `R188607_NewSeasonPass_Client_DataAndProtocol.md` §§5,10.
+   - **Season Pass data milestone:** Atelier Kind19/Group1 has Free and Plus reward tracks, 50 levels each; all 100 reward-map entries resolve to Client reward-detail rows. Ticket items are 132379/132380, CompetitionEventType34. Keep raw1000 capture-only until PassKind/GroupIndex runtime mapping, authoritative user state and duplicate-safe claim transaction are proven.
+   - **UpgradeBtn Shop bootstrap milestone:** clicking the Season Pass `UpgradeBtn` builds the selected offer context and calls the generic Shop service. The Client sends raw requests 1689 (Shop Category), 806 (Shop Display List), 677 (User Buy Count List) and 1389 (User Wish List). All four are already mapped/dispatched in R188607 Server source; the wish-list response is only an empty placeholder ACK. Existing handlers were not changed. See `R188607_NewSeasonPass_Client_DataAndProtocol.md` §9.
+   - **Still open:** map the selected Upgrade offer's ItemDesc/ShopDisplayNum to authoritative Shop data; trace the later buy/confirm button to its exact outbound purchase serializer and prove whether it uses `SHOP_BUY_PRODUCTS_TOGETHER_REQ` (or another purchase route); verify Server-side price, currency and inventory transaction semantics. Do not treat UpgradeBtn itself as a purchase or grant.
+   - **SeasonPassBtn UserInfo bootstrap is now traced:** Type47 dispatcher → V2 dialog method `0x1401E4A40` → raw1199 empty-body request; existing Server route 1199→1805 loads UserInfo rows and returns logical1723→raw1330. Parser/serializer body order is aligned for subCount=0. See `R188607_NewSeasonPass_Client_DataAndProtocol.md` §11.
+   - **Still open for Season Pass UserInfo:** verify live DB values for `fdFreeSPRewardLvl` / `fdPlusSPRewardLvl`, because Client normalizes the two response bytes as booleans (`byte==1`); establish whether 3-byte per-row subrecords should be non-empty and where their authoritative state lives. Do not normalize/clamp without live schema/row evidence.
+   - Trace the remaining SeasonPassBtn child actions, ExchangeBtn, CollectionBtn and other feature callbacks from R188607 Client callsites.
+   - **Event Mission Status Client parser milestone (2026-12-23):** Client builder at 0x140703250 sends raw1123 with one Int32 selector 6; raw756 parser at 0x1406CFC4D reads type:Int32, value:Int32, flag:Byte, valueA:Int64, valueB:Int64, stringLength:UInt16, stringBytes and calls CTRNetEventHandler slot252. Callback accepts types 3 and 4–6; type6 has an additional UI-state-gated branch. Raw1625 reads signed Int16 before slot253, but its error meaning is unresolved. The old 27-byte body is the exact fixed minimum for an empty string, not a wrong-size packet; it echoes selector6 as type6 and zeros the remaining fields without authoritative values. R188607 now intercepts raw1123/selector6 before logical205 and withholds that synthetic type6 response/DB lookup. See R188607_OneDayMission_Event_Status_Client_Protocol.md.
+   - **Still open:** semantic names/ranges for all ACK fields, request selector meaning, status/error mapping, authoritative per-user OneDayMission source and any transaction/schedule conditions. The static Client catalogue is not a Server state contract; see R188607_OneDayMission_Event_Status_Configurable_Parameters.md.
+   - Keep OneDayMission Event Status separate from Type47 MissionBtn raw2184 command0 and from Lobby Quest raw1185/1412/1565 until a Client call path proves any relationship.
+   - **Root control follow-through:** MissionBtn → Mission UI initializer raw2184/cmd0/arg0=0 is confirmed; MissionDlg/GetBtn/AllGetBtn child callbacks remain open. LotteryBtn dispatcher branch exists, but root GUI labels it `//LotteryBtn`, so active reachability is unproven. CollectionBtn opens a distinct controller; its query timing/group is not assumed from My Atelier. ExchangeBtn uses generic key `0x4E2A`, while PawnShopBtn uses key22/mode2; keep both separate, and continue resolving their controller/vtable targets and child actions.
+   - Do not conflate Emblem Event List/User Info with Lobby Event.
+
+6. **G01-006 — Integration verification**
+   - Build the exact changed solution/configuration.
+   - Run focused acceptance tests, including the R188607 raw370 kind-9 guard, Group23→CollectionType187 and Group21→CollectionType175 distinct-ID reads / DB-failure no-ACK checks, EventChannelRenewal, PointGathering, TR Auction raw dispatch, TR Auction Server-clock domain and My Atelier inner6 claim isolation checks wired into the manual compatibility workflow.
+   - Test clean server startup and live R188607 path: Lobby → Event Channel → Event page → feature actions.
+   - Record each evidence level; no completion claim without live Client evidence.
+
+## Change boundary
+
+- Production changes are limited to G01-owned Lobby Event handlers, serializers, data access, narrowly required LOGIN_OK integration, and focused tests.
+- Do not change unrelated Type155/Type49/PC Room/MyRoom/Emblem/social/gameplay logic.
+- Do not change shared opcode translation or generic ACK behavior unless an exact G01 packet path proves it necessary and regression tests cover other profiles.
+- Keep ClientProfileId=R188607 behavior isolated from other profiles.
+- Client R188607 is the specification; 2021 DB/server is reference-only.
+
+## Nine-group board
+
+See `.ai/WORK_REGISTRY.md` for the canonical nine groups, scope ownership, exclusions, dependencies and acceptance gates. G01 is the only active implementation queue; G02–G09 remain registered and queued.
+
+   - **2026-12-22 root-bit update trace:** setter 0x14081BE2F is reached from UI-manager routine 0x140ADE1A0; its code walks UI objects and performs rectangle/state checks before setting mask 0x2 at +0x18. This suggests (but does not prove) a frame/update-order dependency for the Type47 second guard. Still open: resolve root virtual +0x110 target and prove whether the exact loaded root is in the manager collection before activation. No Server-side flag patch is justified.
+   - **2026-12-22 root Dialog creation/reuse closure:** Atelier root record parent index=-1, d8=0, d9=1. Parser allocates and zeroes its 0x158 descriptor; initializer/decoder leave descriptor +0x110 zero. Generic factory checks +0x110 before object creation, so this root cannot reuse an existing Dialog. Type2 factory creates a new Dialog; base constructor 0x1416D6820 writes mask 0x2 to object +0x18 at 0x1416D6949 before registry insertion. Concrete Dialog +0x110 is a no-op and +0x40 only initializes the subcontrol. §15 update-order hypothesis is formally withdrawn; the two UI-manager setters relate to other node classes. See gate report §§16–17. Continue with effective PartyType/loadGUI first-gate diagnostics or a separately proven later Dialog-specific clear.
+
+## 2026-12-22 — G01 My Atelier Group23 → CollectionType187 implementation
+
+- Client config `atelier_myateliercollectiondata.data`: `CollectionGroup=23`, `GetRewardIndividual=true`, tab `CollectionType=187`, schedule start `2023-06-01 00:00:00`, end `2027-09-13 06:00:00` (timezone unknown).
+- Client collection catalogue: group row `fdGroup=23,fdType=187`; item list contains 80 `fdType=187` ArtDrawing item rows and only three `fdType=23` Inferno rows. Full provenance and field inventory are recorded in `R188607_PointGathering_Configurable_Parameters.md` §10.
+- Added `MyAtelierGroup23R188607Handle` for only R188607 raw2169 / inner2 / group23 / flag0. It queries owned `fdType=187` rows and queues the existing `PackedItemCollectionValueAck` inner5 response.
+- Inserted this handler before `ItemCollectionR188607Handle` inner6 capture and the generic logical switch. My Atelier individual reward claim remains isolated and capture-only.
+- Added the handler to the explicit AgentServer project compile list, a focused Node acceptance script, and the manual build workflow. No opcode mapping or shared `LobbyHandle` code changed.
+- Verification boundary: GitHub readback/source assertions only. No deployed DB count, local Node execution, GitHub Actions run, Windows Release build, or live R188607 Client validation is claimed.
+
+   - **2026-12-23 Resource selector/config cross-check:** Parent Type47 loader selects PPVer2 `ActiveIndex=3` / PGNum87 / HarvestType386 / PuzzleKind37; Mission child loader independently selects DailyMission `ActiveIndex=6` / PGNum82 / MissionType67 / HarvestType386 / PuzzleKind33. In `essenpointgathering.txt`, PGNum87 is `fdUsing=false` (end `2026-02-11 06:00:00`) while PGNum82 is `fdUsing=true` (end `2026-12-22 07:00:00`). Dates remain raw strings with timezone/boundary unknown. Full selector fields, Research revision/blob SHAs and UI/protocol/DB/gameplay boundaries are in `R188607_PointGathering_Configurable_Parameters.md` §16. This does not prove why the root Event page is blank or map raw2184 arg0=0 to either PGNum.
+
+- **2026-12-23 Feature Matrix / gate parameter consistency:** corrected `R188607_Atelier_Type47_Feature_Request_Matrix.md` so it no longer calls the Type47 check a TeamIndex gate or joins the visible EventChannelBtn click to Type47 activation without the missing child GUI/row callback. The actual gate is the Client `CNetClientManager+0x9788` PartyType comparison (147 < value < 150, accepting 148/149) plus loaded-root predicates; `TeamIndex1=148` is a separate room UI resource field. Refreshed the source revision/blob provenance in `R188607_Type47_Gate_Configurable_Parameters.md` to current Server HEAD `ec4d47c…`.
+
+## 2026-12-25 — G01 source-acceptance execution boundary
+
+The exact bodies of these existing static test scripts were executed through the functions V8 runtime with an in-memory fs/path shim populated only from GitHub-read files at the branch head: r188607_itemcollection_group23_type187_acceptance.js, r188607_tr_auction_raw_dispatch_acceptance.js, r188607_pointgathering_raw_dispatch_acceptance.js, and r188607_event_channel_capture_acceptance.js. All four passed. The corrected Type47 ServerSetting/PartyType acceptance script also passed in the same type of harness. These runs are source-level JavaScript assertion executions, not Node CLI execution, not Actions workflow execution, not a C# build, not a database query, and not a live Client test.
+## 2026-12-25 — G01 acceptance matrix at branch snapshot 4549815dabc9d6d9b956a5aa4106a6edabe9c70c
+
+Eight focused source-acceptance scripts passed against GitHub-read files from the same Branch snapshot:
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — PASS.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — PASS.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — PASS.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — PASS.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — PASS.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — PASS.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — PASS.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — PASS.
+
+Execution method: each exact JavaScript body was invoked in the functions V8 runtime with an in-memory fs/path shim populated by source and report files read from this GitHub branch. This checks the static assertions against one coherent checked-in snapshot. It is not Node CLI execution, not GitHub Actions, not a C# compile/build, not a DB query, and not a live Client test.
+
+Scope covered: Type47 PartyType/ServerSetting source order and cached raw193 producer; Group23→CollectionType187 vs Group21→175 and inner6 claim-route isolation; TR Auction raw2170 request dispatch and server clock domain; PointGathering raw2184 and EventChannelRenewal capture-only routes; selector/native child dialog/factory evidence boundaries; no inferred ACK or configuration value.
+
+Runtime boundary remains open: actual installed R188607 selector GUI/root resolution during Lobby initialization, visible EventChannelBtn callback/row selection, same-session raw193 Client map completion/+0x93D0 and atoi result, deployed DB row/value, and live Event page rendering. No Windows build, Actions run, deployed DB test, or live Client test was performed.
+## 2026-12-25 — G01 root-path frontier and final static acceptance pass at branch snapshot f039f2a189817f5f2de44c7229f41972a8f998dd
+
+### Static acceptance
+All eight G01-focused source acceptance scripts passed against source/report files read from this exact GitHub Branch HEAD:
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Execution method: exact JavaScript bodies were run in the functions V8 runtime using an in-memory `fs/path` shim populated from GitHub-read files at this same HEAD. This is source-level assertion execution only; it is not Node CLI, GitHub Actions, C# compile/build, deployed DB or live Client testing.
+
+### Latest root-resource finding
+- Re-decoded Research `gui/lobby/lobby.gui` (Research main `9be91d63932e102f3f6e887f44d81dd665279d94`, blob `e953f3c82345410055149b2c73b13e2387805e8d`) after whitespace-stripping the base64 payload. The decoded size is 97,865 bytes, matching the Git tree size.
+- The full decoded blob contains two `EventChannelBtn` ImageButton records at byte offsets 2363 and 51103, a third filename substring inside `1024_EventChannelBtn02.png` at 61477, `ChannelModeDlgBase` and `ChannelBonusBase` as separate Frame records, and two distinct `GoToPark_169` ImageButton records at 49733 and 97217. `NewImg2025_Atelier` is a visual Image record.
+- Neither ASCII nor UTF-16LE scanning finds `SubLobbyFrame` / `SubLobby` anywhere in this checked resource. Native code nevertheless asks tree/path resolver `0x1416D72A0` for `SubLobbyFrame/EventChannelBtn` and stores the result at `CTRLobbyUI+0xEC8`. This mismatch raises a root-identity question; it does not establish a null return or absence from the installed Client.
+- The tree/path resolver `0x1416D72A0` is distinct from the child-dialog resource resolver `0x1413E1CA0` for `LobbyChannelDlgEvent.gui`. The next discriminator is actual RCX/root RTTI and the first/second child lookup return values at Lobby initialization. Keep GoToPark_169 separate.
+
+### Verification boundary
+No production C#, opcode mapping, ACK body, SQL/DB row, runtime setting or non-G01 group was changed. No Windows build, Actions run, deployed DB query or live R188607 Client test was performed. Visible ImageButton → native callback, selector row → TypeID47 and Parent Event Page rendering remain unproven.
+### G01-001 — New active frontier after root provenance closure (2026-12-26)
+
+- Root identity is **statically resolved**: CTRLobbyUI+0x18 is the loaded gui\FrameBase\Main_Frame.gui root; CTRLobbyUI+0xF90 is the separately loaded gui\lobby\lobby.gui root.
+- The EventChannelBtn path SubLobbyFrame/EventChannelBtn is walked against Main_Frame at 0x14123CCCF, then stored at +0xEC8. The separate ChannelModeDlgBase anchor and selector child preload use the Lobby root.
+- **Do not** continue asking which root/RCX pointer is passed; the constructor data flow proves it. Do not treat missing SubLobbyFrame in lobby.gui as a mismatch.
+- Research `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` now includes `gui/framebase/main_frame.gui` (Blob `671a7fe8f122eaa86a3746d3dcf5c4f2e6effac0`). However its decoded bytes do not contain `SubLobbyFrame`, `SubLobby` or `EventChannelBtn` in ASCII/UTF-16LE, while native code walks `SubLobbyFrame/EventChannelBtn` against Main_Frame. Treat this as a resource revision/overlay/runtime-tree discrepancy; do not infer null. Capture the installed Main_Frame root and the first/second child lookup results.
+- Selector child descriptor is now found in latest Research: `gui/lobby/lobbychanneldlgevent.gui` has two active `2025Atelier` ImageButton descriptors at byte offsets 19,194 / 33,638; `eventchannellistinfo.txt` maps `2025Atelier,45,47`. This supersedes old descriptor-absent statements. Still open: visible EventChannelBtn click registration, active duplicate selection, row callback→TypeID47 slot/factory, mixed-case path resolution and same-session PartyType/useCompetitionEvent/raw2170 correlation.
+## 2026-12-26 — G01 Main_Frame root provenance closure + current eight-test regression pass
+
+Static Client disassembly resolved the previous root identity question: `CTRLobbyUI+0x18` is the loaded `gui\\FrameBase\\Main_Frame.gui` root; `CTRLobbyUI+0xF90` is the separate `gui\\lobby\\lobby.gui` root. `SubLobbyFrame/EventChannelBtn` is walked against Main_Frame at `0x14123CCCF` and stored at `+0xEC8`; `ChannelModeDlgBase` and the preloaded `LobbyChannelDlgEvent.gui` child use the Lobby root. The absence of SubLobbyFrame from lobby.gui is expected. Main_Frame.gui itself remains unavailable in accessible resources; next obtain that file or capture its runtime child tree. See Frontier §33 / Native NameDispatch Trace §20.
+
+### Regression acceptance at source snapshot `e2c112c4db0c4cb80b78c07c39fe54fccda38fa7`
+
+All eight G01 acceptance scripts passed:
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Execution method: exact JavaScript test bodies were run in the functions V8 runtime with an in-memory `fs/path` shim populated from GitHub-read source files at the same branch HEAD. This is source-level assertion execution only—not Node CLI, GitHub Actions, C# compile/build, deployed DB, runtime Server, or live R188607 Client testing.
+
+Change boundary: no production C#, opcode, ACK serializer, SQL/DB, PartyType, LOGIN_OK or runtime configuration changed. The only code-like file adjustment in this pass was the selector evidence acceptance script; G01 behavior remains unvalidated live.
+## 2026-12-26 — G01 current-frontier regression set (8/8 PASS)
+
+All eight G01-focused acceptance scripts passed at branch source snapshot `ebe45a711577f7ba1e556cb3c864bce7260164c5`:
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Execution method: each exact JavaScript test body was run in the functions V8 runtime with an in-memory `fs/path` shim populated by GitHub-read source/report files from this same branch HEAD. This is static source assertion execution only—not Node CLI, GitHub Actions, C# compile/build, deployed DB, runtime Server, or live R188607 Client testing.
+
+The selector guard now also checks Main_Frame vs Lobby root identity, nine SubLobbyFrame lookup paths, distinct Lobby-root NpcMatchMode/Rainbow controls, EventChannelBtn false/true state writes and the conditional notification boundary. Visible ImageButton callback registration, Main_Frame child lookup result in the installed package, selector row→TypeID47 and live Event page activation remain unverified.
+
+## 2026-12-26 — G01 latest selector-resource frontier (supersedes older absence notes)
+
+- Latest Research `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` now contains `gui/lobby/lobbychanneldlgevent.gui` (Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`), with two active `2025Atelier` ImageButton descriptors at byte offsets 19,194 and 33,638, plus matching catalogue row `2025Atelier,45,47` from Blob `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`.
+- This supersedes the older statement in this file that the actual child selector descriptor/TypeID47 row was absent. Keep the older dated analysis as history; use Frontier §37 and [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](../reports/R188607/R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md) as current evidence.
+- Research also contains `gui/framebase/main_frame.gui` (Blob `671a7fe8f122eaa86a3746d3dcf5c4f2e6effac0`), but the decoded file has no `SubLobbyFrame` / `EventChannelBtn` string despite native lookup against Main_Frame. Do not assume the runtime lookup returns null; obtain the installed package or capture resolver result/tree.
+- **Still open:** visible `EventChannelBtn` ImageButton → `CTRLobbyUI::onButtonClick` registration; which duplicate `2025Atelier` descriptor is actually hit-tested; selected-row callback → TypeID47 factory/slot +0x90; installed provider's path-capitalization behavior; same-session `useCompetitionEvent` setting map, PartyType and raw2170 command4.
+- Keep `GoToPark_169` distinct. Do not change raw opcode maps, generic ACKs, LOGIN_OK or settings to force the page. Existing Group23→CollectionType187 read remains separate; Auction/PointGathering response handlers stay capture-only where contracts are unresolved.
+- The PointGathering parameter report was rechecked: PGNum87 is `2026-02-11 06:00:00` in the source `yyyy-MM-dd HH:mm:ss` string; PGNum82 is a different row ending `2026-12-22 07:00:00`; no timezone or raw2184 arg0→PGNum binding is proven.
+- Current Main_Frame note: the Research file is present but does not serialize the nine `SubLobbyFrame/*` names. Preserve the exact mismatch rather than repeating generic root-identity research.
+
+## 2026-12-26 — G01 catalogue parser frontier
+
+- **Parser correction:** result record 3 (`+0x48`) is string data; records 4 (`+0x60`) and 5 (`+0x78`) independently feed two numeric tree keys. Their producer/meaning is unknown, so neither is mapped to CSV values 45 or 47. Do not claim `EVENT_CHANNEL_TYPE=47` is a numeric tree key. See Frontier §40 and the corrected parser trace.
+- Exact trace: [R188607_EventChannelListInfo_Native_Parser_Trace.md](../reports/R188607/R188607_EventChannelListInfo_Native_Parser_Trace.md), Native Trace §25, selector parameter ledger §11.4.
+- **Refined native result:** parser slot `+0x168` is called by Client routine `0x141622080`, with explicit `onRecvCompetitionEventPointGatheringRankAck` diagnostics; it is not identified as a raw2184 selector. The neighboring TeamPointAck uses a distinct receiver and is mapped raw426/logical1632. Slot `+0xD8` belongs to a separate keyed-tree update routine `0x1416369F0` and remains semantically unassigned. See [Raw2184 Deep Dive §14](../reports/R188607/R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md).
+- **Next:** trace the producer/caller of the +0xD8 16-byte keyed-tree update to identify its data domain; trace display-order field `45` consumer and first capture `2025Atelier` → active GUI descriptor; then close selected-row callback → TypeID47 slot `+0x90`. Keep RankAck-labelled callback and legacy TeamPoint raw426/logical1632 pair outside raw2184 unless a direct dispatch edge proves otherwise.
+
+## 2026-12-26 — G01 parser field-mapping correction
+
+- **Parser correction:** result record 3 (`+0x48`) is string data; records 4 (`+0x60`) and 5 (`+0x78`) independently feed two numeric tree keys. Their producer/meaning is unknown, so neither is mapped to CSV values 45 or 47. Do not claim `EVENT_CHANNEL_TYPE=47` is a numeric tree key. See Frontier §40 and the corrected parser trace.
+
+
+## 2026-12-26 — G01 parser post-matcher vector and corrected key boundary
+
+- Updated [R188607_EventChannelListInfo_Native_Parser_Trace.md](../reports/R188607/R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–6, Native NameDispatch Trace §25, selector parameter ledger §11.4 and selector descriptor cross-check §8 to withdraw the unsupported “capture group 3 → atoi → TypeID47 tree key” conclusion.
+- Exact R188607 EXE: parser `0x141057C20` uses input regex `(.+?),(.+?),(.+?)`, then invokes helpers `0x14008F9B0`, `0x1400D7BB0` and `0x14008F300` before counting the downstream 0x18-byte record vector at `0x141058039`. The downstream indices cannot be equated with regex capture indices without tracing those helper transformations.
+- Result index 3 (`+0x48`), conditional on count > 3, is string-copied/appended. Result index 4 (`+0x60`), conditional on count > 4, feeds the first tree key via `atoi` call instruction `0x141058248`. Result index 5 (`+0x78`), conditional on count > 5, feeds a second tree key via `atoi` at `0x14105858C`. The exact producer/meaning of records 3–5 and mapping to CSV columns remain unproven.
+- For `2025Atelier,45,47`, the header still defines field 3 as `EVENT_CHANNEL_TYPE`, but its text `47` is not proven to be either numeric key. Independent TypeID47 factory support remains a separate confirmed fact. No Server opcode/ACK/PartyType/LOGIN_OK/DB change is justified.
+- **Next G01 trace:** resolve the producer/descriptor conversion chain into the downstream 0x18-byte vector and the source of records 4/5; trace the consumer of order `45`; trace the first-field `2025Atelier` binding to one runtime selector descriptor; then close selected-row callback → TypeID47 vtable slot `+0x90`. Keep duplicate choice, installed path resolution and the visible EventChannelBtn callback as independent open edges.
+- This is static Client binary analysis/documentation only. No C# build, Server runtime, DB runtime or live Client click test was performed.
+
+
+## 2026-12-26 — G01 match-result index mapping confirmed
+
+Supersedes the previous provisional note that capture-to-tree mapping remained unproven. Helper `0x14008EBB0` adds 2 to a logical regex result index; matcher `0x1400D7BB0` requests logical result0 and compares begin/end with the whole line. Absolute slot2 is full match; slots3/4/5 are capture groups1/2/3.
+
+For `2025Atelier,45,47`: group1 is control name `2025Atelier`; group2 `45` feeds the first native tree; group3 `47` feeds the second native tree. Source header names field3 `EVENT_CHANNEL_TYPE`. Resource key47 is not raw opcode47, PartyType148/149 or TeamIndex1=148.
+
+**Next G01 task:** trace both native-tree lookup consumers; bind `2025Atelier` to one of the duplicate active GUI descriptors; follow selected-row callback to TypeID47 factory/vtable slot `+0x90`. Continue separately with visible EventChannelBtn callback registration and installed resource resolution. No opcode/ACK/DB/LOGIN_OK change; no build or live Client test.
+
+
+## 2026-12-26 — G01 vector consumer and selected-name producer frontier
+
+The EventChannelListInfo capture mapping and parser storage are resolved (parser trace §§3–7; Frontier §41). The current native route is now:
+
+- Parser sorts rows by order using a temporary stack RB tree, then flattens {TypeID, control-name} records (0x28-byte stride) into catalogue vector +0x40/+0x48.
+- Persistent TypeID RB tree is separately rooted at catalogue +0x58; do not confuse it with the temporary order tree or the child name association map.
+- EventChannelBtn handler calls builder 0x1410620D0 at 0x141243039 with child context [CTRLobbyUI+0x2C80], EDX=1.
+- Builder checks child root +0x10, iterates the sorted vector, resolves each control name through 0x1416D6E10, applies pre-factory 0x141058C50, calls TypeID factory 0x141059330, and inserts a name-keyed child-context association via 0x141063960 (call 0x14106235F).
+- Builder's second phase matches child selected-name state +0x40 against the name map, copies {TypeID, control, name} to child context +0x30, calls TypeID dispatcher 0x141059540, and on AL=1 invokes control setter 0x1416D4610(true) and stores selected TypeID/control at +0x30/+0x38.
+
+**New active task:** trace the full xref/write set for child-context selected-name string +0x40, from first assignment through reads in 0x1410620D0. Identify the concrete GUI event/command handler that writes it and connect its source ControlID/descriptor to 2025Atelier. Do not call 0x141063960 map insertion a callback or 0x141059540 the mouse callback. Keep these separate: (1) EventChannelBtn visible input registration, (2) selector row selection event registration, (3) name→TypeID/control association, (4) TypeID dispatcher, (5) installed resource path/runtime result. Duplicate descriptor selection and installed resource resolution remain open. No Server opcode/ACK/DB change; no live Client test or build was performed.
+
+
+## 2026-12-27 — G01 selector-row native route advanced
+
+- **New static route:** primary `CTRLobbyUI::onButtonClick` has a dynamic `Event_` prefix branch. It checks the first six bytes, strips the prefix, and calls `0x1410629C0` with the remaining name and child context `[CTRLobbyUI+0x2C80]` (root callsite `0x14124322C`).
+- **Shared selection helper:** `0x1410629C0` looks up the suffix in child-context map `+0x20`, extracts TypeID and GUI control, calls `0x141059540`, then on success activates the selected control and stores TypeID/control at `+0x30/+0x38`.
+- **Second candidate:** RTTI `.?AVCTREventModeChannelUI@@` is confirmed from COL `0x142666370`; its vtable slot `+0x28` is `0x141062F10`, which resolves a GUI object's name at `+0x60` and passes it to the same helper.
+- **Important correction:** the selection helper clears context string `+0x40`; it does not write the incoming name there. Do not keep treating the +0x40 writer as the sole selector-row route.
+- **Next:** trace the producer/registration that turns descriptor `2025Atelier` into the root callback identifier `Event_2025Atelier`, or proves the CTREventModeChannelUI slot+0x28 callback is attached to the row. Then distinguish the two duplicate descriptors using the installed GUI/resource path. Keep visible EventChannelBtn parent registration separate.
+- **Evidence:** exact Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8dff4382358b241713057a4`; detailed addresses and proof table in Frontier §44. Static analysis only; no server source/protocol/DB/config change, no build, no live Client click test.
+
+
+## 2026-12-27 — G01 selector-name static binary regression test
+
+- Added `tools/tests/r188607_event_selector_name_dispatch_acceptance.js`.
+- It accepts a path to the Client EXE, parses PE32+ sections, verifies the exact SHA-256, then checks the Event_ prefix/suffix dispatch, child name-map TypeID/control offsets, TypeID dispatcher/control-state calls, and CTREventModeChannelUI RTTI/vtable edge.
+- Executed locally with Node.js against the Library binary: **PASS, 29 checks**.
+- Scope is static binary evidence only; no live click, Server build or integration test.
+
+
+## 2026-12-27 — G01 CTREventModeChannelUI resource-load edge
+
+- Parent object-creation callsite `0x14122E845` installs vtable `0x141ED54B0` on a newly initialized CTREventModeChannelUI child object and stores it at parent `+0x10`.
+- Parent then calls `0x141061BC0` at `0x14122E8C2`.
+- The loader references `gui\\lobby\\LobbyChannelDlgEvent.gui` at VA `0x141ED5480`.
+- This proves static parent→child instance→resource-load path; installed-package resolver result and duplicate descriptor runtime choice remain open.
+- Static test `tools/tests/r188607_event_selector_name_dispatch_acceptance.js` now contains 34 checks and passed locally against the SHA-verified binary.
+
+## 2026-12-27 — Selector parameter ledger synchronized with native callback trace
+
+Updated `R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §11.3 and added §11.6. It now records the proven `Event_` suffix route and CTREventModeChannelUI convergence, while preserving the unresolved `2025Atelier` descriptor→callback registration and duplicate-choice boundaries. No tunable value, schedule or Server setting was found or changed.
+
+
+## 2026-12-27 — G01 root/child GUI resource crosswalk
+
+Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` contains:
+- `gui/lobby/lobby.gui` Blob `e953f3c82345410055149b2c73b13e2387805e8d`: two `ImageButton / EventChannelBtn` records at name offsets 2,363 and 51,103.
+- `gui/lobby/lobbychanneldlgevent.gui` Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`: two `ImageButton / 2025Atelier` records at offsets 19,207 and 33,651.
+
+The third root literal at 61,477 is only the sprite filename `1024_EventChannelBtn02.png`. The resources close the previous missing-resource evidence gap but not duplicate selection, installed package identity, native pointer-to-record correlation or callback registration.
+
+Next: correlate the instantiated control pointers with the exact listener-vector insertion/registration path for `CTRLobbyUI`; separately trace the CTREventModeChannelUI callback binding for the selector row. Do not assume either duplicate is active from file order. Static resource test: `tools/tests/r188607_lobby_eventchannel_resource_acceptance.js`.
+
+
+## 2026-12-27 — G01 next frontier: listener-vector insertion and PPVer2 parser
+
+New proven root path: CTRLobbyUI's `onButtonClick` is vtable slot `+0x28`; generic broadcaster `0x140031440` dispatches listener slot `+0x28`; control lookup resolves `SubLobbyFrame/EventChannelBtn` and stores the pointer at `+0xEC8`. The EventChannelBtn handler opens the selector through `0x14122EA70` mode 2 and `0x1410620D0` mode 1, except when `[this+0xF40] == 9`.
+
+Next, trace the exact writer that inserts CTRLobbyUI into the EventChannelBtn control's listener vector and CTREventModeChannelUI into the 2025Atelier row's listener vector. The broadcaster vector is at `+0x170/+0x178`; it invokes slot `+0x28`. Then trace the PPVer2 parser's use of `ActiveIndex="3"` and the TypeID47 page resource resolver. Do not infer the meaning of state 9 or change settings. Keep duplicate descriptors and installed package resolution open until proven.
+
+
+## 2026-12-27 — G01 PPVer2 parser closed; resume callback binding
+
+Completed this increment:
+- Proved native CTREventChannel_PPVer2MainDlg parser 0x1402289A0 loads EventChannelPPVer2Data.data, reads ActiveIndex string "3", selects record "3", and stores GuiPrefix/HarvestType/PuzzleKind/PGNum at +0xB8/+0xD8/+0xDC/+0xE0.
+- Proved PGNum87 filters fdPGNum in EssenPointGathering_StepReward.txt and selects 11 rows (point 50–600; reward groups 12345–12355).
+- Proved the LotteryBtn name branch reaches PPVer2 method 0x1402248C0, which builds ItemLotteryLvBtnDlg.gui and ItemLotteryBase.gui paths from GuiPrefix. Matching Research resources are present.
+- Added a dedicated PPVer2 configurable-parameter report and static acceptance test.
+
+Next G01 task (do not repeat the completed parser work):
+1. Trace the exact writer/registration call that inserts CTRLobbyUI into the EventChannelBtn listener vector.
+2. Trace the exact writer/registration call that inserts CTREventModeChannelUI into the 2025Atelier row listener vector.
+3. Reconcile Main_Frame root resource (which lacks serialized SubLobbyFrame/EventChannelBtn names) with the runtime attachment/lookup path; do not assume the missing node is present in that file.
+4. Close the visible selector-row click -> TypeID47 slot +0x90 -> selected-row handoff.
+5. Keep the Research LobbyChannelDlgEvent GUI file present in the evidence model; the remaining gap is the precise descriptor/callback mapping, not file existence.
+
+No Server/DB/opcode/ACK/config implementation changes are authorized from this evidence alone.
+
+
+## 2026-12-27 — G01 callback-container separation; resume at +0x460 owner
+
+The latest native pass resolved a structural distinction, not the EventChannelBtn registration itself:
+
+- Generic input dispatch at 0x14100DD1A / 0x14100DD3F / 0x14100DD64 / 0x14100DD89 passes each selected child control's +0x460 event-source subobject to broadcaster 0x140031440.
+- Broadcaster 0x140031440 reads listener vector +0x170/+0x178 and invokes virtual slot +0x28. The sibling broadcaster 0x140031B04 reads the same vector but invokes slot +0x10; neither function appends listeners.
+- Named-control callbacks use a different CGUIControl vector at +0x1E0/+0x1E8/+0x1F0, with 0x40-byte records. Helper 0x1412480A0 -> 0x1416D9F80 appends; dispatcher 0x1416DA030 invokes slot +0x10 on the stored callable.
+- CTRLobbyUI named bindings found in the inspected registration batch are GoBuff, GoEveryDay, GoItemLottery, Close, SkipBtn and TutorialBtn_01. EventChannelBtn was not in that batch, which is bounded absence only.
+
+Resume by identifying the constructor/vtable for the actual CGUIControl+0x460 event-source subobject, then trace the writer that mutates its +0x170/+0x178 vector. Keep that independent from the named-control +0x1E0 list. After the add writer is proven, resolve both EventChannelBtn and selector-row (2025Atelier) listener registrations. See Frontier §46.
+
+No Server/DB/opcode/ACK/config implementation changes are justified by this finding.
+
+
+## 2026-12-28 — G01 CommandTarget route supersedes event-source-only click hypothesis
+
+The primary Lobby button callback route is now traced through the CGUIButton command proxy, rather than assuming the `CGUIControl+0x460` notifier vector must contain CTRLobbyUI:
+
+- CTRLobbyUI ctor chain: `0x14123B762 → 0x141025540 → 0x1413E09B0 → 0x1419D1C50`, establishing CCommandTarget inheritance.
+- CCommandTarget generates a generation/slot ID, stores it at target+8, and registers its pointer in CCommandManager+0x40 via `0x1419D2370`.
+- CGUIButton proxy `0x1416ECA40` reads button+0x208, validates it against Manager+0x18, resolves Manager+0x40 pointer and invokes target vtable+0x28. It passes GUIControlID and CCommandID separately.
+- Generic factory `0x14002E520` copies intermediate descriptor+8 → button+0x208, while descriptor+0x10 is separately registered as GUIControlID.
+- CTRLobbyUI virtual callback resolves its GUIControlID to a name and compares against EventChannelBtn at `0x141242FCC`; its matching branch invokes selector builder `0x1410620D0` at `0x141243039`, except when Lobby state+0xF40 equals 9.
+- allocCommandID/setCommandID use a CCommandManager name tree at +0x78 with a separate +0x88 counter. The equivalence of this tree's node+0x40 value to generation-tagged CTarget IDs has **not** been proven.
+
+**Next exact target (do not return to generic listener-vector hunting as the only theory):** trace the intermediate ImageButton descriptor producer and its +8/+0x10 field origins; trace the caller/writers of allocCommandID/setCommandID and prove the ID-domain bridge; then bind the actual target/control IDs to the two EventChannelBtn records and separately to the 2025Atelier row.
+
+Research root resource remains blob `e953f3c82345410055149b2c73b13e2387805e8d`, two EventChannelBtn descriptors at name offsets 2,363/51,103. Neither duplicate's runtime identity or IDs are proven. Static acceptance: `node tools/tests/r188607_commandtarget_button_dispatch_acceptance.js /path/to/trgame_unpacked.exe` → PASS 67 checks. No live click, Windows build, Server, opcode, ACK, DB or configuration changes.
+
+
+## 2026-12-28 — G01 CCommandID-to-CTarget subscription bridge resolved
+
+A correction/refinement to the previous “ID-domain bridge unproven” item:
+- CCommandManager+0x78 remains the name-to-CCommandID tree used by allocCommandID/setCommandID.
+- CCommandManager+0x58 is a separate dispatch tree keyed by CCommandID. Writer 0x1419D1D70 appends the subscriber's generated CTarget ID (from target+8) to the matched command node's recipient vector at node data+0x28.
+- Dispatcher 0x1419D20B0, called from GUIButton fallback 0x1416D9780, uses the incoming CCommandID to find that vector, validates each generation-tagged recipient through Manager+0x18/+0x40 and calls recipient vtable slot+0x08.
+- Direct GUIButton target dispatch remains a separate path: button+0x208 validates as a CTarget ID and calls target vtable+0x28.
+
+The IDs are not numerically identical; the subscription tree bridges them. What remains open for G01 is which path EventChannelBtn uses and the exact +0x08/+0x10 intermediate descriptor values, control instance and duplicate selection. See Frontier §48.
+
+Next: trace serialized GUI to intermediate descriptor to button+0x208 for EventChannelBtn, preserving the distinction between direct CTarget ID and named CCommandID fallback; then close the corresponding 2025Atelier row callback independently. No Server/DB/opcode/ACK/config changes.
+
+
+## 2026-12-28 — G01 GUI factory field-source correction; context+0x08 is the next owner proof
+
+The new 0x14002E520 disassembly narrows the factory input:
+- The newly created GUI control returns with its generated GUIControlID at control+0x50. The factory reads it at 0x14002E927, writes it into context+0x10 at 0x14002E92A, then registers that output with GUI Control Manager.
+- The factory separately reads the pre-existing context+0x08 at 0x14002E95C and copies it to CGUIButton+0x208 at 0x14002E95F.
+- Therefore context+0x10 is an output from the created control, not a serialized raw GUIControlID. Do not continue looking for context+0x10 in the GUI resource record.
+- Because CTRLobbyUI inherits CCommandTarget and CTarget ctor stores its generated ID at object+8, context+0x08 could be the owning UI's CTarget ID when this UI-load callback runs on CTRLobbyUI. This is a strong candidate direct-dispatch explanation, but the exact dynamic owner context for gui/lobby/lobby.gui is not yet proven.
+- The factory calls context virtual slot+0x90 at 0x14002E57F; for CTRLobbyUI that vtable slot resolves to 0x141246C30, while the CTRUserInterface base slot resolves to 0x1413E1AB0. Continue by resolving the exact dynamic owner/call path, then bind context+8 to the two EventChannelBtn records.
+
+Static test: node tools/tests/r188607_commandtarget_button_dispatch_acceptance.js <R188607-client.exe> → PASS 107 checks. No live Client click or Server/DB/protocol/config changes.
+
+
+## 2026-12-28 — G01 next proof: identify ImageButton factory callback owner
+
+Frontier §50 supersedes any inference that the resolver's first argument is the UI owner:
+- CTRLobbyUI constructor 0x14123C0A0 passes a local ControlID holder to resolver 0x1413E1CA0 for both Main_Frame and Lobby roots; Lobby's holder is read from Main_Frame root+0x50.
+- Resolver 0x1413E1CA0 forwards that holder/path/output to 0x1416EBC10. This argument is distinct from the generic factory callback's RCX/`this`.
+- Factory 0x14002E520 invokes its incoming object's virtual slot+0x90; it copies context+0x08 to button+0x208 and writes generated control+0x50 to context+0x10.
+- New test `tools/tests/r188607_gui_factory_context_owner_boundary_acceptance.js` passes 21 checks against exact Client SHA.
+
+Next actions:
+1. Trace registration and dispatch of the ImageButton factory callback 0x14002E520 to identify its actual RCX owner for Lobby.
+2. Resolve the owner's vtable/constructor and the meaning of owner+0x08; do not assume CTarget ID until proven.
+3. Bind the value to both EventChannelBtn ImageButton records and resolve duplicate selection.
+4. Continue 2025Atelier row → CTREventModeChannelUI → TypeID47 independently; do not conflate it with the Lobby button route.
+
+
+## 2026-12-28 — G01 Event Page root-cause priority and Type47 raw193 fallback
+
+**Active priority remains G01-001 → G01-002.** Do not restart general GUI factory/descriptor research. Diagnose the first failure boundary in the real Type47 activation chain.
+
+### New source-level defect addressed
+- Client R188607 Type47 reads Client-visible setting key useCompetitionEvent from the settings map rooted at CNetClientManager+0x93C8 and requires atoi(value_string)==34.
+- Server raw193/logical1200 is built from only rows with fdOnlyServerSetting=false. Before this change, ServerSettingHolder had no missing-key default for useCompetitionEvent; competitionEventOn=true is a separate Server-only boolean and does not satisfy this Client gate.
+- Added a runtime-only default useCompetitionEvent=34 only for selected ClientProfileId=R188607 and only when no matching key exists in the loaded DB settings. It is Client-visible and is added before raw193 packet construction and LoadDBInfo.
+- The fallback is memory-only, not inserted into the shared settings table, to avoid leaking an R188607 value into a later R187237 runtime. Existing row value and fdOnlyServerSetting are preserved exactly.
+- No PartyType, LOGIN_OK field, shared opcode map, generic ACK, DB row, or other profile behavior was changed.
+- Details and configurable parameter record: reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md §20 and reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md §9.
+
+### Regression and evidence
+- Updated tools/tests/r188607_type47_gate_source_order_acceptance.js.
+- Executed the exact test body in Functions V8 using GitHub-read source/report files from one branch snapshot: PASS, source-level JavaScript assertions.
+- Not performed: Node CLI, GitHub Actions, Windows C# build, DB runtime query, AgentServer runtime, raw193 Client receive capture, or live R188607 test.
+
+### Next actions — stay on Event Page failure path
+1. Capture one R188607 login session and inspect TraceR188607Type47ServerSetting (state/value/visibility), R188607 Type47 PartyType resolution, and PartyUserInfo send diagnostic.
+2. Confirm the Client receives/parses raw193 and map value is 34; Server enqueue/log alone is not Client receipt proof.
+3. Confirm the final Client CNetClientManager+0x9788 value is 148 or 149 immediately before Type47 activation; do not force either value.
+4. Determine whether activation emits raw2169 inner2/theme23 and raw2170 command4.
+5. If activation emits both, close the raw2170 command4 response/parser contract and any other response that directly blocks the visible Event Page. raw2169 Group23→CollectionType187 already has a Server response path. raw2170 remains capture-only; do not fabricate ACK.
+6. If one of the gates fails, fix its actual data path and regression coverage before proceeding. If both pass and requests emit, do not spend time on unrelated GUI factory owner questions.
+7. Keep PointGathering raw2184 separate and defer independent auction/mission subfeatures until the Event Page main surface renders.
+
+Remember: the exact deployed DB setting and live Client map/PartyType values remain unknown. The missing-key branch defect is fixed in source, but root cause in the user's running instance is still conditional on runtime evidence.
+
+
+## 2026-12-28 — G01 follow-up: source-aware raw193 diagnostics and Atelier root-resource closure
+
+### New implementation/acceptance
+- ServerSettingHolder now exposes R188607UseCompetitionEventRuntimeDefaultApplied. It resets false on each settings load and becomes true only if the R188607-only missing-key helper actually adds the in-memory Client-visible useCompetitionEvent=34 entry.
+- LoginTrafficManager now includes source=R188607RuntimeDefault or source=DatabaseRow in TraceR188607Type47ServerSetting. This makes the post-fallback startup snapshot distinguishable; state/value/fdOnlyServerSetting remain in the same-session log.
+- Updated tools/tests/r188607_type47_gate_source_order_acceptance.js to assert reset/application/provenance and the exact source field.
+- Exact acceptance test body executed in Functions V8 from one GitHub-read source snapshot: PASS (source-level assertion only). No Node CLI, C# build, Actions, DB or live Client run.
+
+### New Client Resource closure
+- Research main revision b3d8e191e06aadc5932c1b74cd3066180571bceb (complete recursive tree, 14,745 entries) contains gui3/2025_atelier/lobby/2025_atelier_lobby.gui and all 31 file-reference occurrences in that root resolve to tracked files.
+- Root GUI includes the expected Event lobby controls including MissionBtn, CollectionBtn, SeasonPassBtn, ExchangeBtn, AuctionAdmitBtn, AuctionResultBtn and LotteryBtn.
+- Both nested SubDlgRoute GUI resources and all six 2025 Atelier image assets are present; gui/total/1024_baseframe02.png is also present. This supersedes the older §13 note that BaseFrame was absent in Research.
+- Status: reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md §21.
+
+### Root-cause interpretation and active next step
+- No new evidence supports a missing root GUI/reference asset in the current Research snapshot. This is not proof of installed CPK parity or runtime load success.
+- The ordinary Dialog constructor sets Type47 root bit 0x2 before registry insertion; do not modify the generic factory or patch this bit without direct runtime proof of a later clear.
+- Parent Event page render has not been tied to an ACK from raw2169 Group23, raw2170 command4, or child raw2184. Do not invent ACKs to make the parent visible.
+- The unresolved first gate is now the effective PartyType at activation (Client +0x9788 accepts 148/149), with actual Client loadGUI return also to be checked. Login source reads usp_login.partyType using GetShort; a positive latest UserCompetitionEventPartyInfo.fdPartyType overrides it. Missing/failed/non-positive DB override preserves usp_login.partyType.
+- Next single-session evidence: TraceR188607Type47ServerSetting including source; PartyType resolution and send logs; Client loadGUI failure (if any); raw2170 command4 capture. A command4 capture proves both local activation guards passed. No command4 capture alone remains ambiguous.
+- Auction ACK5 body shape is documented but authoritative schedule/phase/deadline source is absent. Keep raw2170 capture-only.
+
+
+## 2026-12-28 — G01 final source-acceptance matrix at HEAD e167cfa
+
+All eight G01-focused source-acceptance scripts passed against GitHub-read dependencies from one coherent branch snapshot, HEAD `e167cfa664cd24e219a1f41e9d4b5a6d82c269e1`:
+
+1. `r188607_type47_gate_source_order_acceptance.js` — PASS.
+2. `r188607_itemcollection_group23_type187_acceptance.js` — PASS.
+3. `r188607_tr_auction_raw_dispatch_acceptance.js` — PASS.
+4. `r188607_event_channel_capture_acceptance.js` — PASS.
+5. `r188607_eventchannelbtn_selector_evidence_acceptance.js` — PASS.
+6. `r188607_pointgathering_raw_dispatch_acceptance.js` — PASS.
+7. `r188607_myatelier_itemcollection_reward_capture_acceptance.js` — PASS.
+8. `r188607_tr_auction_server_clock_domain_acceptance.js` — PASS.
+
+Execution method: exact test bodies evaluated in Functions V8 with an in-memory filesystem shim populated by GitHub-read source/report dependencies from the same HEAD. This is static source/report assertion testing only—not Node CLI, Actions, C# Build, DB Runtime, Server Runtime or Live Client.
+
+**Active next step remains runtime evidence, not broad RE:** obtain one session correlated across raw193 source/value/visibility, effective PartyType and PartyUserInfo send, Client loadGUI result if logged, and raw2170 command4. Keep parent page rendering separate from feature-data ACKs. Do not invent parent-page ACKs, hardcode PartyType, or patch the Dialog factory.
+
+
+## 2026-12-28 — Direction-separated Client mapping runtime is wired
+
+- AgentServer RX/TX resolvers now read the selected Client directory through ClientOpcodeMappingCatalog; hard-coded R187237/R188607 branches have been removed from both resolver factories. The no-profile overloads remain only as obsolete fail-fast methods, so no implicit R187237 default is possible.
+- AgentServer boot validates the selected Client's four Agent map files, loads/snapshots them, and reports approved RX/TX and broad RX/TX counts from that selected data. R188607 still forces RX=true, TX=true and Broad=true after settings load.
+- RoomServer now uses the same profile directory model for independent room_rx.tsv and room_tx.tsv files. Its boot check loads and validates both directions; missing or corrupt selected-profile maps cannot silently fall back to another Client.
+- Both project files use wildcard Content entries to copy their own direction-specific TSV assets into protocol-maps/<ClientId>/ in the output directory.
+- Exact source parity was executed against both Agent source tables and both Room translator source tables: R187237 Agent RX/TX 635/636, approved RX/TX 10/14, Room RX/TX 260/260; R188607 Agent RX/TX 725/725, approved RX/TX 1/1, Room RX/TX 260/260.
+- The R188607 old 711 reshuffled-count assertion is corrected to 725; the R187237 headless acceptance has updated table census and explicit profile IDs. The isolation test now checks both Room TSV files against the exact profile source dictionaries.
+- TR_CLIENT_MAPS_ROOT enables offline test/replay against an explicit root; production defaults to protocol-maps beside each executable. Map snapshots are cached for process lifetime; restart AgentServer and RoomServer after changing data.
+- Verification is source/map-data parity only. No MSBuild/Release build, deployed output-folder inspection, server startup or live Client test has been run here. G01 Lobby Event remains the active feature work after this protocol infrastructure dependency.
+
+
+## Additional verification — profile boundaries and pre-patch generator
+
+- Agent ingress and egress consume the connection snapshot selected for the Client: ClientConnection RX uses Profile.Rx.Resolve; normal Agent TX uses Profile.Tx.Resolve. The resolver factories load separate files for the explicit ClientProfileId and no-profile overloads throw.
+- Room ingress uses the session ProtocolProfileId in RoomServer/RoomServer/AgentServer.cs before dispatch. Room egress uses RoomOpcodeTranslator.TryTranslateTx in RoomServer/RoomServer.Structuring/Account.cs before WrapRoomInnerPacket/AgentConnect.Tell. The data files therefore cover both active Room directions, not just map storage.
+- The pre-patch exporter tools/gen_client_opcode_maps.js was executed in an isolated V8 test harness against the exact fetched profile source files. It generated all 12 expected output files in an in-memory filesystem, with counts matching the committed manifests for R187237 and R188607. This is generator execution, not a local Node CLI run or disk write.
+- Exact source-to-file parity for all 12 committed mapping files passed. Both new JS acceptance files and the generator pass JavaScript syntax compilation; the R188607 protocol acceptance test also passes syntax compilation after fixing a pre-existing duplicate const declaration.
+- GitHub Actions returned no workflow runs or status checks for the latest commit. MSBuild, deployed startup, output-directory copy verification and Live Client validation remain pending.
+
+
+## 2026-12-28 G01 — Party Info / Today Game DB-first checkpoint
+
+- Confirmed raw1280/logical598 and raw1682/logical301 already dispatch in `ClientConnection.cs` to `CompetitionEventHandle.Handle_GetPartyPointInfo` and `Handle_TodayGameInfo`; do not add duplicate handlers.
+- Party Info calls `usp_competitionEvent_partyInfo`; exceptions are caught and can produce an empty list. Actual procedure body is not in the tracked main DB dump.
+- Today Game response is currently hardcoded in `CompetitionEvent_TodayGameInfo.cs` and does not consult DB. Do not expect DB edits to alter this serializer.
+- Read-only DB inspection script: `database/diagnostics/G01_competition_event_map_readonly.sql`. Run it before proposing any DB row change. It inspects the stored procedure bodies and schema/data candidates without mutations.
+- ACK queue/Client parser acceptance remains unverified. Next: obtain script result sets, then correlate same-session outgoing logical ACK 599/302 and trace their R188607 receive-side parsers. No production code or DB data changed.
+- Full boundary: `reports/R188607/G01_Competition_Event_Map_DB_First_Checkpoint.md`.
+
+
+## 2026-12-28 — G01 PartyJoin R188607 Client contract checkpoint
+
+- Client executable `trgame_unpacked(1).exe` was materialized from Library and SHA-256 verified as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Static disassembly of Client VA `0x14079D460` confirms PartyJoinOK success ACK: 4-byte status, 16-bit PartyType, 16-bit SubPartyType, 32-bit reward count, then 20-byte reward records. PartyType writes to Client manager +0x9788; SubPartyType writes to +0x978A. Failure branches to the failure callback.
+- R188607 resource `script/eventchannel/eventchannelgameroomui.data` entry 8 (Atelier) confirms `TeamIndex1=148` and room kinds 392–400. Existing Type47 comparator accepts 148/149, but the resource proves only TeamIndex1=148; second PartyType and SubPartyType mappings remain unproven.
+- Excluded old resources: `eventchannelrenewal/eventchanneldata.data` only describes 2022/2023 events; `roomgui/gameroomuichannelpartyjoin.data` has only old 2021/2022 entries; `EssenCompetitionEvent_MapOption.txt` row fdNum=34 is a map-option row (map 5157, 8–8 players), not Server fdEventType=34.
+- Existing Server handler is already reached by raw220/logical1706. It passes `useCompetitionEvent` (34) into `usp_competitionEvent_partyJoin`; missing EventType-34 DB configuration is the current demonstrated DB error, not a missing handler.
+- New evidence report: `reports/R188607/G01_R188607_PartyJoin_Client_Contract_and_DB_Seed_Requirements.md`.
+- Do not seed speculative PartyType 149 or SubPartyType rows. Next: trace Client consumer of the 20-byte reward vector; identify the Client's second PartyType/SubPartyType source; compare PartyJoinOK and PartyUserInfo serializers against their Client parsers; then construct a reversible EventType-34 migration.
+- No production C# or DB mutation, build, DB runtime test or live Client success test was performed.
+
+
+### G01 PartyJoin serializer/resource follow-up — 2026-12-28
+- Current `CompetitionEvent_PartyJoinOK.cs` matches Client parser VA `0x14079D460`: Int32 result, Int16 PartyType, Int16 SubPartyType, Int32 reward count, five Int32 values per 20-byte reward record.
+- Client consumer VA `0x141666610` advances 20-byte records and consumes only first three DWORDs through `0x141666400`; the final two are ignored by this consumer. Do not rewrite this serializer for the NULL fdPartyType error.
+- Research `essencompetitionevent_itempoint.txt` has four rows for PartyType 148 (item IDs 132388/132394/132400/132406; points 100/1000/10000/50000) and no PartyType 149 row.
+- Research `essencompetitioneventwinnerreward.txt` has no EventType 34 row; `essencompetitionpointreward.txt` has no CompetitionType 34 row. This is negative evidence only; it does not prove PartyJoin must return zero rewards.
+- PartyType 148 is supported by two independent Client resources; PartyType 149 remains only gate-accepted, not resource-proven. SubPartyType mapping remains unknown. PartyUserInfo parser at VA `0x14079CC00` remains a separate contract to compare.
+- Updated focused report §9–10. Next exact steps: trace PartyUserInfo parser/serializer, trace reward callback, identify authoritative current Party/SubParty source. No DB seed or production source edit yet.
+
+
+## 2026-12-28 — G01 PartyUserInfo Client parser / serializer mismatch
+- Disassembled SHA-verified R188607 Client at VA `0x14079CC00`. Common header is status DWORD, PartyType WORD, SubPartyType WORD, first collection count DWORD.
+- The first collection is nested: each record reads eventType byte, two DWORD values, a nested count DWORD, nested byte-pairs, then one trailing byte. After that collection the parser reads two DWORD footer values and a second top-level count, followed by a second nested collection.
+- Current `CompetitionEvent_PartyUserInfo.cs` emits each populated row as eventType byte + five DWORDs + trailing DWORD zero. This is not the observed nested grammar: the Client interprets the current rewardLevel DWORD as nested count. Populated packets can therefore shift the remaining stream. Do not claim non-empty serializer compatibility.
+- Empty serializer branch writes three trailing DWORD zeros after count=0, which aligns structurally with the Client's two footer DWORDs plus second-list count=0. This is not a live callback/UI acceptance proof.
+- Focused report: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md`.
+- No C# / DB mutation, build or live Client test. Next: trace Client callback target via manager vtable +0x2158 at `0x14079D1FA–0x14079D247`, identify both nested collection semantics/footer fields, then inspect actual `usp_competitionEvent_partyUserInfo` result sets before changing serializer. Keep EventType-34 DB seed separate and do not invent PartyType 149/SubParty rows.
+
+
+### 2026-12-29 — PartyUserInfo byte grammar and DB consumer follow-up
+- Re-disassembled Client parser VA `0x14079CC00` from the SHA-verified executable with exact instruction addresses. First collection: outer byte key, two DWORD scalars, DWORD child count, then child pairs of bytes (nested byte→byte map). Two DWORD footer values follow; second collection: outer byte key, DWORD child count, byte-pair children (also nested byte→byte map). The second child pair is packed as a 16-bit value at `0x14079D1C4–0x14079D1CE`.
+- Refinement: first collection is inserted into Client manager state at `+0x96F0` before callback; do not state that both collections are passed as separate callback arguments. Callback via vtable slot `+0x2158` at `0x14079D1FA–0x14079D247` receives PartyType, pointers to the two scalar locals, the two footer DWORDs and second collection object. Semantic names still unknown.
+- Fetched full `CompetitionEventHandle.cs`: `usp_competitionEvent_partyUserInfo` result consumer expects columns `point`, `accPoint`, `rewardLevel`, `eventType`, `ReceivedSeasonPassRewardLevel`, `SubPartyType`. `SubPartyType` is overwritten for every row (last row wins). This is code contract only; live procedure body/results remain unavailable.
+- Current populated serializer still mismatches: widened `rewardLevel` is read by Client as nested child count, but Server then emits only one byte ReceivedSeasonPassRewardLevel plus a DWORD zero, not the required child byte pairs and trailing byte, and its final DWORD cannot replace the two footer DWORDs plus second-list count.
+- Current Atelier SeasonPass resource says NewSeasonPassKind=19, NewSeasonPassGroup=1; MyAtelierCollection resource says CollectionGroup=23 and CollectionType=187; neither proves PartyUserInfo nested-map semantics. ItemPoint resource supports PartyType148 only; four Atelier items, AddSeasonPassPoint=false.
+- Updated focused report §§7–10. No C# or DB mutation, no build or live Client test. Next: resolve callback implementation and obtain live procedure definition/results before serializer patch; no guessed byte pairs, footer values, PartyType149 or SubPartyType seed.
+
+### 2026-12-29 — PartyUserInfo callback interface follow-up
+- The parser callsite 0x14079D1FA–0x14079D247 loads an interface pointer from parent this+0x6618, then invokes its vtable slot +0x2158.
+- The parser failure/cleanup path 0x14079D2B4–0x14079D2C4 invokes slot +0x2160 on the same interface object.
+- Setter 0x1406C3AD0 writes RDX to [RCX+0x6618]; its function pointer appears at .rdata VA 0x141D78268. The assigned runtime object and concrete callback target are still unresolved.
+- Filtered unrelated displacement matches; no class identity or callback semantics were inferred from offset coincidence. Next: trace parent construction/setter invocation, resolve slots +0x2158/+0x2160, then map the live stored-procedure body and representative result rows. No source/DB mutation, build or live Client test.
+
+
+### 2026-12-29 — PartyUserInfo callback target and second-collection consumer resolved
+- First virtual dispatch is now resolved through RTTI: `CTRNetEventHandler` vtable `0x141F51F08`, +0x2158 -> `0x141625C40`; +0x2160 -> failure wrapper `0x141622EC0`.
+- Success wrapper conditionally invokes `CTRLobbyUI+0x2D00+0x30` vtable +0x40, then independently sends second collection + both footer DWORDs to `0x1401E9FF0` via global state accessor `0x1401E9D00`. The map is merged into global +0x40; record key 20001 gets footer values at payload +0x48/+0x4C.
+- The consumer cross-references the first collection in Client manager +0x96F0 and updates a `MyPoint` property from a first-record DWORD. Related keyed IDs 20000/20001/20003/20016/20024 have consumers but are not semantically named.
+- Resource cross-check: Auction Popup GUI has MyPoint1/MyPoint2/MinPoint controls. Trading Post Contribution Point (Type102, threshold/ConsumeCondition 1700) is separately declared; do not equate it to MyPoint without further proof.
+- Current state: Client static trace advanced; optional listener writer, record semantics, live stored-procedure body/result rows remain open. No C#/DB change, build or live Client verification.
+- Next: trace `CTRLobbyUI+0x2D00+0x30` registration, keyed-record virtual consumers (+0x80/+0xA8), then capture live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and sample results. Build a wire fixture before production serializer edits.
+
+
+### 2026-12-29 — PartyUserInfo property/vector semantics tightened
+- Correction: `MyPoint` is a generic Client property string. Function `0x1401AFF2B` uses the same property key for a computed sum of counts from item IDs `0x4B1` and `0x4B2`; Auction GUI name matches alone do not identify PartyUserInfo field semantics.
+- Correction: `0x1401EA3E4` has two separate paths: a lookup of keyed record 20001 and a non-empty vector passed in as R8. Do not call the R8 vector a child of record 20001 without tracing its caller.
+- The R8 vector is 20-byte stride; current loop `0x141666610` reads only DWORD1, DWORD2 and DWORD3, routes them through `0x141666400` and does not read the trailing eight bytes. The dispatcher resolves item descriptors for a subset of first-DWORD cases; not enough to call all records reward entries.
+- Next: identify the `0x1401EA3E4` caller/R8 producer and other trailing-byte consumers; resolve `CTRLobbyUI+0x2D00+0x30` listener writer; obtain live SP body/results before serializer edits. No production or DB changes/build/client proof.
+
+
+### 2026-12-29 — PartyUserInfo mission-message side effects identified
+- RTTI proves singleton 0x142B648D0 is CMissionMsgDispatcher, not CGameManager; latter is 0x142A9B050.
+- PartyUserInfo success inserts type-1 ID/value pairs (48,1),(27,1),(28,1),(93,1); type1 handler increments ID-indexed state and notifies. It then replays map through type16; type16 looks up supplied IDs in nested state maps, marks matching slots 1 and may send type17 changed-ID notification. Business names of IDs unknown; no Event Map UI linkage assumed.
+- Optional CTRLobbyUI listener +0x2D00+0x30 remains unresolved. Lifecycle caller uses slot +0x88 too; destructor clears field, no direct non-destructor writer identified in literal offset xrefs, but helper/alias registration cannot be excluded.
+- Next: resource/mission table crosswalk for IDs 48/27/28/93, deeper optional listener registration trace, then request live stored-procedure body/sample rows to map populated PartyUserInfo wire. No C#/DB patch/build/client test.
+
+
+### 2026-12-29 — Four PartyUserInfo MissionMsgDispatcher keys mapped to legacy GroupList rows
+- Client loads `EssenMissionConditionGroup.txt`, `EssenMissionConditionGroupList.txt` and `EssenMissionInfo.txt`; GroupList loader inserts by first column `fdNum`. PartyUserInfo IDs 27/28/48/93 map to mission/group pairs 52/52, 53/53, 86/86 and 135/135.
+- These MissionInfo entries have an explicit 2021-01-01 only validity period. Their descriptions are TR item gift, Lucky Item gift, Triathlon completion, and Four Easy Map completion. Do not assign fdNum as mission/group number; GroupDesc separately has numeric group 48/93 records that are unrelated.
+- The crosswalk supports the MissionMsgDispatcher interpretation but does not show that these are current Atelier Event Map records. Exact live dispatcher map instance and optional CTRLobbyUI listener remain unresolved.
+- Next: trace loader output into type16 state map; continue indirect listener writer hunt; obtain deployed PartyUserInfo stored-procedure body/sample rows before any populated serializer edit. No C#/DB change/build/client test.
+
+
+### 2026-12-29 — Corrected Mission resource → D050 → type16 bridge
+- Resource context under dispatcher +0x08: ConditionGroup indexes +0x00 (fdGroupNum), +0x10 (fdGroupNum aggregate), +0x20 (fdConditionNum); GroupList full map +0x30 and matching fdNum membership set +0x60; MissionInfo +0x40.
+- D050 0x14172D050 conditionally links those indexes: D60+0 outer rule by incoming event ID -> child key at +0x1C -> ConditionGroup aggregate via resource +0x10 -> aggregate first DWORD checked in GroupList fdNum set +0x60 -> primary group record +0x00 -> derive vectors and merge to D60+0xD50. It can also emit type15/type12. D50 replay later emits type16 to dispatcher +0x18. All are distinct contexts; no direct loader write into type16 state map.
+- PartyUserInfo type1 pairs invoke D9D0; it updates D60+0x18+id*4 then calls D050 with id. D050 requires an outer entry in D60+0 and additional gates. Do not assume all four PartyUserInfo IDs create replay entries.
+- ConditionGroup crosswalk from PartyUserInfo GroupList IDs: 27->group52->condition73; 28->53->74; 48->86->203/347/348; 93->135->302/303/304. GroupList fdNum index includes 73/74/203 but not 347/348/302/303/304. Static data only; no runtime allow/deny conclusion.
+- Next: find D60+0 outer rule-map producer and confirm presence for IDs 48/27/28/93; map D050 vectors and type12/type15 effects; optional listener and live SP rows; then fixture/serializer. No production C#, DB, build or Client test.
+
+
+### 2026-12-29 — Critical semantic correction for PartyUserInfo IDs 27/28/48/93
+- The PartyUserInfo success wrapper sends (48,1),(27,1),(28,1),(93,1) through outer dispatcher code 0 / operation 1, which updates dispatcher counters and replay IDs. Replay is type16 into dispatcher+0x18 state context.
+- Type10 handler populates the same state context from the ConditionGroup secondary index at resourceContext+0x20. That index is built by ConditionGroup loader helper 0x141721760 and is keyed by fdConditionNum. GroupList fdNum is stored separately at resourceContext+0x30 and is not the lookup used by this type10/type16 path.
+- Thus IDs 27/28/48/93 in this PartyUserInfo path resolve as ConditionNum: 27->group34/type0/op4/goal0; 28->group34/type2/op2/goal2; 48->group40/type16/op3/goal0; 93->group41/type2/op2/goal1. GroupList fdNum values with same numbers are independent numeric collisions. Withdraw the prior implication that this path uses GroupList mission 52/53/86/135 or their 2021 date.
+- Next: trace the cloned ConditionGroup record through 0x14171B4B0 and the nested type16 state consumer; resolve optional CTRLobbyUI listener; obtain the live PartyUserInfo SP body/sample rows before serializer edits. No C#/DB changes/build/live test.
+
+
+### 2026-12-29 — Superseding correction: PartyUserInfo IDs are D60 root keys (fdType-derived), not ConditionNum
+- PartyUserInfo success wrapper uses outer dispatch 0 / operation 1: pair DWORD1/DWORD2 -> 0x14172D9D0 -> D050 with DWORD1. It does not call Type10.
+- D050 searches D60+0 by incoming ID. Type9 case 0x141722A0B–0x141722A27 calls C8A0 with GroupNum; C8A0 reads the first primary ConditionGroup row for that fdGroupNum and takes row+0x08 (fdType) as D60 root key. Primary map keeps first row per fdGroupNum.
+- Type10 is separate: 0x14171B280 searches resourceContext+0x20 keyed fdConditionNum and calls B4B0 to derive Type9 group messages. Matching numeric ConditionNum rows 27/28/48/93 do not establish the PartyUserInfo field domain. Withdraw the previous §16 interpretation.
+- Current resource scan by first row per group: candidate fdType27=9 groups (0/9 GroupList fdNum membership by first condition), fdType28=0 groups, fdType48=16 groups (13/16 membership), fdType93=19 groups (0/19 membership). D050 membership is a conditional sub-branch, not unconditional reject. These counts do not prove active runtime D60 entries.
+- Next: trace live Type9/Type10 producer population, D050 vector/type12/type15, optional listener, and live PartyUserInfo stored-procedure rows before serializer design. No C#/DB/build/live-client change.
+
+
+### 2026-12-29 — G01 ConditionGroup relation builder and CTRLobbyUI callback container
+- Refined ConditionGroup resource indexes: primary GroupNum +0x00, secondary aggregate keyed fdGroupNum +0x10, ConditionNum aggregate +0x20; loader helper 0x141721760 consumes (fdConditionNum,fdGroupNum) tuple. GroupList +0x30/+0x60 is separate.
+- Type10 B280 -> clone 0x50 ConditionGroup aggregate -> B4B0. CC30 extracts linked DWORD values from pointer entries at record+0x08 (each pointer+0x04). B4B0 builds relation structures in stateContext+0x00/+0x10 and sends Type9 for each linked value. Type9 C8A0 creates D60 relation entries; D050 conditionally evaluates/filter/dependently replays using selector 0x51, evaluator DC30 and side operations 12/15. Do not assign semantic labels to raw fields/codes.
+- These are dependency graph population paths distinct from PartyUserInfo's direct op1 -> D9D0 -> D050 path documented in §17.
+- CTRLobbyUI+0x2D00 is a shared optional UI callback/container surface with slots +0x40/+0x88/+0xA0/+0xD0/+0x160/+0x168/+0x170/+0x178/+0x180/+0x1D8/+0x1E0; 0x14123CA65 syncs two DWORDs into listener+0x38/+0x3C and stores pointer on owner +0x2C80+0x18. Destructor clears container; constructor has no direct non-null write and no direct non-destructor registration writer is identified. Not proven to own the Atelier Event Map.
+- Next: find active Type9/Type10 producer / D60 +0 root population for ids 27/28/48/93; trace CTRLobbyUI +0x2C80 owner and child insertion; obtain live SP body/result rows before serializer edit. No production code, DB, build or live Client change.
+
+
+### 2026-12-29 — Candidate G01 PartyUserInfo fdType=28 root-map gap
+- D60+0 is the PartyUserInfo D050 root map; D60+0x10 is parent CMissionMsgDispatcher pointer, resource context via dispatcher+0x08. D050 searches D60+0 by PartyUserInfo key and skips per-root child/dependency walk on miss.
+- Only traced root creator is Type9->C8A0: it follows D60+0x10 to dispatcher/resource context, finds primary ConditionGroup row by fdGroupNum, reads that row's fdType at +0x08 and creates/uses D60+0 root keyed by fdType. ConditionGroup loader retains the first primary row per group.
+- Research blob 153ac214aa96134edf33c6b3d32bf4758f303804 census: fdType27 = 9 primary groups; fdType28 = 9 rows but 0 primary (all secondary in same groups whose primary is 27); fdType48=16 primary; fdType93=19 primary. For current resource, no Type9/C8A0 path can create root28.
+- PartyUserInfo still increments counter28 through operation1, but absent another root writer D050 cannot perform root-28 child dependency processing. This is a promising static mismatch, not yet live root/UI proof.
+- Next: find alternate writers/copies to D60+0; trace D050 root-miss behavior to UI consumer; verify installed resource revision; obtain deployed PartyUserInfo SP body/sample rows before editing serializer/DB. No production changes/build/client test.
+
+
+### 2026-12-29 — Type47 constructor establishes current PartyType bounds
+
+- Direct Client proof: 2025 Atelier Type47 ctor 0x14016BB50 writes +0x1EC DWORD 0x00960093 (Min 147, Max 150), +0x1E8=34, +0x1F4=386. Constructor resource strings identify the Atelier Lobby and TeamJoin.
+- Type47 activation 0x14016CCC0 calls 0x140D3F510; helper compares NetClientManager+0x9788 to this+0x1EC/+0x1EE and rejects <=147 or >=150. Thus only PartyType 148 and 149 pass.
+- The generic EventChannelRenewal PartyTypeMin/Max global parser is unrelated; it parses old 2022/23 config ranges 90–105.
+- The current Scenario resource's PartyType values 127/128 cannot satisfy this Type47 Gate; do not seed these values.
+- +0x1E8=34 is also read by Type47 method 0x14016E940 and used as key in Client manager +0x96F0. It matches Server useCompetitionEvent=34 but does not prove DB rows or SP results.
+- Next: trace the actual 2025 TeamJoin/PartyJoin UI callback and determine whether the selected PartyType is sent in the request or assigned by server procedure; resolve EventType34 GameData rows/member counts/subparty set/reward result rows. Keep DB/serializer unchanged until this is sourced. No C#/DB/build/live-client change.
+
+
+
+### 2026-12-29 — RandomJoin is wire 207 QUICK_JOIN, not PartyJoin wire 220
+
+- Direct trace: action string RandomJoin -> 0x140D50740 -> packet builder 0x140739F50; opcode 0x00CF written at buffer+8. TSV maps wire 207 to eServer_QUICK_JOIN_REQ.
+- PartyJoin request is separately wire 220 eServer_COMPETITION_EVENT_PARTY_JOIN_REQ; its Client builder/body remains unknown. Server handler currently does not read PacketReader fields and relies on SP/state, but that does not prove request220 is empty.
+- SelectJoin at 0x140D51AA2 is only generic action registration so far; trace its eventual consumer before mapping it to a wire request.
+- Next: locate wire220 builder or captured incoming body; correlate same-session login and persisted PartyType provenance. Do not use 207 payload as PartyJoin schema or make DB edits from inference.
+
+
+
+### 2026-12-29 — Main tr_game_db dump unavailable; read-only PartyJoin discovery added
+
+- The main DB SQL dump is only a Git LFS pointer (175,143,181 bytes); the accessible SQL is the log DB's eight-table schema only. Do not claim its absence proves event table/procedure absence.
+- Added database/diagnostics/G01_Atelier_PartyJoin_ReadOnly_Discovery.sql for live inspection of PartyJoin/PartyInfo routines and signatures, event/party/subparty tables and columns, and existing PartyType/SubPartyType/PartyPoint distributions.
+- Next: run against active tr_game_db; capture actual SHOW CREATE PROCEDURE for PartyJoin and PartyUserInfo, metadata and query outputs; determine event scoping before any DB or handler change. No seed or DDL until verified.
+
+
+
+### 2026-12-30 — Live PartyJoin DB contract and R188607 EventType scope fix
+
+- Live MariaDB procedure confirms PartyJoin assigns the least-populated GameDataCompetitionEventInfo PartyType for active EventType and reads the definition from EssenCompetitionEventInfo. The reported EventType34 query has no target rows.
+- UserCompetitionEventPartyInfo has no fdEventType. R188607 precheck/login lookup and already-joined fallback now JOIN EssenCompetitionEventInfo and filter active EventType; non-R188607 lookup remains unchanged.
+- PartyUserInfo SP returns all event rows without ORDER BY. R188607 ACK header SubPartyType now comes from the active EventType+PartyType row, while all rows remain in the Client collection. Empty active SubParty writes zero; no stale account SubParty reuse.
+- Supplied SubParty mappings contain no main 148/149. Do not invent subparty values.
+- The supplied addPoint routine does not update EventType34 team aggregates. Trace the actual current Atelier point producer before building team-total behavior.
+- Reports/scripts: `G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md`, `G01_Atelier_Event34_PartyJoin_Status_ReadOnly.sql`, `r188607_competition_event_current_scope_acceptance.js`.
+- Next: derive EventType34 Essen+GameData row field values and reward/member-count policy from Client evidence; trace current Atelier team-point producer; finish PartyUserInfo nested-data source. Run local source acceptance and Release build, then login/PartyJoin/PartyUserInfo live regression. No DB mutation or live Client test yet.
+
+
+### 2026-12-30 — Preserve legacy PartyJoin exception fallback
+
+- Follow-up review caught that the shared PartyJoin SP exception handler also needed the profile-scope flag.
+- It now receives `isR188607` from the caller: R188607 uses the active EventType-scoped resolver; other profiles use the legacy resolver.
+- Acceptance test updated to assert both branches. Not executed yet; build/live Client test remains pending.
+
+### 2026-12-30 — EventType 34 is a new-Client contract; strict Type47 state provenance
+
+- User's explicit requirement: EventType 34 is defined by the new R188607 Client; its absence in the older Server/DB is expected and is the compatibility gap to implement, not a reason to reject or renumber 34.
+- Client proof: Type47 constructor `0x14016BB50` writes `this+0x1E8=34`; Gate `0x140D3F510` accepts only PartyType 148/149. Research resource `essencompetitionevent_itempoint.txt` (blob `c09f2a1c6b14c18e4502396b421df2be046a4ef8`) maps PartyType 148 items 132388/132394/132400/132406 to 100/1000/10000/50000 points; all have `fdAddSeasonPassPoint=false`.
+- Legacy generic reward resource audit: JoinRatioReward only EventType10; WinnerReward EventTypes0–19; PointReward EventTypes1–25 (34 in later column is a reward level, not EventType); no Type47 proof that these reward procedures are used by Atelier. Do not seed reward IDs or `fdGroup` from unrelated events.
+- Supplied live `usp_competitionEvent_addPoint` updates user point for 34 but its team aggregate whitelist excludes 34. Read-only SQL now searches INFORMATION_SCHEMA routines, triggers and events for actual callers; next export the exact deployed procedure and trace the real item-point producer before writing a reversible migration.
+- Source commit `1d96d0bcad9321cede618716e58b25d85bbf11c7`: R188607 login hydration, PartyUserInfo request, and login replay now revalidate active-event membership; no current-event row clears stale PartyType/SubPartyType; scoped SubParty zero no longer falls through to global legacy mapping. Other profiles retain prior behavior.
+- Acceptance test extended but not executed. No Release build, DB mutation, server startup or live Client test.
+- Next: trace Type47 PartyJoin/UI consumers and DB routine producer references for the four item IDs; derive exact EventType34 Essen/GameData rows and point aggregate semantics; identify whether the generic reward SPs actually back this Client's UI. Keep reward seed and SQL procedure rewrite blocked until grounded.
+
+### 2026-12-30 — ItemPoint file is loaded at Client startup; consumer still unproven
+
+- Client executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`: ItemPoint path string is passed from startup resource setup at `0x141907842` to dispatcher `0x140CE5200`, which calls dedicated parser `0x140CE2E40` at `0x140CE5622`.
+- Parser reads lines, performs three integer conversions and inserts 12-byte records. Research file blob `c09f2a1c6b14c18e4502396b421df2be046a4ef8` confirms item IDs 132388/132394/132400/132406 → 100/1000/10000/50000 for PartyType 148; fourth flag false on all rows.
+- Proven: startup loading and record insertion. Not proven: exact getter/read-side callsite, field-to-column mapping, fourth flag semantics, outgoing packet/DB award path. Packet enum strings `POINT_ADD_USE_ITEM_REQ`, `CONTRIBUTE_ITEM_LIST_REQ`, `ACC_TEAMPOINT_REQ` are not enough to assign Type47 ownership.
+- Next: xref the resource manager's read path and trace use of PartyType148/item IDs to outgoing packet. Only then patch Server handler/DB aggregate.
+
+### 2026-12-30 — Correction: Atelier EventType34 score is personal, not team-based
+
+- User clarified that Atelier has no team/faction split; ItemPoint scores are individual player points. Earlier references to a missing EventType34 team aggregate, team-point producer, two teams, or PartyType148/149 as two teams are withdrawn.
+- `usp_competitionEvent_addPoint`'s user-level `UserCompetitionEventPartyInfo.fdPoint/fdAccPoint` update is the relevant legacy path to investigate. Its missing team aggregate update for EventType34 is not a defect for Atelier and must not be patched as a team score.
+- Do not seed GameDataCompetitionEventInfo/GameDataCompetitionEventSubParty aggregate point totals for Atelier absent contradictory Client evidence. Do not infer that PartyType149 is a second team; its precise role remains unproven.
+- Next: trace ItemPoint consumer to personal-score request and confirm whether the four ItemPoint rows feed `usp_competitionEvent_addPoint` or a different personal-score handler; then derive personal point/reward thresholds from Type47 UI/Client resources.
+
+### 2026-12-30 — ItemPoint map first runtime presence consumer located
+
+- Confirmed loader ownership: 0x140CE5200 calls 0x140CE2E40 at 0x140CE5622 with the same resource object in RCX. Parser stores its map at this+0x160 (R14 is the incoming RCX plus offset 0x160 for the map container).
+- In accepted row processing, parser executes three integer conversions (first and second DWORDs, third WORD widened into the 12-byte record at offset +8). It stores the first two converted values together in bytes +0..+7 and the third at +8..+11. The Research CSV header orders those first three numeric columns as fdItemNum,fdPoint,fdPartyType; the final fdAddSeasonPassPoint boolean is not converted/stored by this parser path. This maps the record layout to ItemNum/Point/PartyType by source-column order; the boolean's consumption elsewhere is still unresolved.
+- First runtime consumer/presence gate: helper 0x140CE6B60 checks candidate object's [object+0x160] != 0 at 0x140CE6C1D. It then checks the candidate's WORD at +2 against one caller-provided DWORD list and its DWORD at +0x9C against another list; only candidates satisfying both list predicates are appended to the caller's output pointer vector. It does not dereference the ItemPoint map records or read the numeric point field.
+- Caller found at 0x14011C646: calls 0x140031CD0 to obtain the object passed in RCX, supplies a separate array at [r14+0x14B0] and two temporary value ranges, then invokes 0x140CE6B60. The caller function builds/filters a pointer list; its domain labels and the semantics of the +2/+0x9C fields are not assigned yet.
+- Proof boundary: startup parse + map population + one runtime non-null/presence filter are now proven. No evidence yet that the four ItemNum entries are looked up to obtain their point values, no proven fourth-flag use, no outgoing packet builder from this path, and no Server dispatch linkage. Packet enum-name strings remain insufficient. Do not modify the award handler or usp_competitionEvent_addPoint until the actual point read and packet callsite are found.
+- Next: resolve caller 0x14011C050 and the object collection at +0xF8/+0x100 in 0x140CE6B60; search for an actual lookup/dereference of the table records (not merely +0x160 non-null), then follow any item award call to the Client packet builder and R188607 dispatch.
+
+### 2026-12-30 — Qualification of the first runtime filter lead
+
+- Correction to the prior wording: the fact that `0x140CE6B60` tests `[candidate+0x160] != 0` does **not** prove that this member is the ItemPoint map. The parser `0x140CE2E40` separately uses its own `this+0x160` as the ItemPoint hash-map object, but equivalence of the parser object class and the candidates scanned by the filter is not proven.
+- `0x140031CD0` returns a function-local/thread-safe singleton rooted at `0x14298A2E0`; first-time initialization calls `0x140CBDAA0`, which initializes a broad global registry/root (vtable pointer installed at `0x141E80C70`). `0x140CE6B60` scans the pointer range `[root+0xF8, root+0x100)`; candidates with a non-null member at +0x160 must also match two supplied filter arrays: WORD `[candidate+2]` and DWORD `[candidate+0x9C]`. `0xFFFFFFFF` is a wildcard in either array. The helper only appends candidate pointers; it does not inspect any 12-byte row or `fdPoint`.
+- The only caller found for `0x140CE6B60` is `0x14011C646` inside `0x14011C050`. That caller's owning UI/control parser includes names such as `Position_All`, `RareGrade_All`, `NextPosition`, `PrevPosition`, `AllOffBtn`, `UserInfo DlgBtn`, `CharSelect DlgBtn`, and `ItemInfo Btn`; `0x14011C050` processes integer filter vectors stored at object offsets +0x1568/+0x1570 and +0x1580/+0x1588. This is consistent with generic item/resource-list filtering, not evidence of a Type47/Atelier score-award path.
+- Current safe label for this branch: **generic resource-object presence/filter lead only**. Withdraw any interpretation that it has already proven an ItemPoint consumer. The startup parser/map population remains proven independently.
+- Next: resume at actual read access to the 12-byte map records (keyed by ItemNum) and/or direct code xrefs to packet-name constants. Do not use `0x140CE6B60` as the score getter or attach it to Atelier unless another callsite proves the connection.
+
+### 2026-12-30 — ItemPoint raw Client request route added (capture-only)
+
+- Native Client raw names/IDs: 1150 POINT_ADD_USE_ITEM_REQ; 1303 POINT_ADD_USE_ITEM_ACK; 1258 POINT_ADD_USE_ITEM_FAILEDACK; 1739 CONTRIBUTE_ITEM_LIST_REQ; 472 CONTRIBUTE_ITEM_LIST_ACK; 1224 ACC_TEAMPOINT_REQ.
+- Important opcode basis: Client TSV values are raw Client wire IDs. `R188607OpcodeTable` translates supported raw IDs to legacy internal logical handler IDs. These ItemPoint/Contribution/ACC TeamPoint IDs have no active legacy map entry. Do not add them to old logical enums by guessing.
+- Added `CompetitionEventItemPointR188607Handle` plus raw-before-logical dispatch for 1150/1739/1224. It captures opaque decrypted frame bytes for R188607 and emits no ACK or DB mutation.
+- ACC_TEAMPOINT_REQ remains unclassified and is not treated as an Atelier team score. No team model or score aggregate is introduced.
+- Added static acceptance script `tools/tests/r188607_competition_event_itempoint_raw_capture_acceptance.js`; not executed. No build/client test occurred.
+- Next: obtain actual client capture for raw 1150 and 1739; decode exact body/ACK record layouts; then design personal `fdPoint/fdAccPoint` update and ACK only from that evidence. Do not use raw 1224 to create Atelier team persistence.
+### 2026-12-30 — Raw 1150 request body statically decoded
+
+- Client builder `0x14070DA90` initializes raw 1150 via `0x1406BB240`, serializes incoming EDX as DWORD 0 and literal DWORD `1` as DWORD 1, then sends via `0x1406E8F90`.
+- Wrapper `0x140F23050` requires the EDX argument to be positive, gets send context via `0x14003B050`, and calls builder with the same value. Raw 1150 body is therefore exactly 8 bytes: Int32 arg0 (meaning not yet identified) + Int32 1.
+- Registration call near `0x14074BF4F` supplies constants 0x47E (1150), 0x4EA (1258), and 0x517 (1303), supporting request/failure/success packet ID relationship. Do not infer parameter semantics beyond IDs.
+- Capture adapter decodes/logs arg0 and arg1 at packet offsets 2 and 6 only for raw 1150 and flags an eight-byte body with arg1==1. Raw1739/raw1224 remain opaque. No ACK/DB mutation.
+- Next: resolve callback data source for wrapper `0x140F23050` and prove whether arg0 is ItemNum from the ItemPoint config. No build or live Client capture yet.
+### 2026-12-30 — Raw1150 ItemNum semantics and Competition Point Potion gate confirmed
+
+- UI action/type 0x00B2 at 0x140F1D62F obtains current PartyType WORD from NetClientManager+0x9788 and selected ItemNum DWORD from [RDI+0x1C]. It calls `0x140CBF290(manager, itemNum, partyType)`.
+- `0x140CBF290` performs a 12-byte map row lookup: DWORD row+0 compared to ItemNum; WORD row+8 compared to PartyType. It does not read DWORD row+4 (the point amount).
+- Match => `MSG_USE_COMPETITION_POINT_POTION_CHECK` / message ID 0xE12; no match => `MSG_USE_COMPETITION_POINT_POTION_NOT_EXIST` / 0xE13. Confirms Competition Point Potion gate.
+- Selected ItemNum is passed into callback wrapper 0x140F23050, which passes the same positive Int32 into builder 0x14070DA90. Builder emits raw 1150 body [Int32 ItemNum, Int32 literal 1]. Capture handler now logs `itemNum` and `arg1`, while leaving ACK/persistence pending.
+- Caveat: parser loader dispatcher caller at 0x1419086D2 passes a different singleton (0x142AEF400 via 0x1415CD200) than lookup helper's manager singleton 0x14298A2E0 via 0x140031CD0. Row layout/key contract matches, but direct map-instance identity is not proven; report records the discrepancy.
+- Server action must validate active EventType34, allowed PartyType/config, ItemNum, event window, count semantics, replay/duplicate behavior; then apply personal fdPoint/fdAccPoint. No team aggregate logic.
+- Next: trace raw 1150 ACK body and Server-side item-use reward semantics; resolve which resource registry is populated for lookup helper. Raw1739 and raw1224 still opaque/unclassified for Atelier.
+### 2026-12-30 — Correction: ItemPoint parser and Potion lookup share one singleton
+
+- The parser and Potion lookup use the same singleton `0x14298A2E0`. Startup owner `0x141906630` calls `0x140031CD0` at `0x1419077B9`, saves the result to RBX at `0x1419077BE`, then passes `RCX=RBX` to dispatcher `0x140CE5200` at `0x1419086D2`. Parser `0x140CE2E40` populates map at `this+0x160`.
+- UI lookup at `0x140F1D648` obtains the same `0x140031CD0` singleton and calls `0x140CBF290`, which searches that ItemPoint table by `(ItemNum, PartyType)`. The previous note naming singleton `0x142AEF400` for the parser was a mistaken caller attribution and is withdrawn.
+
+### 2026-12-30 — Raw 1303 success-ACK parser decoded
+
+- Client receive dispatcher `0x1406C7380` sends raw1303 to parser `0x14079E780` through jump table `0x1406E5B88`. Parser reads 13 bytes: three Int32 values then one status byte. Raw1258 has no dedicated entry in this receive table and reaches generic default `0x1406E59D7` (only this dispatcher table is covered).
+- status4 branch `0x14079E818`: uses opaque key EBX from string helper, adds DWORD0 and DWORD1 to two slots (+0/+4) of keyed pair store at response object+0x96F0; then calls `0x140721370` with DWORD2 and vtable +0x21B8 with DWORD0.
+- status0 branch `0x14079EADA`: uses opaque key derived from string lookup and helper `0x1407DAEA0` to add DWORD0 to both pair slots (+0/+4) in +0x96F0; sends raw1280 PARTY_INFO_REQ (no body), calls `0x140721370` with DWORD2, then vtable +0x21B0 with DWORD0.
+- `0x140721370` sends raw542 GET_AVATAR_ITEM_ONE_REQ with Int32 DWORD2. Keep it labelled AvatarItemOneArg until sample/dataflow proves it is the original ItemNum.
+- Other status invokes virtual slot +0x21C0. No runtime ACK sample. Do not assume DWORD0/DWORD1 are fdPoint/fdAccPoint or infer status0/status4 business names; pair key and semantics are still open.
+- Next: trace readers of the +0x96F0 pair store and virtual slots +0x21B0/+0x21B8/+0x21C0 to map fields and key. Then identify raw1258 behavior. Only afterward design personal-score SQL/ACK path; never use team aggregates.
+### 2026-12-30 — Raw327 proves the EventType-keyed personal point pair (supersedes prior unknown-field wording)
+
+- Client raw327 `eServer_COMPETITION_EVENT_PARTY_USER_INFO_ACK` is mapped raw327→logical358. Server serializer writes row order: `eventType` byte, `point` Int32, `accPoint` Int32, rewardLevel Int32, season reward level Int32, reserved Int32.
+- Client raw327 parser `0x14079CC00` reads PartyType/SubPartyType separately into `[+0x9788]/[+0x978A]`, then uses each row's eventType byte as key into pair store `+0x96F0` and copies `point` / `accPoint` into pair slots +0/+4. `useCompetitionEvent` (`0x141CD8B38`, helper IAT `0x141C67320`) is the active EventType key. It is not PartyType/SubPartyType.
+- Type47 UI `0x14016E940` reads EventType 34 from `this+0x1E8`, looks up the same keyed pair, and uses the first DWORD as its displayed point count.
+- Consequently raw1303 status4 adds DWORD0→personal fdPoint and DWORD1→personal fdAccPoint; status0 adds DWORD0 to both. The business status meanings remain unresolved. Raw1303 DWORD2 is passed to GET_AVATAR_ITEM_ONE_REQ and is only labelled InventoryRefreshItemArg pending proof that it equals request ItemNum.
+- `usp_competitionEvent_addPoint(userNum,point)` matches status0 arithmetic (personal fdPoint/fdAccPoint both +point); it is a candidate path only, not yet confirmed as raw1150 producer. No DB/SP changes made.
+- Next: trace which Client confirmation outcome/status produces raw1303 status0 or 4, identify whether status4 sets a distinct accumulator rule, and find Server inventory consume/delete routine for ItemNum before implementation. Do not use team aggregate tables.
+
+### 2026-12-30 — Raw1150 inventory consumption audit (no persistence primitive proven)
+
+- `ItemHandle.Handle_GetAvatarItemOne` → `getAvatarItemOne` → `usp_getAvatarItem` is read-only inventory refresh; it reads rows from `tblAvatarUser`/`tblAvatarUserCharacter`. `m_count<=0` only triggers in-memory stale-cache removal before ACK.
+- `CActiveItems.useItem()` decrements only `NetItemInfo.m_count` in an in-memory dictionary; `deleteItem()` / `updateItemCount()` are cache-only. Do not use these as DB consumption.
+- `usp_getActiveFuncItem` calls `usp_deleteUserItemList` in its expired-item cleanup branch using a temporary table of expired items. That is not proof of a normal Potion-consume contract.
+- Domain-specific procedures `usp_useShoutItem`, `usp_useExtraAbilityItem`, and `usp_shu_useItem` are not validated for Atelier and must not be copied without matching Client/DB proof.
+- R188607 raw2064 `USE_ITEM_BY_BUTTON_REQ` maps to logical1121 but has no direct ClientConnection switch case, no PackedAckMap entry, and no LobbyUnhandled case; it falls to unhandled. This generic request is not the Type47 raw1150 Potion request.
+- Added read-only diagnostic `database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql` to discover live inventory deletion routines/triggers and relevant definitions. No DB access or mutation occurred in this session.
+- Keep raw1150 capture-only. Next: obtain live MariaDB routine output for `usp_deleteUserItemList` and procedures that modify `tblAvatarUser`/`tblAvatarUserCharacter`; trace status0/status4 producer and confirm raw1303 DWORD2 identity; then design one atomic personal-score+inventory transaction. No team aggregate logic.
+### 2026-12-30 — Read-only inventory diagnostic expanded to exact ItemPoint IDs
+
+- The SQL diagnostic now queries `tblAvatarItemDesc` for four Potion ItemNums and scans both `tblAvatarUser` and `tblAvatarUserCharacter` for their `fdCount`, `fdUserNum`, and item key. This identifies descriptor class and actual inventory backing without changing data.
+- The `tblavataritemdesc.txt` Research asset is 60MB and encoded fetch exceeded the file-tool message limit; UTF-8 fetch is unavailable for its encoding. Do not claim item classification from it. The live DB metadata query is the next authoritative practical check.
+- Run `database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql` against active `tr_game_db` and capture the result sets plus `SHOW CREATE PROCEDURE` for any routine found to modify these tables. Keep all queries read-only.
+### 2026-12-30 — Raw1303 DWORD2 is confirmed as inventory-refresh ItemNum
+
+- `0x140721370` sends raw542 `eServer_GET_AVATAR_ITEM_ONE_REQ` with DWORD2 as its only Int32 body.
+- Server raw542→logical1324 mapping is present in `R188607OpcodeTable.cs`; ClientConnection dispatches logical1324 to `ItemHandle.Handle_GetAvatarItemOne`.
+- `Handle_GetAvatarItemOne` reads one Int32 ItemNum and invokes `getAvatarItemOne` → `usp_getAvatarItem`; procedure reads both `tblAvatarUser` and `tblAvatarUserCharacter` inventory state. So raw1303 DWORD2 is an inventory-refresh ItemNum selector.
+- Exact equality with raw1150 request ItemNum remains unproven; do not yet use field2 as a deletion key without validation.
+- raw1258 still lands on the examined receive dispatch default/log path `0x1406E59D7`; no dedicated parser body discovered.
+- Next: keep status0/status4 reason unresolved; get live read-only DB routine/trigger output and prove raw1150 consumption path before implementing atomic item consume + personal-score update.
+## Latest G01 frontier — EventType34 personal AddPoint DB crosswalk (2026-12-30)
+
+- New focused report: `reports/R188607/G01_Atelier_EventType34_Personal_AddPoint_DB_Crosswalk_2026-12-30.md`.
+- The user-supplied MariaDB export (`ข้อความที่วาง (1)(8).txt`, 2026-12-29) contains the complete `usp_competitionEvent_addPoint` body. With `useCompetitionEvent=34` and a user membership row whose PartyType joins `EssenCompetitionEventInfo.fdEventType=34`, the procedure reaches its ELSE branch and increments personal `fdPoint` and `fdAccPoint` by the same `point` delta. EventType34 is excluded from both the special daily-cap list and the later aggregate-update whitelist. This is consistent with personal Atelier scoring; do not add 34 to any team aggregate list.
+- The supplied `usp_competitionEvent_pointReward` body chooses aggregate `GameDataCompetitionEventInfo.fdPoint` when `EssenCompetitionEventInfo.fdGroup=1`, otherwise personal `UserCompetitionEventPartyInfo.fdAccPoint`. Whether the Atelier Client actually invokes this procedure is not proven; do not seed fdGroup/reward rows until the R188607 reward path/resource is traced.
+- The personal AddPoint routine does not consume inventory and declares no explicit transaction. It is not yet a complete raw1150 implementation. Raw1303 status 0 arithmetic matches it, but status0 business meaning and raw1150 status choice remain unproven.
+- **Next:** trace Client status0/status4 selection at raw1150 confirmation/callback and the ACK virtual slots +0x21B0/+0x21B8/+0x21C0; obtain live read-only DB output for Potion descriptor/inventory class and all persistent inventory mutators; only then design an atomic personal-score + item-consumption path. Raw1150 remains capture-only; no team aggregate.
+
+
+### 2026-12-30 — ItemPoint acceptance harness syntax correction
+
+- Fixed a duplicate top-level `const connection` declaration in `tools/tests/r188607_competition_event_itempoint_raw_capture_acceptance.js`; it previously caused a parse-time SyntaxError before any assertion could execute.
+- Added a guard that the EventType34 AddPoint crosswalk preserves the personal-only scope and explicitly records that the legacy point procedure does not consume inventory.
+- No production handler, opcode, or SQL was changed. The full Node test and Release build have not been executed; GitHub workflow remains manual-only and this script is not currently wired into it.
+- Continue with Client raw1303 status selector/callback provenance and read-only live DB inventory-consumption evidence. No team aggregate work.
+
+
+### 2026-12-30 — Raw1150 sender chain resolved; raw1303 branch labels corrected
+
+- Client executable SHA reverified: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Exact UI path: action code `0x00B2` → lookup helper `0x140CBF290(ItemNum, current PartyType)` → confirmation callback `0x140F23050` → serializer `0x14070DA90` → raw1150. Wire body is two Int32s: selected ItemNum and constant 1.
+- Four known ItemPoint rows are only PartyType148, not 149; keep PartyType149 purpose unresolved and never infer teams.
+- raw1303 status4 increments personal pair fields separately (DWORD0, DWORD1), refreshes raw542 using DWORD2 and invokes vslot +0x21B8. Status0 increments both counters by DWORD0 under key0, refreshes raw1280 and raw542, and invokes +0x21B0. Other nonzero/non4 statuses invoke +0x21C0.
+- Withdraw the earlier UI message-name mapping for status0/status4: lookup constants do not directly match the two previously claimed resource keys. Keep labels unresolved until the Client string table lookup contract is proven.
+- **Next:** trace the origin of the status byte/key used by the raw1150 Server reply; obtain owner-run read-only inventory diagnostics and exact deployed persistent item mutator definitions; then design/test one atomic personal-score + debit transaction. Do not emit a guessed status, do not mutate DB, and do not add team aggregates.
+
+
+### 2026-12-30 — raw1303 callback status messages resolved
+
+- Corrected string-table ordinal calculation: the first `LANGUAGECODE\tTHAI` header is not an entry. Callback keys are now aligned exactly to the entries after that header.
+- Status 0 → `MSG_CONTRIBUTE_SUCCESS`; status 4 → `MSG_ADD_COMPETITION_EVENT_POINT` with `%d`; status 1 → `HS_ERR_UNKNOWN`; status 2 → `FAILED_CANNOT_CONTRIBUTE_MORE_TODAY`; status 3 → `MSG_DRHELL_BATTLE_CANNOT_INPUT`.
+- Status 4 is now the strongest Client-side candidate for raw1150 ItemPoint success, but remains unproven as the Server response contract. No hardcoded reply status.
+- Expanded the READ-ONLY inventory diagnostic to list item/use/delete/consume/competition-event routines, schema-wide relevant triggers and scheduled events. It still performs no CALL or mutation.
+- Next: obtain the owner's read-only diagnostic output and exact deployed inventory mutator routine bodies; determine whether Potion inventory is in tblAvatarUser or tblAvatarUserCharacter; then design an atomic personal score + debit procedure. Keep raw1150 capture-only and no team aggregate.
+
+
+### 2026-12-30 — raw1150 response registration confirmed
+
+- Client initializer at 0x14074BF4F calls 0x140767300 with request raw1150 (0x047E), response count 2, raw1303 (0x0517) and raw1258 (0x04EA). The helper iterates both 16-bit response IDs and records them in the request registration structure.
+- The callback string-table mapping is resolved: status0 = MSG_CONTRIBUTE_SUCCESS; status4 = MSG_ADD_COMPETITION_EVENT_POINT; statuses1–3 = HS_ERR_UNKNOWN / daily contribution cap / DrHell restriction.
+- The raw1150 Server return status remains unproven. Status4 is strongest Client-side candidate for Potion success, but no hardcoded status or handler change.
+- **Next:** persistent inventory mutator provenance, actual Potion inventory table, exact deployed routine/trigger bodies, and a single atomic debit + personal score transaction. Keep raw1150 capture-only; no team aggregate.
+
+
+### 2026-12-30 — raw1303 status map key distinction resolved
+
+- Status4 reads Client setting `useCompetitionEvent` and uses that value as the point-pair key; Type47 Atelier uses EventType 34.
+- Status0 parses literal `"0"` and updates only pair key 0, while also requesting raw1280 PartyInfo refresh. It does not update the Type47 key-34 score pair.
+- Therefore status4 is required for the raw1303 ACK path itself to update the Atelier score shown by Type47. This is Client-side behavior; the Server raw1150 response still needs implementation and live confirmation.
+- Next: owner-run DB inventory diagnostics and exact persistent item mutator definitions, then atomic personal score + one-item debit. No team aggregate.
+
+
+### 2026-12-30 — Shared ItemPoint gate and fourth field parser boundary
+
+- Found three UI callers of `0x140CBF290`: `0x140F1D648`, `0x1412BFBEE`, `0x14134909C`. All test action `0x00B2`, pass selected ItemNum plus current PartyType and reuse confirmation callback `0x140F23050` / raw1150 serializer `0x14070DA90`.
+- Rechecked ItemPoint parser `0x140CE2E40`: it performs three numeric conversions, stores a 12-byte record for ItemNum/Point/PartyType, and does not convert/store the fourth `fdAddSeasonPassPoint` boolean in this Client runtime map.
+- This does not prove the Server ignores the boolean. Continue to locate server-side use before deriving `fdAccPoint` behavior from false.
+- Next: owner-run expanded read-only DB diagnostic and exact persistent item-debit definitions; resolve DWORD2 equality. No team aggregate.
+
+
+### 2026-12-30 — raw1258 failure-ACK receive path classified
+
+- The Client initializer registers raw1150 with two response IDs: raw1303 success and raw1258 failure. The receive-dispatch table slot for raw1258 resolves to `0x1406E59D7`, not a dedicated payload parser.
+- The target branch calls `0x1407608A0` and logs `[%s]Unknown. protocol=%s` (`0x141D48938`) under `CCommunityClient::dispatchPacket` (`0x141D48960`), then releases the temporary diagnostic buffer. No typed payload reads or packet-specific ACK callback were observed on this slot.
+- Classification: registered/named failure response, but generic unknown-protocol fallback in the examined dispatcher. This does not establish an empty body, payload schema, or whether another subsystem handles the ID.
+- **Next:** do not synthesize raw1258. Keep raw1150 capture-only; obtain the owner's read-only inventory diagnostic and deployed mutator definitions, then prove one atomic Potion debit + personal EventType-34 score update and capture the actual raw1303 response.
+
+
+### 2026-12-30 — raw1258 generic response-state bookkeeping qualification
+
+- Incoming dispatcher `0x1406C7380` calls `0x140767240` before the raw parser table, passing `client+0x188` and the incoming raw opcode.
+- The helper looks up the registered opcode node and clears its state byte at node+2 recursively across related child nodes. The registration helper `0x140767300` establishes the raw1150 request node and response nodes raw1303/raw1258.
+- Thus raw1258 is not completely untouched: generic response-state bookkeeping runs before dispatch. It still has no typed payload parser or packet-specific ACK callback in the examined table; it proceeds to `0x1406E59D7` and the Unknown-protocol diagnostic. Do not invent an empty/body schema.
+- **Next:** inventory diagnostic results and exact deployed mutator definitions; maintain capture-only raw1150 pending atomic personal-score + Potion debit proof.
+
+
+### 2026-12-30 — Live ItemPoint Inventory SQL results received
+
+- User's executed READ-ONLY diagnostic returned ItemPoint descriptors: 132388→(fdCharacter=0,fdPosition=178,fdItemKind=69), 132394→70, 132400→71, 132406→72. This descriptor shape routes to ordinary `tblAvatarUser` in the existing delete procedure.
+- The union query over `tblAvatarUser` and `tblAvatarUserCharacter` returned no owner rows for any of the four ItemNums; there is currently no Potion test stock in either store according to this snapshot.
+- Relevant tables `tblAvatarUser`, `tblAvatarUserCharacter`, `UserCompetitionEventPartyInfo`, and `EssenCompetitionEventInfo` are InnoDB. The matching trigger/scheduled-event diagnostic result sets had no rows.
+- Live routine bodies show `usp_deleteUserItem` and `usp_deleteUserItemList` each issue `START TRANSACTION`/savepoint and their own `COMMIT`; `usp_subtractByType` routes type100/400 through `usp_deleteUserItem`. MariaDB `START TRANSACTION` implicitly commits an existing transaction, so these are excluded from the new combined debit+score transaction.
+- The returned `usp_competitionEvent_addPoint` body updates personal `fdPoint/fdAccPoint) for EventType34 and excludes 34 from the party-aggregate whitelist. It has no explicit transaction start/commit or nested calls, but silently leaves when active membership is absent; prevalidate and verify score deltas before committing an outer wrapper.
+- **Next:** create the minimal raw1150 atomic design using direct `tblAvatarUser` row DML plus the personal EventType34 score update, with explicit membership/item/expiry validation and rollback checks. Before live acceptance, grant one Potion through a reversible normal item-grant path to a dedicated test account. Do not call the legacy delete/subtract helpers; do not add PartyType149 rows or team aggregate.
+
+
+### 2026-12-30 — ItemPoint delete-helper Collection side effects pending
+
+- The returned `usp_deleteUserItem` body also updates `UserItemCollection.fdPoint`, deletes `UserItemCollectionElements`, and decrements `fdReleasedItemCount` when an element existed. The first inventory diagnostic did not query these Collection relations for ItemNums 132388/132394/132400/132406.
+- A narrower READ-ONLY follow-up is now committed: `database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. It checks full descriptor fields, `EssenItemCollectionDesc`, existing Collection elements, and inventory count/expiry after a normal test grant.
+- Do not implement a simplified direct inventory UPDATE until these possible side effects are classified. Keep the debit+personal score in one outer transaction; do not call legacy delete/subtract helpers that start and commit their own transactions.
+
+
+### 2026-12-30 — R188607 raw1303 ACK wire-send seam confirmed
+
+- The capture adapter receives raw1150 before the shared logical switch and still sends no ACK. No raw1303 ACK enum member/logical alias exists in `Opcodes`/R188607OpcodeTable/approved TX map.
+- `ClientConnection.SendAsync(NetPacket)` invokes the profile TX resolver; `SendAsyncRaw(NetPacket)` calls `EncryptPacket(payload, false)`, preserving framing/encryption while bypassing the outer TX map. This is the appropriate isolated future sender for an already-proven raw wire opcode 1303; it also bypasses normal ProtocolDump TX logging, so explicit outcome logging is required.
+- Client raw1303 body is 3 Int32 + status byte. Status4 is required for EventType34 point pair updates. Do not add synthetic legacy enum/TX entries.
+- Extended `G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql` to inspect Collection table engines/keys, score table lock keys, active event settings, EventType34 definitions and event-scoped 148/149 membership.
+- **Next:** execute that READ-ONLY follow-up; once the relevant tables and membership are proven, prepare an atomic transaction that reproduces applicable Collection cleanup and calls transaction-neutral personal AddPoint. Keep raw1150 capture-only until one Potion owner row and runtime response are verified.
+
+
+### 2026-12-30 — Raw1150 C# transaction owner requirement
+
+- `AgentServer.Database.MySqlCommandHelper` creates/opens its own connection and does not expose a `MySqlTransaction` binding. It cannot be used to sequence the inventory debit, Collection cleanup and personal AddPoint in one caller-owned transaction.
+- The R188607 event handler already uses direct `MySqlConnection` / `MySqlCommand` for scoped DB reads. A future raw1150 handler should own one direct connection+transaction and bind every command (including `CALL usp_competitionEvent_addPoint`) to it. Keep AddPoint transaction-neutral; the wrapper owns commit/rollback and verifies the exact score deltas before sending raw1303 status4.
+
+
+### 2026-12-30 — Separate normal Potion test-grant path identified
+
+- User-supplied routine output shows `usp_giveItemByUserNum` resolves the descriptor tuple `(fdCharacter,fdPosition,fdItemKind)` and inserts/increments ordinary `tblAvatarUser`. Its own START TRANSACTION/COMMIT means it is a separate grant operation, never a nested raw1150 debit helper.
+- Known tuples: 132388→(0,178,69), 132394→(0,178,70), 132400→(0,178,71), 132406→(0,178,72).
+- Extended the cleanup READ-ONLY diagnostic to retrieve exact `information_schema.PARAMETERS` metadata for grant/delete/AddPoint routines. No test Potion was granted. Do not draft/run a grant until exact signature, `fdCanStack` and a dedicated test user are confirmed.
+
+## Superseding G01 update — EventType32 reference and Atelier RoomKind gap (2026-12-30)
+
+- User supplied the follow-up SQL results. Legacy EventType32 -> Main PartyType140 exists; Essen subparties 141/142 are Team A/B and GameData maps those legacy subparties. This is a reference shape only: the user's explicit Atelier requirement remains personal EventType34 points, not team aggregation.
+- Legacy point/reward rows in the supplied result cover EventTypes 7 and 19–22; they do not establish EventType34 reward levels/items. Do not copy them into Atelier.
+- `usp_getRoomKindID` selects RoomKindID, GameMode, Channel, PlayMode from `essenroomkindid`. PlayerCount schema has PK fdRoomKindID and fdMin/fdMax/fdUse, but actual rows for Atelier RoomKinds392–402 were not supplied.
+- Added `database/diagnostics/G01_Atelier_RoomKind_PlayerCount_PartyJoin_ReadOnly.sql` and report `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md`.
+- **Next:** execute that read-only SQL and return RoomKind392–402 rows, PlayerCount392–402 rows, and SHOW CREATE bodies for PartyJoin + AfterProcess. Then map raw220 Client request fields to the routine and determine the smallest R188607-only single-party membership path. Do not seed 148/149, subparties, rewards or room caps from guesses. raw1150 remains capture-only.
+ 
+## 2026-12-30 — Live PartyJoin procedure + missing Atelier room rows
+
+- User returned full schema/indexes and live `SHOW CREATE` for PartyJoin/AfterProcess. `EssenCompetitionEventInfo` PK=PartyType; GameData main-event PK=(EventType,PartyType); UserCompetitionEventPartyInfo PK=(UserNum,PartyType), stores personal fdPoint/fdAccPoint, no EventType column.
+- RoomKind392–402 and PlayerCount392–402 result sets were empty. Do not infer Channel/PlayMode/capacity or seed those IDs.
+- Active settings: competitionEventOn=true, useCompetitionEvent=34. Legacy PartyJoin selects PartyType only from GameData rows for active EventType, then optional SubParty from the main-party mapping; AfterProcess reads reward/EXP config from Essen using active EventType, inserts membership, and may issue rewards.
+- With no EventType34 Essen/GameData Party rows, the generic PartyJoin path has no valid joinPartyType and cannot safely create Atelier membership. This is a confirmed current DB gap, not a client UI issue.
+- Membership table can store personal score by user/PartyType. Existing resource evidence suggests PartyType148 candidate, but this SQL alone does not prove it is the sole correct membership key. No PartyType149/team/subparty seed.
+- Full details: `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md` (commit `7f59b8ea1a2718f7ebf7e9bd280c766985efa56d`).
+- **Next:** inspect Client raw220 PartyJoin callsite/handler and separately trace RoomKind392–402 from R188607 resources + server loader. Determine whether this event actually invokes PartyJoin or uses a dedicated single-Party membership path. Do not change DB or enable raw1150 consumption until membership path is proven.
+
+
+- Further raw220 lead closure: helper `0x1405CE050` maps kind12 to value 0xDC, but the direct callers serialize outer opcodes 0x0409, 0x0536, 0x00E7 and 0x01AB. This is an inner code/field, not proof of top-level raw220. Updated focused trace §6.
+
+
+## Superseding G01 raw220 update — general sender known, Atelier link open (2026-12-30)
+
+- Client `0x14070D860` emits top-level raw220 with one WORD body value. General serializer/body is known; not yet an Atelier-specific contract.
+- `0x1401F28E0` caller is legacy EventChannelRenewalUI configured to 2023 Dimension TryOut, not Atelier.
+- `0x1412E15E0` handles `JoinBtn`, tests PartyType via `0x140D437A0`, and can send WORD [object+0x28]. Current 2025 Atelier GUI descriptor has `JoinTeam` control, not `JoinBtn`; link unproven.
+- Other senders include two guarded WORD0 calls and action dispatcher [r14+0x18]; ownership unproven.
+- Dedicated callsite report: `reports/R188607/G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md`. Do not treat generic caller as Atelier PartyType148 until callback ownership is proven.
+- Continue tracing the Atelier JoinTeam object's callback registration and the specific caller; then establish WORD semantics, ACK and membership storage. No Server change until confirmed. Execute read-only Personal_Point_Storage diagnostic and RoomKind diagnostic.
+
+
+## G01 protocol gap — raw220 WORD body is not consumed by current Server (2026-12-30)
+
+- Verified R188607 RX mapping raw220->logical1706 PartyJoin_REQ; TX mapping logical401 PartyJoin_ACK->wire1661.
+- Client sender emits a single WORD. Current CompetitionEventHandle.Handle_PartyJoin accepts PacketReader but consumes none of it; it calls generic PartyJoin SP with active EventType34. This is a confirmed body/handler mismatch, but semantics/Atelier caller ownership are not yet known.
+- Current logical401 ACK serializer emits result int32, then on OK PartyType int16, SubPartyType int16, rewardCount int32, and five int32 fields per reward. PartyUserInfo follows as a separate packet.
+- Do not patch reader or SP yet. Continue tracing the Atelier JoinTeam callback to its actual caller and determine WORD meaning; obtain live diagnostics for EventType34 Party148 and PersonalPoint mappings first.
+- See G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md §8.
+
+
+## G01 next: prove Atelier JoinTeam callback ownership
+
+- Generic raw220 JoinBtn callback 0x1412E15E0 is in vtable 0x141F068E0 constructed by 0x1412E7440; its direct constructor callsites are associated with legacy park/event UI resources (PierootParty, Park_AssaultRaid, WinterFestival2016). It is not yet a 2025 Atelier owner.
+- Atelier TeamJoinBase descriptor contains JoinTeam at byte offset 1004 but no embedded action callback name. Do not equate JoinTeam to JoinBtn.
+- Continue identifying the code that binds the 2025 Atelier JoinTeam control to a callback/action, then test whether that route reaches raw220 sender 0x14070D860. Current generic handler reader/ACK gap is recorded separately.
+
+
+## G01 instrumentation checkpoint — awaiting raw220 request observation
+
+- Commit e70059f38a3273624931dd922da4494a5ffdd649: R188607-only non-consuming PartyJoin body log records reader offset, remaining, first 16 bytes hex, and LE WORD. It does not move reader offset or alter join logic/state.
+- Other profiles unchanged. Do not infer PartyType from the logged WORD before the Atelier JoinTeam callback is proven.
+- Build not verified: no dotnet on PATH; GitHub hostname could not resolve for local clone; GitHub commit status/workflow response empty. No local or CI build claim.
+
+
+## G01: exact TeamJoinStart raw220 Close trigger proven; next resolve team selection
+
+- Atelier Scenario CCTREventChannelScenarioWinter2025::_endText creates lambda_1 and stores it in TeamJoinStart callable wrapper. Clicking Close invokes lambda_1 and sends raw220 with WORD 0 once per Scenario instance. Prev/Next only paginate. Detailed: G01_Atelier_TeamJoinStart_Close_Raw220_Trigger_2026-12-30.md.
+- Correction: controller+0x90 is callable target for wrapper +0x58, not an independent callback. Do not repeat earlier misclassification.
+- Next trace TypeSelectDlg (_Join.gui) and TeamSelectDlg (_Join_TeamChoicePopup.gui), particularly Angel/Devil buttons and Random/Select Join confirmation, to identify raw220 calls and WORD values. Do not interpret zero as PartyType or event reset yet.
+- Keep PartyType148 ItemPoint personal separate from faction types 127/128, and keep RoomKind raw207 flow separate from raw220 party selection.
