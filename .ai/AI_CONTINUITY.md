@@ -1861,3 +1861,10 @@ Client Research main resources checked:
 - essenassistitemroomkind.txt blob 12180868f8526d35bcaafa7bb0bd4888a303f58b includes 392–400, 401 and 402, but this is only a Client assist-item eligibility list. It is not a Server GameMode/Channel/PlayMode/PlayerCount source; do not add 401 to Atelier.
 
 Current next operator action: run database/diagnostics/G01_Atelier_Entry_Guards_And_Map_Support_ReadOnly.sql in Navicat and return all 18 result sets. No DB mutation, production code change, build, startup or live Client test occurred. The immediate RoomKindInfo/PlayerCount/MapInfo gaps remain unresolved; do not prepare DML.
+
+
+### 2026-12-31 — Diagnostic amendment: include Server-loaded Assault limit
+
+The new Atelier Entry Guards / Map Support diagnostic now has **19** result sets (not 18). Result 19 queries EssenAssaultModeLimitInfo for RoomKinds392–400/402. This is a verified Server consumer: RoomServer MapHolder loads fdRoomKindID/fdAttackLimit, and NormalRoom.EnterRoomCheck enforces the AttackPoint minimum. It is an additional entry gate, not a source for RoomKindInfo GameMode/Channel/PlayMode or PlayerCount Min/Max/Use.
+
+Updated SQL commit: 29610c12daf5ebe43046d3ef867a78e665fc2f5e. Run the current 19-result diagnostic revision.
