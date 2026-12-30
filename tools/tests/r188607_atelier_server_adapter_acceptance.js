@@ -59,10 +59,13 @@ ok(itemPoint.includes('new MySqlCommand(\n                                "usp_c
 ok(itemPoint.includes('pointAfter != pointBefore + point || accPointAfter != accPointBefore + point') &&
    itemPoint.includes('transaction.Commit();'),
    'both personal counters are checked for the exact delta before commit');
-const commitIndex = itemPoint.indexOf('transaction.Commit();');
+const transactionMethodIndex = itemPoint.indexOf('private static bool TryAwardPersonalPoint(');
+const commitIndex = itemPoint.indexOf('transaction.Commit();', transactionMethodIndex);
+const awardCallIndex = itemPoint.indexOf('if (!TryAwardPersonalPoint(');
 const ackIndex = itemPoint.indexOf('client.SendAsyncRaw(');
-ok(commitIndex >= 0 && ackIndex > commitIndex,
-   'raw1303 success is queued only after the database transaction commits');
+ok(transactionMethodIndex >= 0 && commitIndex > transactionMethodIndex &&
+   awardCallIndex >= 0 && ackIndex > awardCallIndex,
+   'raw1303 is queued only after the transaction helper committed and returned success');
 ok(itemPoint.includes('rawOpcode != PointAddUseItemRequest') &&
    itemPoint.includes('raw 1739') === false &&
    itemPoint.includes('raw 1224') === false &&
