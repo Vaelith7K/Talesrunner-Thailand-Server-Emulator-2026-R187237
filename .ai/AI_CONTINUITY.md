@@ -1707,3 +1707,12 @@ Critical boundary: transaction COMMIT/ROLLBACK status was not included in the us
 - Do not point Party148 at group 11961 yet. Need the deployed `usp_giveReward` body and exact header check first; group header settings must not be guessed.
 - Diagnostic: `database/diagnostics/G01_Atelier_RewardGroup11961_Header_And_GiveReward_ReadOnly.sql`.
 - Next concrete action: inspect `SHOW CREATE PROCEDURE usp_giveReward`, then decide whether group 11961 can be safely repaired/reused or whether equivalent valid group configuration exists.
+
+
+### 2026-12-31 — Atelier PartyJoin reward DB path resolved; header repair pending
+
+The deployed PartyJoin procedure confirms first-time membership is guarded by an existence check in UserCompetitionEventPartyInfo; an existing member receives SQLSTATE 45000 / `already join party` before any reward procedure runs. On the first path it selects PartyType/SubPartyType, invokes AfterProcess within the transaction, and commits. AfterProcess inserts membership, reads the selected event/party's `EssenCompetitionEventInfo.fdRewardGroupID`, invokes `usp_giveReward` for nonzero IDs, collects the returned reward rows, and returns rewardType/rewardItem/rewardCount to the existing C# PartyJoin ACK path. Thus the normal DB path both grants inventory and produces the ACK reward list; no direct C# grant is indicated.
+
+The user-provided `usp_giveReward` body shows rewardType100 is granted through `usp_giveItemByDescNum`. Group11961's three detail rows are the exact requested ItemNums 132340/132338/132379, one each, giveRate100. Existing giveMethod0 headers returned by the user show fdLuckyDependency=0, fdGiveMethod=0, fdMaxGiveCount=0, fdMinGiveCount=0. However, the Group11961 parent header itself is absent, and the exact reference scan for that ID is still required. Do not point Party148 at 11961 or synthesize the header until that scan is returned.
+
+Preserve exactly-once behavior: existing membership must continue to fail before AfterProcess, and the existing C# already-joined path must continue to skip PartyJoinOK. No DB write, build, startup, or Client test is claimed. Next: inspect references to 11961 and full representative giveMethod0 header rows; then prepare a guarded DB-only header repair + Party148 mapping with backup and rollback.
