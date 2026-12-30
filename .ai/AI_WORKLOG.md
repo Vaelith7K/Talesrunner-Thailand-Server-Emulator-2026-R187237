@@ -6789,3 +6789,33 @@ Perform Release build and controlled R188607 test; capture raw2117 and decode St
 - Updated detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md`.
 - Next: trace initialization/writes of singleton offsets +0x9708/+0x9710 and follow parser callback wrapper 0x141636910. Do not guess time values or change raw350.
 
+
+
+## 2026-12-31 — G01 R188607 NextGameInfo schedule-bounds push
+
+### Client parser
+- raw381 / logical546 dispatches to parser 0x14079D9D0. It reads Int32 result, UInt16, byte, byte. Only result=0 enters the success parser; nonzero result does not update ScheduleInfo bounds.
+- Success parser 0x140762200 reads two header Int32 values, record count and 9-byte rows, then two Int64 timestamps into manager +0x9708/+0x9710. These are the same fields read by native ScheduleInfo renderer 0x140170140.
+- Following fields are a UInt16-length string, Int32, another UInt16-length string, byte, and nested list. Nested parser 0x140761820 supports count=0 without row payload.
+- `Utility.ConvertToTimestamp` uses local-epoch milliseconds after GameDate Gregorian normalization.
+
+### Source implementation
+- Added R188607 success-layout overload to `AgentServer/AgentServer.Packet.Send/CompetitionEvent_NextGameInfo.cs`, using status 0, parser-aligned field sizes/order, supplied timestamps and empty ancillary lists.
+- Original single-argument constructor retained exactly for legacy behavior.
+- `LoginTrafficManager.LoginProcess` pushes the success overload only for ClientProfileId R188607, after `CompetitionEventHandle.SendAlreadyJoinedAtLogin`.
+- Daily bounds: 04:00:00.000 to 04:59:59.999. If login is at/after today's end, next day's window is sent.
+- Diagnostic: `R188607_NEXT_GAMEINFO` with user number and exact bounds.
+- Added `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js`.
+
+### Verification / outstanding
+- Read back all modified server/test files and ran in-memory source assertions: 25/25 passed.
+- Acceptance script has not been launched as a local Node process. No C# build, DB write, server restart, live login, packet capture or Client GUI verification.
+- The separate user-reported closed state `04:59 - 05:00` is not yet explained or implemented. The current fix only provides the active time bounds and before-open next-window behavior.
+
+Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+
+### Next actions
+1. Run consolidated AgentServer Release build.
+2. Restart AgentServer and log in with R188607. Confirm `R188607_NEXT_GAMEINFO` log and capture raw381; confirm result=0 and the two timestamps are decoded correctly.
+3. Confirm before-open `--:--` and active-window `04:00 ~ 04:59`.
+4. Continue the native close-state path for `04:59 - 05:00`; do not mark it complete based only on the current renderer trace.
