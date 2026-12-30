@@ -160,3 +160,23 @@ After the user returned the read-only diagnostic output, the write-capable seed 
 - The static acceptance source assertion was updated to require the two SubParty table checks and the expanded JoinRatioReward predicate.
 
 This does not change the proposed data: one personal EventType34/PartyType148 definition and one GameData candidate only; no PartyType149, SubParty, reward, or team rows. The seed still leaves the transaction open for explicit operator review. The committed Node acceptance script has not been executed; this is a source edit only. No SQL/DML/COMMIT, build, Server startup or Client test occurred.
+
+
+## 12. Live raw1150 ItemPoint test — 2026-12-31
+
+The user reported consuming ten ItemNum132400 ItemPoint items and observing a total personal-score increase of 100,000.
+
+The uploaded AgentServer log (same runtime session, userNum=3) provides the following evidence:
+
+- PartyUserInfo was queued with PartyType148 / SubPartyType0 before the ItemPoint actions.
+- Ten raw wire 1150 RX requests were observed.
+- Each request is followed by a log entry `R188607 ItemPoint transaction committed` with `itemNum=132400`, `point=10000`, `ackQueued=true`, `rawAck=1303`, `status=4`.
+- Therefore the log supports ten successful transaction commits and ten queued status4 ACKs, totaling 100,000 points, consistent with the user's reported Client result.
+- RX diagnostics show raw1150 `map=no`; this adapter intentionally intercepts the raw wire opcode before normal logical opcode resolution. The subsequent transaction-committed entries establish that the tested handler processed those requests.
+
+Evidence boundary:
+- The uploaded log does not include an independent SQL before/after inventory and score snapshot or a TX-side packet capture of raw1303. Do not state those were separately verified.
+- User-observed score result and server-side transaction/ACK-queue records are sufficient to mark the controlled raw1150 live test passed.
+- No Release build result is claimed.
+
+Next: obtain actual `essenroomkindid` and `EssenCompetitionEvent_PlayerCount` rows for RoomKinds392–402 and the deployed `usp_getRoomKindID` definition. Keep empty-room QuickJoin creation fail-closed until the actual GameMode/Channel/PlayMode and PlayerCount min/max/use values are established.
