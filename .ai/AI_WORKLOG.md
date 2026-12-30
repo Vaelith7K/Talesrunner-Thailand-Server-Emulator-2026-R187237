@@ -6513,3 +6513,21 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - This proves ten transaction commits and ten status4 ACK-queue operations in the supplied log, aligned with the user's observed +100,000 total. No independent SQL before/after snapshot or TX-side packet capture was supplied; do not invent those.
 - Closed the controlled raw1150 ItemPoint live-test gate. No Release build is claimed.
 - Next: fetch/inspect latest `essenroomkindid` + `EssenCompetitionEvent_PlayerCount` rows for 392–402 and `SHOW CREATE PROCEDURE usp_getRoomKindID`; only then finish the minimal R188607 empty-room QuickJoin compatibility. Keep fail-closed behavior until values are known. Consolidated Release build and the remaining Lobby Event/Type47/Event Channel paths remain pending.
+
+
+### 2026-12-31 — User returned Atelier RoomKind DB data contract results
+
+- User's Navicat output confirms schemas:
+  - essenroomkindid: fdRoomKindID PK, fdGameMode, fdChannel, fdPlayMode, plus room-kind name fields.
+  - essencompetitionevent_playercount: fdRoomKindID PK, fdMin, fdMax, fdUse.
+  - EssenMapNumByRoomKind: fdRoomKindID and fdMapNum.
+- Current data in range381–402 includes only RoomKinds381–387. No target IDs392–400/402 are present in RoomKindInfo or PlayerCount; EssenMapNumByRoomKind has no Atelier rows.
+- Comparison rows only: 381–386 => GameMode54 / Channel61 / PlayMode3. RoomKind387 => GameMode9 / Channel59 / PlayMode2. PlayerCount rows are 381 4/8, 382 8/8, 383 8/8, 384 8/8, 385 12/12, 386 8/8, 387 4/8, all fdUse=1.
+- Active settings confirmed competitionEventOn=true and useCompetitionEvent=34. Deployed usp_getRoomKindID simply selects RoomKindID, GameMode, Channel, PlayMode from essenroomkindid.
+- Cross-checked Research atelier_roominfo.txt: Join_1..Join_10 target RoomKinds392–400 and 402 and map numbers 5314,5315,80301,80302,5316,5317,5314,5314,5314,5318; TeamMode0=Single. Entry8 in eventchannelgameroomui.data has TeamIndex1=148 and SingleTeamCountRoomKind392–400 (not 402).
+- Important disambiguation: Client fdRoomMode is not Server fdGameMode. Summer2025 resource fdRoomMode318–323 while its DB RoomKinds381–386 use GameMode54/Channel61/PlayMode3. Do not copy fdRoomMode values into DB.
+- Server code inspection confirms RoomKindInfo values load via usp_getRoomKindID; PlayerCount rows load only when fdUse=1. NormalRoom uses GameMode to set default max/slot behavior, PlayerCount.MaxUser to override max, PlayerCount.MinUser for start validation, and PlayMode2 to auto-ready the entrant.
+- AgentServer QuickJoin empty-room creation requires a RoomKindInfo row; it treats a RoomKind as Event when Channel==61 OR (RoomKindID>=310 and an enabled PlayerCount entry exists). No Atelier values can be filled safely from current outputs.
+- RoomServer map crosswalk absence is not the primary blocker: source logs missing map-to-kind mapping but still creates; AgentServer has the exact Atelier MapNum resource fallback. Actual map-info procedure output remains to inspect.
+- Created database/diagnostics/G01_Atelier_RoomKind_MapInfo_Contract_ReadOnly.sql; it only reads metadata/settings and SHOW CREATE procedure definitions, no CALL/DDL/DML. It will help identify the exact map-info table and room-kind attribute source.
+- Next: user returns the new read-only diagnostic output. Only after inspecting usp_getMapInfo body should we query map metadata for the seven Atelier MapNums. Do not create RoomKind rows with guessed GameMode/Channel/PlayMode or caps.
