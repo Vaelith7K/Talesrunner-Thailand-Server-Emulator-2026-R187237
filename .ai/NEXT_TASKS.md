@@ -14,7 +14,7 @@
 - New SQL: `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql`.
 - It inserts one EventType34/PartyType148 Essen definition and one matching GameData candidate; fdGroup=0 personal mode, fdRewardGroupID=0 (no fabricated join rewards), member-count EXP limit=0.
 - No PartyType149, SubParty, reward group, team aggregate or RoomKind data is seeded.
-- **Additional reward guard:** AfterProcess has an independent EssenCompetitionEvent_JoinRatioReward cursor. The seed now preflights/postflights EventType34 + PartyType148 in that table; it must return zero rows before COMMIT. A zero main fdRewardGroupID alone is not sufficient.
+- **Additional reward guard:** AfterProcess has an independent EssenCompetitionEvent_JoinRatioReward cursor. Both the read-only seed diagnostic and the insert-only seed query EventType34 + PartyType148/149 there; the result must be zero rows before COMMIT. A zero main fdRewardGroupID alone is not sufficient.
 - The seed leaves the transaction open for review; operator must inspect postflight, confirm zero JoinRatioReward rows, and COMMIT only if all values are exact. Otherwise ROLLBACK. Guarded rollback file is adjacent.
 - User's current DB still lacks EventType34 definitions/membership, so raw1150 must fail closed without consuming ItemNum132400 until this seed is reviewed/applied and PartyJoin creates the membership.
 
