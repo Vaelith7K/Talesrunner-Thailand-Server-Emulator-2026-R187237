@@ -1771,3 +1771,14 @@ Do not expect existing PartyType148 members to receive the reward after changing
 - RoomServer.MapHolder.LoadMapRoomKind() loads EssenMapNumByRoomKind; RoomServer create path logs missing map-to-kind mapping but continues creation, so this relation table is not the primary blocker. AgentServer already has the resource MapNum crosswalk.
 - Added next read-only diagnostic to inspect usp_getMapInfo, usp_getRoomKindAttr, map-related table columns and map-check setting. Review stored procedure bodies before invoking them.
 - Next: establish map-info rows for MapNums5314,5315,80301,80302,5316,5317,5318; then find authoritative RoomKind GameMode/Channel/PlayMode and Min/Max/Use values. Do not prepare a RoomKind insert migration until these are proven. Afterward test QuickJoin empty-room creation, Release build, and remaining Lobby Event paths.
+
+
+## 2026-12-31 — MapInfo procedure and map-option evidence
+
+- User supplied usp_getMapInfo body: Server MapInfo is loaded from tblMapInfo, including fdPlayMode and fdMapRuleType; other columns are mapped to the RoomServer map metadata. User supplied usp_getRoomKindAttr body: RoomKind attributes are loaded from EssenRoomKindAttr (fdRoomKindID/fdAttrKey/fdAttrValue).
+- User confirmed useMapNumByRoomKindIDCheck=false, competitionEventOn=true, useCompetitionEvent=34. The absence of EssenMapNumByRoomKind rows is not an active creation gate with the current false map-check setting.
+- Research file script/eventchannelrenewal/roominfo/essencompetitionevent_mapoption.txt has exactly two rows matching the Atelier map crosswalk: MapNum5314: fdNum394, fdGameMode1, fdSteppingMode1, fdItemMode0, min8/max8; MapNum5315: fdNum395, fdGameMode0, fdSteppingMode1, fdItemMode1, min12/max12. The file has no rows for the other Atelier MapNums 80301,80302,5316,5317,5318.
+- These MapOption values are map-level option data. No join to RoomKindInfo or EssenCompetitionEvent_PlayerCount has been proven. Do not assign fdGameMode1/0 or map-level Min/Max into RoomKind rows by assumption.
+- Research Client gamemoderule.data associates MapNums80301/80302 with RuleNum117 and MapNum5317 with RuleNum118. This is Client rule metadata, not Server DB GameMode.
+- Added the next read-only query for live tblMapInfo, EssenCompetitionEvent_MapOption, EssenRoomKindAttr and EssenMapEvent results. Inspect the procedure body first (already supplied) and query exact MapNums/RoomKind range; no CALL or DML.
+- Next: inspect those live result sets. Exact RoomKind GameMode/Channel/PlayMode and per-RoomKind PlayerCount remain unresolved. No RoomKind migration is safe yet.
