@@ -6610,3 +6610,15 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Added read-only diagnostic `database/diagnostics/G01_Atelier_Secondary_RoomKind_Map_Sources_ReadOnly.sql` with eight result sets for candidate rows, target/control crosswalks, scoring data, and DDL.
 - Next: user runs the diagnostic and returns every result set. Even if map-crosswalk rows exist, they do not by themselves unblock AgentServer QuickJoin/MAKE_ROOM; still need authoritative `essenroomkindid` GameMode/Channel/PlayMode and PlayerCount Min/Max/Use.
 - No DB writes, C# changes, Release build, Server startup or live Client test were performed.
+
+
+### 2026-12-31 — Secondary Atelier RoomKind/Map candidate data returned
+
+- User returned all candidate query results from G01_Atelier_Secondary_RoomKind_Map_Sources_ReadOnly.sql.
+- EssenMapEvent and EssenMapBoardInfo returned no target rows. EssenMapNumByRoomKind returned only 381→5308, 382→5309, 383→80201, 384→80202, 385→5310, 386→5311. No target Atelier rows.
+- EssenCompetitionEventPoint2_Logic_RoomKind_GameMode, other Point2 logic, GameDataCompetitionEventRoomKindInfo, and additional RoomKind limit/guild-bonus tables returned no target rows.
+- User supplied DDL for EssenMapEvent, EssenMapBoardInfo, GameDataCompetitionEventRoomKindInfo and EssenCompetitionEventPoint2_Logic_RoomKind_GameMode. The columns identify potential map/scoring roles but do not establish the Server RoomKindInfo contract.
+- Re-fetched active branch runtime source. RoomHolder.LoadRoomKindInfo uses usp_getRoomKindID for RoomKindInfo and separately reads enabled PlayerCount. AgentServer GameRoomHandle contains the R188607 Atelier map crosswalk and existing-room map filter, but TryCreateRoomForQuickJoin returns false when RoomKindInfo is absent. MapHolder loads tblMapInfo through usp_getMapInfo and EssenMapNumByRoomKind separately; the inspected loaders do not use EssenMapEvent/EssenMapBoardInfo. NormalRoom uses RoomKindInfo and PlayerCount for mode/capacity/start behavior; missing MapInfo remains a goal-time null-dereference risk.
+- Immediate empty-room blocker remains missing essenroomkindid rows for RoomKinds392–400/402. PlayerCount and Atelier tblMapInfo rows remain absent. No safe GameMode/Channel/PlayMode, Min/Max/Use or map-rule values are established.
+- Updated focused report, continuity and next-task checklist. No DB writes, C# edits, build, Server startup or live Client test were performed.
+- Next: identify an authoritative source for target RoomKind metadata and PlayerCount; do not infer from Client fdRoomMode, MapOption fdNum/GameMode/Min/Max, or scoring tables. Keep create paths fail-closed.
