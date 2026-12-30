@@ -149,3 +149,14 @@ The static acceptance harness was extended to assert that the diagnostic reports
 ## 10. Historical PartyType148 membership preflight
 
 The live schema establishes that UserCompetitionEventPartyInfo has no fdEventType column; it is keyed by user and PartyType only. Inserting an EssenCompetitionEventInfo row that binds PartyType148 to EventType34 would therefore make every pre-existing user row with PartyType148 resolve as an EventType34 membership, regardless of its original event. The earlier user snapshot returned no such rows, but this must be checked again immediately before seeding. The insert-only migration now requires the aggregate count of PartyType148 membership rows to be ZERO before any INSERT, and the read-only seed-contract diagnostic reports the same count. Any nonzero result blocks COMMIT and requires manual provenance review; the seed does not rewrite or delete membership rows.
+
+
+## 11. Seed preflight/postflight completeness hardening
+
+After the user returned the read-only diagnostic output, the write-capable seed was aligned more closely with the diagnostic's full scope:
+- Preflight now queries both `EssenCompetitionEventSubParty` and `GameDataCompetitionEventSubParty` for any subparty relation under main PartyTypes148/149.
+- Postflight now queries both subparty tables as well.
+- Both preflight and postflight JoinRatioReward checks cover EventType34 and PartyTypes148/149, not only PartyType148.
+- The static acceptance source assertion was updated to require the two SubParty table checks and the expanded JoinRatioReward predicate.
+
+This does not change the proposed data: one personal EventType34/PartyType148 definition and one GameData candidate only; no PartyType149, SubParty, reward, or team rows. The seed still leaves the transaction open for explicit operator review. The committed Node acceptance script has not been executed; this is a source edit only. No SQL/DML/COMMIT, build, Server startup or Client test occurred.
