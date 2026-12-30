@@ -1440,3 +1440,15 @@ Next concrete action: inspect the R188607 Client receive dispatch/parser for log
 Detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md`.
 
 **Next operator test after build:** capture raw2117 after R188607 enters Event Channel and verify rows decode as Start | End | RoomKinds | Id; then check whether ScheduleInfo changes to 04:00–04:59. If not, trace the callback-to-control setter. Separately verify whether `competitionEventUsingRoomKind` still omits Atelier RoomKinds392–400/402; this wire fix does not append them.
+
+
+### ScheduleInfo native renderer follow-up — 2026-12-31
+
+- Client function VA `0x140170140` finds the Atelier `ScheduleInfo` control using string key VA `0x141CD9C98`.
+- It has a `--:--` placeholder at VA `0x141CD9C90` and formats four time fields through template VA `0x141CD9C70`: `{0:02}:{1:02} ~ {2:02}:{3:02}`.
+- It calls the text-control setter through vtable offset `+0x30`.
+- Before formatting it reads two 64-bit values from the singleton returned by `0x14003B050`, object offsets `+0x9708` and `+0x9710`; these values are used with Client clock state to produce the four time parts.
+- **Unproven:** the writer/source of those two fields and whether raw2117's parsed schedule rows populate them. Therefore the raw2117 field-order correction is confirmed, but not yet established as the final fix for the displayed 04:00–04:59 / --:-- state.
+
+Next exact callsites: trace initialization/writers for singleton fields +0x9708/+0x9710 and follow raw2117 parser callback wrapper 0x141636910 to the object receiving the schedule vector. Do not alter raw350 or guess the two time values.
+
