@@ -1681,3 +1681,10 @@ Critical boundary: transaction COMMIT/ROLLBACK status was not included in the us
 - Runtime gate now: controlled test user → Atelier PartyJoin → query UserCompetitionEventPartyInfo (PartyType148, SubPartyType0, baseline fdPoint/fdAccPoint) → raw1150 ItemNum132400 → verify inventory -1 and personal fdPoint/fdAccPoint +10,000 → raw1303 status4.
 - No runtime PartyJoin/ItemPoint, SQL execution by assistant, Server startup, Node test, Release build, or live Client validation has been performed. RoomKind392–402 / PlayerCount remains separate.
 - Report: `reports/R188607/G01_Atelier_EventType34_Seed_Commit_Verification_2026-12-30.md`.
+
+### 2026-12-30 — G01 post-PartyJoin read-only diagnostic added
+
+- Added `database/diagnostics/G01_Atelier_EventType34_PartyJoin_PostJoin_ReadOnly.sql`: operator supplies the controlled test UserNum; query returns event-resolved memberships, focused EventType34/PartyType148/SubPartyType0 count, and personal fdPoint/fdAccPoint baseline.
+- Updated `tools/tests/r188607_atelier_server_adapter_acceptance.js` with a static assertion for the new diagnostic. The script was not executed.
+- Next runtime handoff: user triggers Atelier PartyJoin once on the controlled test account, runs the diagnostic with its UserNum, and returns all three result sets. Require exactly one EventType34 PartyType148 membership with SubPartyType0 before attempting raw1150.
+- Seed is already committed and verified in Navicat; do not rerun it. No PartyJoin runtime, ItemPoint runtime, Server startup, Release build, or Client test has yet been verified by the assistant.
