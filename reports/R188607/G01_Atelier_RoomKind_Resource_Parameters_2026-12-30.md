@@ -22,15 +22,13 @@ The file header defines the ten fields as: fdType, button name, MapNum, RoomKind
 | Join_1 | 5314 | 392 | 1 | 0 | 3 | 392 | 0 | 1 |
 | Join_2 | 5315 | 393 | 1 | 0 | 3 | 393 | 0 | 1 |
 | Join_3 | 80301 | 394 | 1 | 0 | 3 | 394 | 0 | 1 |
-| Join_4 | 80302 | 395 | 1 | 0 | 3 | 395 | 1 | 1 |
+| Join_4 | 80302 | 395 | 1 | 0 | 3 | 395 | 0 | 1 |
 | Join_5 | 5316 | 396 | 1 | 0 | 3 | 396 | 0 | 1 |
 | Join_6 | 5317 | 397 | 1 | 0 | 3 | 397 | 0 | 1 |
 | Join_7 | 5314 | 398 | 1 | 0 | 3 | 398 | 0 | 1 |
 | Join_8 | 5314 | 399 | 1 | 0 | 3 | 399 | 0 | 1 |
 | Join_9 | 5314 | 400 | 1 | 0 | 3 | 400 | 0 | 1 |
 | Join_10 | 5318 | 402 | 1 | 0 | 3 | 402 | 0 | 1 |
-
-**Correction:** the exact source row for Join_4 is TeamMode **0**, not 1. The table above mirrors the raw file; verify any copied transcription against the resource before using it.
 
 The source contains RoomKind 402 as Join_10. It does not contain RoomKind 401 in this Atelier room list. This only establishes this resource's configured buttons; it does not establish global absence of 401 from other Client resources.
 
