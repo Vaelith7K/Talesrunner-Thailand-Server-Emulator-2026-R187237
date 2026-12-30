@@ -2096,7 +2096,19 @@ It records proven Daily bounds 04:00:00.000–04:59:59.999 and Closing bounds 04
 ### Latest G01 schedule-source verification — 2026-12-31
 
 - Re-fetched eight authoritative source/test files from the current working branch after the raw381 preamble correction and the Quartz startup guard update.
-- GitHub readback source assertions passed **29/29**. Checks include direct raw381 body order/no preamble/three leading Int32 values; unchanged legacy constructor; daily/closing windows; R188607 profile filter; actor once-per-date filtering; QuartzActor initialized before the sole LoginTrafficManager.Init call; existing project compile item; timestamp utility; and raw381/logical546 mapping.
+- GitHub readback source assertions passed **40/40**. Checks include direct raw381 body order/no preamble/three leading Int32 values; unchanged legacy constructor; daily/closing windows; R188607 profile filter; actor once-per-date filtering; QuartzActor initialized before the sole LoginTrafficManager.Init call; existing project compile item; timestamp utility; and raw381/logical546 mapping.
 - This is not execution of the committed Node acceptance script. No C# Release build, DB change, AgentServer restart, clock simulation or live Client test has occurred.
 - Parameter record: `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`. It includes exact daily/closing bounds, inclusive comparison semantics, timezone assumptions, event activation gating boundary and a worked 2027-01-01 UTC+07:00 raw381 timestamp example.
 - Next: consolidated AgentServer Release build, then live boundary checks at 03:59:59.999, 04:00, 04:58, 04:59, 05:00 exactly and just after 05:00; verify raw381 first three Int32s and the two Int64 bounds. Confirm server timezone before comparing against the worked sample.
+
+
+### Current-HEAD raw381 wire-width / payload validation — 2026-12-31
+
+- Extended `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` to inspect `PacketWriter.cs` and `NetPacket.cs`: short/UInt16=2 bytes, Int32=4, Int64=8, ANSI string prefix=UInt16 TRAnsi byte length, default NetPacket writer little-endian.
+- Empty-list raw381 internal payload is **43 bytes including the two-byte opcode** (2 opcode + 3×4-byte Int32 + 2×8-byte timestamps + 2-byte empty string prefix + 4-byte Int32 + 2-byte empty string prefix + 1-byte boolean + 4-byte nested count). Does not include outer TCP framing/checksum.
+- Current-HEAD GitHub source readback assertions passed **40/40** across serializer layout, exact direct parser header, writer widths, LE encoding, payload size, profile-guarded time segments, Quartz actor/startup order, R188607 filtering, opcode mapping, project inclusion and workflow/test/report links.
+- This is readback/source assertion work only. The committed Node acceptance test was not run as a process; no Release build, DB write, AgentServer restart, raw381 capture or live Client boundary test occurred.
+- Test blob at this checkpoint: `4ebeed236aa5e50deb6ce76fd9cf919e90e8af92`.
+- Updated parameter report: `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`. It contains the 43-byte payload math and timezone-qualified timestamp example.
+- Consolidated workflow remains manual-only; a G01 ScheduleInfo Node guard is now included. It has not been triggered.
+
