@@ -23,10 +23,6 @@ ok(r188607CtorStart >= 0 && legacyCtorStart > r188607CtorStart,
 const success = packet.slice(r188607CtorStart, legacyCtorStart);
 const expectedFields = [
   'ns.Write(0);',
-  'ns.Write((short)0);',
-  'ns.Write((byte)0);',
-  'ns.Write((byte)0);',
-  'ns.Write(0);',
   'ns.Write(0);',
   'ns.Write(0);',
   'ns.Write(Utility.ConvertToTimestamp(scheduleStart));',
@@ -45,6 +41,9 @@ for (const field of expectedFields) {
 }
 ok(success.includes('ns.WriteOP(Opcodes.eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK);'),
    'R188607 success body uses NEXT_GAMEINFO_ACK logical opcode');
+ok(!success.includes('ns.Write((short)0);') &&
+   !success.includes('ns.Write((byte)0);'),
+   'raw381 direct parser has no result/status preamble');
 ok(packet.slice(legacyCtorStart).includes('ns.Write(1);') &&
    packet.slice(legacyCtorStart).includes('Utility.ConvertToTimestamp(DateTime.Today)'),
    'legacy one-argument packet body remains untouched');
