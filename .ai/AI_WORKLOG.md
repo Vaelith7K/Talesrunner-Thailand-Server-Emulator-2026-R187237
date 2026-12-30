@@ -6430,3 +6430,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Created `reports/R188607/G01_Atelier_EventType34_Seed_Commit_Verification_2026-12-30.md` (commit `10ae4843b65074359b415e3ad6a4858df6c87fd5`).
 - Next runtime sequence: controlled test account PartyJoin(EventType34), inspect UserCompetitionEventPartyInfo for PartyType148/SubPartyType0 and baseline personal counters, then test raw1150 with owned ItemNum132400 and verify inventory -1, fdPoint/fdAccPoint +10,000, and raw1303 status4.
 - Assistant did not connect to MariaDB or execute SQL, PartyJoin, ItemPoint, Node tests, Release build, Server startup, or live Client test. This checkpoint is based on user-returned Navicat results plus GitHub source inspection.
+
+### 2026-12-30 — Added post-PartyJoin membership diagnostic
+
+- Created `database/diagnostics/G01_Atelier_EventType34_PartyJoin_PostJoin_ReadOnly.sql` (commit `c8e7a92cf7025650787094bf9906777de7d68c61`). It is read-only and uses `@userNum` as an operator-supplied test account identifier.
+- The diagnostic returns (1) all memberships resolved through EssenCompetitionEventInfo, (2) the focused EventType34 membership count with PartyType148/SubPartyType0 counts, and (3) the personal fdPoint/fdAccPoint baseline before ItemPoint.
+- Updated `tools/tests/r188607_atelier_server_adapter_acceptance.js` to statically assert the new diagnostic contract (commit `45c4e6f8f6928dc73edc505a26307f908a2cd9f1`). No Node execution was available/performed.
+- Next: controlled R188607 Client PartyJoin once, then user runs the new read-only diagnostic for that test UserNum and returns all three result sets. Only continue to raw1150 after exactly one PartyType148/SubPartyType0 membership is confirmed.
+- No direct DB access, PartyJoin runtime, ItemPoint runtime, Server startup, Release build, or live Client test was performed by the assistant.
