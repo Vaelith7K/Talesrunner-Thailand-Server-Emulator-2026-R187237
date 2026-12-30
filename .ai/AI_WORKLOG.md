@@ -6709,3 +6709,14 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Partial GUI feature gap is separate: EventChannelRenewalR188607Handle consumes seven raw requests without ACK until payload contracts are proven (726,799,1070,1227,1579,1797,1811). No attribution to a specific screenshot panel without new capture logs. Kept raw1811 Event User Point distinct from raw1463 Channel Info Request.
 - Added focused PlayerCount UI eligibility report and read-only PlayerCount schema preflight.
 - No PlayerCount DML, handler/ACK change, service restart, build or current-session live Client test occurred.
+
+
+### 2026-12-31 — PlayerCount schema returned and reversible controlled test prepared
+
+- User supplied all five Navicat preflight results. PlayerCount schema: fdRoomKindID int NOT NULL PK; fdMin int NOT NULL; fdMax int NOT NULL; fdUse tinyint NOT NULL; no additional indexes; no trigger rows.
+- User's range 285–402 shows no Atelier PlayerCount rows392–400/402. Active historical rows: Spring2025 369–374 all 1/8/1; Summer2025 381–386 vary (4/8, 8/8, 12/12).
+- Rechecked Research resources: all ten Atelier Join entries use TeamMode0 (Single); event is personal score. Historical evidence does not prove a deterministic MinUser rule. Prepared fdMin=1/fdMax=8/fdUse=1 only as a reversible test candidate; do not call it recovered Atelier production configuration.
+- Reconfirmed AgentServer and RoomServer RoomHolder both load only fdUse=1 rows. NormalRoom applies fdMax to room capacity and fdMin to the generic RoomKindPlayerNum start gate. The PlayerCount ACK sends the full enabled dictionary.
+- Added guarded Apply and conservative Rollback SQL. Apply inserts all ten or zero, requires no existing target rows, no triggers and exact RoomKindInfo 54/61/3 for all ten, and creates a dedicated rollback ledger. Rollback deletes only unchanged rows from that ledger and preserves it for manual verification.
+- Updated PlayerCount parameter report, historical comparison report, NEXT_TASKS, AI_CONTINUITY and AI_WORKLOG.
+- No DB write, service restart, build or live Client retest performed. Next: operator backup + Apply in Navicat, return all result sets, then restart both services and verify ACK membership/card state/Join_1 entry only. Do not Ready/start/GoalIn while Atelier MapInfo is absent.
