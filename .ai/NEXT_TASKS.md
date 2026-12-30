@@ -896,3 +896,13 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - The helper looks up the registered opcode node and clears its state byte at node+2 recursively across related child nodes. The registration helper `0x140767300` establishes the raw1150 request node and response nodes raw1303/raw1258.
 - Thus raw1258 is not completely untouched: generic response-state bookkeeping runs before dispatch. It still has no typed payload parser or packet-specific ACK callback in the examined table; it proceeds to `0x1406E59D7` and the Unknown-protocol diagnostic. Do not invent an empty/body schema.
 - **Next:** inventory diagnostic results and exact deployed mutator definitions; maintain capture-only raw1150 pending atomic personal-score + Potion debit proof.
+
+
+### 2026-12-30 — Live ItemPoint Inventory SQL results received
+
+- User's executed READ-ONLY diagnostic returned ItemPoint descriptors: 132388→(fdCharacter=0,fdPosition=178,fdItemKind=69), 132394→70, 132400→71, 132406→72. This descriptor shape routes to ordinary `tblAvatarUser` in the existing delete procedure.
+- The union query over `tblAvatarUser` and `tblAvatarUserCharacter` returned no owner rows for any of the four ItemNums; there is currently no Potion test stock in either store according to this snapshot.
+- Relevant tables `tblAvatarUser`, `tblAvatarUserCharacter`, `UserCompetitionEventPartyInfo`, and `EssenCompetitionEventInfo` are InnoDB. The matching trigger/scheduled-event diagnostic result sets had no rows.
+- Live routine bodies show `usp_deleteUserItem` and `usp_deleteUserItemList` each issue `START TRANSACTION`/savepoint and their own `COMMIT`; `usp_subtractByType` routes type100/400 through `usp_deleteUserItem`. MariaDB `START TRANSACTION` implicitly commits an existing transaction, so these are excluded from the new combined debit+score transaction.
+- The returned `usp_competitionEvent_addPoint` body updates personal `fdPoint/fdAccPoint) for EventType34 and excludes 34 from the party-aggregate whitelist. It has no explicit transaction start/commit or nested calls, but silently leaves when active membership is absent; prevalidate and verify score deltas before committing an outer wrapper.
+- **Next:** create the minimal raw1150 atomic design using direct `tblAvatarUser` row DML plus the personal EventType34 score update, with explicit membership/item/expiry validation and rollback checks. Before live acceptance, grant one Potion through a reversible normal item-grant path to a dedicated test account. Do not call the legacy delete/subtract helpers; do not add PartyType149 rows or team aggregate.

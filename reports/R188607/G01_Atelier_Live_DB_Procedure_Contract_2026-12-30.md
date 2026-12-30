@@ -192,3 +192,39 @@ This correction supersedes earlier wording in this report and `.ai` notes that d
 - Caller found at 0x14011C646: calls 0x140031CD0 to obtain the object passed in RCX, supplies a separate array at [r14+0x14B0] and two temporary value ranges, then invokes 0x140CE6B60. The caller function builds/filters a pointer list; its domain labels and the semantics of the +2/+0x9C fields are not assigned yet.
 - Proof boundary: startup parse + map population + one runtime non-null/presence filter are now proven. No evidence yet that the four ItemNum entries are looked up to obtain their point values, no proven fourth-flag use, no outgoing packet builder from this path, and no Server dispatch linkage. Packet enum-name strings remain insufficient. Do not modify the award handler or usp_competitionEvent_addPoint until the actual point read and packet callsite are found.
 - Next: resolve caller 0x14011C050 and the object collection at +0xF8/+0x100 in 0x140CE6B60; search for an actual lookup/dereference of the table records (not merely +0x160 non-null), then follow any item award call to the Client packet builder and R188607 dispatch.
+
+
+## 13. User-supplied live ItemPoint inventory/debit procedure output (2026-12-30)
+
+Source: uploaded `ผลsql.txt`, the user's executed READ-ONLY diagnostic output for `tr_game_db` (MariaDB 10.4.28). This section supersedes the earlier state that was waiting for the inventory diagnostic.
+
+### Descriptor/ownership
+
+The four descriptor rows are `132388,0,178,69`, `132394,0,178,70`, `132400,0,178,71`, `132406,0,178,72` for columns `fdItemNum,fdCharacter,fdPosition,fdItemKind`. All have `fdCharacter=0`; by the exact branch in `usp_deleteUserItem` this routes to `tblAvatarUser`, not `tblAvatarUserCharacter`.
+
+The diagnostic's union query over both inventory tables found no owned row for any of the four ItemNums. Treat this as a missing test-stock condition, not proof that the ItemPoint feature does not exist. The output confirms InnoDB for both inventory tables and `UserCompetitionEventPartyInfo`/ `EssenCompetitionEventInfo`. The direct and schema-wide trigger result sets and scheduled-event result set had no matches under the diagnostic filters.
+
+### Transaction audit
+
+- `usp_deleteUserItem`: has `START TRANSACTION`, a savepoint, `UPDATE tblAvatarUser SET fdCount = fdCount - Count ... AND fdCount >= Count` for this descriptor class, deletion of zero-count rows and related cleanup, then `COMMIT`.
+- `usp_deleteUserItemList`: independently starts a transaction/savepoint, decrements `tblAvatarUser` through the DeleteUserItemTable loop, removes zero-count rows and commits.
+- `usp_subtractByType`: for subtract types 100 and 400, calls `usp_deleteUserItem` and propagates its return code.
+
+MariaDB's official transaction reference says `START TRANSACTION` implicitly commits the current transaction if one is active. As a result, none of these three routines is a suitable nested debit helper for a combined debit+score transaction. The new raw1150 operation must own a single transaction and use direct inventory DML for this ordinary consumable (or a separately redesigned helper that does not start/commit its own transaction). Source: [MariaDB START TRANSACTION](https://mariadb.com/docs/server/reference/sql-statements/transactions/start-transaction).
+
+### AddPoint routine cross-check
+
+The same SQL result returns the full `usp_competitionEvent_addPoint` body. For EventType 34 it resolves the active user's party row, bypasses the legacy daily-cap list, and updates the personal row's `fdPoint` and `fdAccPoint` by the supplied `point` amount. Its separate aggregate block does not include EventType 34. No explicit `START TRANSACTION`, `COMMIT`, or nested `CALL` appears in this procedure body, so it can be evaluated as a transaction-neutral candidate inside an outer transaction.
+
+Important failure-path caveat: AddPoint uses `LEAVE main_proc` when the active setting or matching membership is absent; it does not raise an error to force the caller's transaction to roll back. A wrapper must lock/prevalidate the EventType-34 membership first and verify the exact point delta before committing. No actual raw1150 Server call path has been changed.
+
+### Current implementation decision
+
+The best next design is a dedicated, atomic raw1150 procedure/handler for PartyType-148 ItemPoint rows:
+- validate active EventType 34, membership, ItemNum→point mapping and current inventory count/expiry;
+- lock the matching `tblAvatarUser` and `UserCompetitionEventPartyInfo` rows;
+- debit exactly one item directly from `tblAvatarUser`;
+- apply the personal score delta (using the transaction-neutral AddPoint body only after guarding its silent no-op path, or direct equivalent DML);
+- rollback both changes on any mismatch, and return the raw1303 success fields only after commit.
+
+Do not call the legacy delete wrappers in the outer transaction. Do not implement PartyType149 item rows or any team aggregate from current evidence. Since the diagnostic found no current ownership row for any of the four ItemNums, the next DB validation requires a normal, reversible grant of one Potion to a dedicated test account; no test grant has been performed by this session.

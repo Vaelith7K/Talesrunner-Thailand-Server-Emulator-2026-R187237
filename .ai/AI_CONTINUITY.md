@@ -1472,3 +1472,19 @@ Keep the distinction explicit: the opcode-name table/registration calls raw1258 
 The inbound dispatcher `0x1406C7380` calls `0x140767240` at `0x1406C7423` before the raw parser table, passing `client+0x188` and the incoming raw opcode. The helper looks up the opcode's registered node and, when present, clears its state byte at node+2 recursively across its child nodes. The raw1150 initializer `0x140767300` builds the request/response registration nodes for raw1303 and raw1258.
 
 Therefore a registered raw1258 does trigger generic response-state bookkeeping, but this is not a typed payload parser or ACK callback. After that pre-dispatch side effect, raw1258 still reaches `0x1406E59D7` and the generic `Unknown. protocol=%s` diagnostic. Its body schema remains unknown; do not send a guessed empty/structured failure ACK.
+
+
+## 2026-12-30 G01 — Live ItemPoint Inventory SQL results received
+
+User supplied the executed READ-ONLY SQL output (`ผลsql.txt`) from `tr_game_db` / MariaDB 10.4.28.
+
+- ItemPoint descriptors:
+  - 132388 → `fdCharacter=0, fdPosition=178, fdItemKind=69`
+  - 132394 → `fdCharacter=0, fdPosition=178, fdItemKind=70`
+  - 132400 → `fdCharacter=0, fdPosition=178, fdItemKind=71`
+  - 132406 → `fdCharacter=0, fdPosition=178, fdItemKind=72`
+  The exact legacy deletion predicate routes these to `tblAvatarUser`.
+- The query over `tblAvatarUser` + `tblAvatarUserCharacter` found no owned rows for any of the four ItemNums. There is currently no Potion stock in the queried inventory snapshot. Both inventory stores and `UserCompetitionEventPartyInfo` / `EssenCompetitionEventInfo` are InnoDB; matching triggers/scheduled events had no rows.
+- Live `usp_deleteUserItem` and `usp_deleteUserItemList` bodies start transactions and commit internally. `usp_subtractByType` types 100/400 call the former. Exclude all three from a wrapper that needs a single atomic inventory+score transaction: MariaDB documents that `START TRANSACTION` implicitly commits an existing transaction.
+- Live `usp_competitionEvent_addPoint` updates personal `fdPoint) and `fdAccPoint) for EventType34 and its aggregate whitelist excludes 34. The body has no explicit transaction start/commit or nested procedure calls, making it a candidate inside a single outer transaction. It silently leaves when the active setting or membership row is absent; validate membership and verify score deltas before commit.
+- Next frontier: design a dedicated raw1150 transaction with direct DML on `tblAvatarUser` plus personal EventType34 score update, and obtain one Potion on a dedicated test account through the normal reversible grant path before exercising consumption. Keep raw1150 capture-only until implementation/build/live verification. No team aggregate or PartyType149 potion assumptions.

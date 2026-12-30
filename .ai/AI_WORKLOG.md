@@ -6187,3 +6187,18 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - This qualifies the earlier raw1258 conclusion: generic response-state bookkeeping happens pre-dispatch for a registered response, but it does not read payload fields or select a packet-specific parser/callback. Raw1258 then still hits the `0x1406E59D7` Unknown-protocol fallback.
 - Updated focused report, NEXT_TASKS, continuity and static regression assertion. No production code, ACK serializer, SQL, DB data, or config changed. Test/build/live validation not performed.
 - Next: obtain the user's expanded READ-ONLY inventory query output and exact `SHOW CREATE` definitions of persistent inventory mutators; retain capture-only raw1150 until an atomic personal score + Potion debit contract is proven.
+
+
+### 2026-12-30 — User-provided live ItemPoint DB diagnostic analyzed
+
+- Read the uploaded `ผลsql.txt` SQL output using Files retrieval. The descriptor query returned 132388/132394/132400/132406 with `fdCharacter=0`, `fdPosition=178`, and `fdItemKind=69/70/71/72`; the existing delete procedure's exact character predicate therefore routes these to `tblAvatarUser`.
+- The ownership union over `tblAvatarUser` and `tblAvatarUserCharacter` returned no rows for these four ItemNums. Current test blocker: no recorded owner/count row for the ItemPoint consumables in either inventory store. Do not fake ownership or run a DML test against absent rows.
+- The output confirms InnoDB for both inventory stores, `UserCompetitionEventPartyInfo`, and `EssenCompetitionEventInfo`. Direct table triggers, schema-wide matching triggers and matching scheduled-event result sets returned no rows.
+- Reviewed the returned live routine bodies:
+  - `usp_deleteUserItem` starts a transaction/savepoint, decrements ordinary inventory in `tblAvatarUser`, deletes a zero-count row and commits.
+  - `usp_deleteUserItemList` independently starts a transaction/savepoint and commits its batch decrement.
+  - `usp_subtractByType` subtract types 100/400 call `usp_deleteUserItem`.
+  - `usp_competitionEvent_addPoint` has no explicit transaction start/commit or nested calls; its EventType34 ELSE branch adds the same supplied delta to personal `fdPoint` and `fdAccPoint`, while its team-aggregate whitelist excludes EventType34. It silently leaves if active setting/membership resolution fails.
+- MariaDB's official START TRANSACTION reference confirms that START TRANSACTION implicitly commits any active transaction. Thus the old delete/subtract wrappers cannot participate as nested helpers in the intended atomic item-debit + personal-score transaction.
+- Updated both G01 focused reports, NEXT_TASKS, continuity and ItemPoint acceptance assertions. This was documentation/test-guard work only: no production source, SQL migration, DB row, handler, or ACK changed. The static Node acceptance test was not run; no build, AgentServer startup, packet capture, or live Client validation is claimed.
+- Next: design a dedicated raw1150 transaction using direct `tblAvatarUser` DML and personal EventType34 score mutation with membership/expiry checks and explicit post-delta verification. A dedicated test account needs one Potion from the normal reversible grant path before consumption can be tested. Maintain raw1150 capture-only and no team/PartyType149 assumptions.

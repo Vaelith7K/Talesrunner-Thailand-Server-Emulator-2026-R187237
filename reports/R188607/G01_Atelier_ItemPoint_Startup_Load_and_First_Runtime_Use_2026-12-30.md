@@ -411,3 +411,55 @@ Both additional callsites pass the same candidate ItemNum and current PartyType 
 The Research resource header has four columns: `fdItemNum,fdPoint,fdPartyType,fdAddSeasonPassPoint`. In parser `0x140CE2E40`, the row path performs three numeric conversions (calls to IAT integer helper `0x141C67320` at `0x140CE338F`, `0x140CE344A`, and `0x140CE3505`). The third conversion is narrowed to WORD at stack offset `+0x58`. It then allocates a 12-byte map record (`mov ecx,0x0C` at `0x140CE35A0`), writes the first two converted values into the first QWORD, and writes the third value at record offset `+8` as a DWORD. The fourth `fdAddSeasonPassPoint` boolean is not converted or stored by this parser path.
 
 This is scoped to the Client ItemPoint runtime map. It does not prove that the Server ignores the boolean, nor that no other resource/Server path reads it. Do not treat the false values as a proven rule for `fdAccPoint` without locating the Server-side consumer.
+
+
+## 22. User-supplied live DB ItemPoint inventory diagnostics — 2026-12-30
+
+**Evidence source:** uploaded SQL result file `ผลsql.txt` supplied in this conversation. This is the user's executed MariaDB output, not a query run by this session. The active database context provided for this task is `tr_game_db` / MariaDB 10.4.28.
+
+### Descriptor and inventory result
+
+The descriptor query returned these four rows in `tblAvatarItemDesc` (selected fields: `fdItemNum,fdCharacter,fdPosition,fdItemKind`):
+
+| ItemNum | fdCharacter | fdPosition | fdItemKind |
+|---:|---:|---:|---:|
+| 132388 | 0 | 178 | 69 |
+| 132394 | 0 | 178 | 70 |
+| 132400 | 0 | 178 | 71 |
+| 132406 | 0 | 178 | 72 |
+
+For all four entries, `fdCharacter=0`; none satisfies the legacy delete procedure's character-inventory predicate `c <> 0 AND p = 0 AND k = 0`. The relevant ordinary-inventory branch is therefore `tblAvatarUser`, not `tblAvatarUserCharacter`.
+
+The diagnostic's union query over `tblAvatarUser` and `tblAvatarUserCharacter` returned **no ownership rows for any of the four ItemNums** at the time of the user's query. This is an important test-data gap: the DB contains descriptors but no currently recorded owner/count row for these four ItemNums in either inventory table. It does not prove that the Client cannot display a locally configured action, nor that a normal item-grant flow cannot create the ownership rows.
+
+The output reports InnoDB for `tblAvatarUser`, `tblAvatarUserCharacter`, `UserCompetitionEventPartyInfo`, and `EssenCompetitionEventInfo`. The two inventory table column lists expose `fdCount` and the expected user/item keys. The direct and schema-wide trigger result sets and the scheduled-event result set returned no rows under the diagnostic filters; no trigger/event-backed Potion debit path was identified in this capture.
+
+### Existing delete path — confirmed but not transaction-composable
+
+The returned live routine bodies show:
+
+- `usp_deleteUserItem` starts its own transaction, creates savepoint `tran_usp_myRoomDeleteItem`, decrements `tblAvatarUser.fdCount` by its Count argument when `fdCount >= Count` (for these descriptors), removes the row when the remaining count is non-positive, applies its other ordinary-item cleanup, and ends with `COMMIT`.
+- `usp_deleteUserItemList` also starts its own transaction/savepoint and has the same ordinary-inventory count-decrement/delete branch using its temporary `DeleteUserItemTable`.
+- `usp_subtractByType` routes subtract types 100 and 400 through `usp_deleteUserItem`.
+
+This is not safe to call from inside a new wrapper transaction that must atomically change both inventory and personal score. MariaDB documents that `START TRANSACTION` implicitly commits an already active transaction; nested transactions are not supported. The helper's internal `COMMIT` would also end the transaction in progress. See [MariaDB START TRANSACTION](https://mariadb.com/docs/server/reference/sql-statements/transactions/start-transaction).
+
+### Existing personal AddPoint path — usable inside an outer transaction, with a guard
+
+The same uploaded SQL result includes the current `usp_competitionEvent_addPoint` body:
+
+- It reads the active `useCompetitionEvent`, resolves the user's PartyType from `UserCompetitionEventPartyInfo` through `EssenCompetitionEventInfo`, and leaves without a score update if either the setting or a matching membership row is absent.
+- For EventType 34, the routine bypasses the older daily-cap branch and executes the personal ELSE update: `fdPoint += point` and `fdAccPoint += point` for the resolved user/PartyType row.
+- Its party-aggregate update block has an explicit EventType whitelist that excludes 34, which agrees with the user's personal-score-only requirement.
+- No `START TRANSACTION`, `COMMIT`, or nested `CALL` is present in the inspected procedure body. Although the routine metadata declares `NO SQL`, the body plainly contains DML; the declaration must not be mistaken for read-only behavior.
+
+This makes the existing AddPoint routine a candidate to be called inside a single outer transaction after membership has been validated and locked. Because its no-membership path exits normally rather than raising an error, an atomic wrapper must prevalidate the active EventType/PartyType row and verify the exact post-call score delta before committing. Alternatively the wrapper can perform the equivalent personal UPDATE directly. Do not assume the wrapper is complete until that failure path is made rollback-safe.
+
+### Implementation boundary after this DB result
+
+1. Do **not** call `usp_deleteUserItem`, `usp_deleteUserItemList`, or `usp_subtractByType(100/400)` from an outer raw1150 transaction.
+2. Build the eventual raw1150 database operation around the InnoDB `tblAvatarUser` row and the InnoDB personal membership row, using direct row-locked DML (or the transaction-neutral AddPoint procedure after explicit prevalidation).
+3. Preserve the exact ItemNum→point mapping from the R188607 ItemPoint resource. The DB result does not provide a persisted mapping table, and PartyType 149's role remains unresolved.
+4. The current database has no owned potion rows for any of the four ItemNums, so the debit/rollback path cannot yet be exercised against an existing inventory row. Do not fabricate a test owner or mutate live inventory as part of this research checkpoint.
+
+No DB writes, production handler changes, stored-procedure changes, build, test execution, AgentServer startup, packet capture, or live Client test were performed in this milestone.
