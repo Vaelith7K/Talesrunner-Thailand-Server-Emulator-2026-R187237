@@ -1894,3 +1894,21 @@ Additional source detail added to reports/R188607/G01_Atelier_Historical_EventCh
 - Therefore missing PlayerCount rows do not themselves imply a room cannot be made when Channel61 is known, but default capacity/start semantics differ. Atelier still has no proven Channel/PlayMode/GameMode tuple.
 - Missing tblMapInfo does not block setMapNum construction, but the goal-in path dereferences GoalInLimitTime without checking TryGetValue. No playable test should be attempted until MapInfo is populated with proven values.
 Sources: AgentServer GameRoomHandle blob 240fe586a3b9ed3185d6a7a6ccfcb8c1770ad5c54; RoomServer NormalRoom blob a3e46e629477affc297413d4b7042ef5e3fdfeda; AgentServer RoomHolder blob e4bfd19c6875dfbee096a67801cfe3415982de3d.
+
+
+## 2026-12-31 — Atelier historical Server comparison results returned
+
+User returned all nine result sets from `G01_EventChannel_Historical_RoomKind_Map_Comparison_ReadOnly.sql`.
+- Result1: historical Event Channel RoomKinds use Server GameMode54/Channel61 across 2022–2025. PlayMode varies in older years; 2024–2025 rows341–386 consistently use PlayMode3. Atelier RoomKinds392–400/402 remain absent. The Client/Server distinction is proven: Spring2025 Client fdRoomMode305–310 and Summer2025 fdRoomMode318–323 coexist with Server fdGameMode54.
+- Result2: no Atelier PlayerCount. Spring2025 RoomKinds369–374 use 1/8/1; Summer2025 381–386 vary (4/8, 8/8, 12/12) with fdUse=1. Do not assign one shared Min/Max to Atelier.
+- Result3: no Atelier EssenMapNumByRoomKind rows. Spring2025 has map pools for some rooms; Summer2025 is one-to-one.
+- Result4: no tblMapInfo for any Atelier MapNum 5314,5315,80301,80302,5316,5317,5318.
+- Result5: MapOption rows only for Map5314 (fdNum394, GameMode1, Min/Max8/8) and Map5315 (fdNum395, GameMode0, Min/Max12/12). fdNum is not RoomKindID; MapOption GameMode/MinMax are not Server RoomKindInfo/PlayerCount. Map5308 demonstrates MinMax mismatch: MapOption8/8 vs RoomKind381 PlayerCount4/8.
+- Result6: EssenRoomKindAttr has Spring2025 rows only (369–374), no Atelier target attributes. Results7/8/9: no EssenMapEvent rows; only unrelated RoomKind287/Map732 board rows; no Assault limits.
+- Evidence classification: GameMode54/Channel61 is a high-confidence historical Event Channel family candidate; PlayMode3 is a strong recent-season candidate but not target-confirmed. PlayerCount, map crosswalk and all target MapInfo remain unresolved. Never substitute MapOption.
+- Missing RoomKindInfo still blocks empty-room QuickJoin. Missing MapInfo remains a goal-time null-dereference risk. No DML, production C# change, build, startup or live Client test has occurred.
+
+Focused report: `reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md`.
+Separate parameter report: `reports/R188607/G01_Atelier_Server_RoomProvisioning_Parameters_2026-12-31.md`.
+
+Next operator action: run `database/diagnostics/G01_Atelier_RoomKindInfo_Schema_Preflight_ReadOnly.sql` and return its three results. Use the exact DDL to prepare a reversible RoomKindInfo-only test; keep PlayerCount and MapInfo as separate blockers.
