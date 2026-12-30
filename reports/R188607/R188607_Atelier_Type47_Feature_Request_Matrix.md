@@ -331,3 +331,8 @@ The exact hash-verified Client analysis is now consolidated in `G01_Atelier_Clie
 - Uploaded protocol dumps cover login/prelogin only and contain no raw207/raw220; loopback pcap was ACK-only. No capture-based absence inference is allowed.
 
 This correction supersedes the 2026-12-29 line claiming `SelectJoin` at `0x140D51AA2`. No production C# or DB change, build or live test was performed.
+
+
+## Correction — internal 0xDC mapping is not raw220 (2026-12-30)
+
+Additional callsite tracing shows `0x1405CE050` is a kind-to-code lookup, not the top-level raw opcode emitter. Its two callers pass the returned 0xDC value as a field/code to packet builders whose outer opcode words are 0x0409, 0x0536, 0x00E7 and 0x01AB. Do not treat kind 12→0xDC as discovery of the Competition PartyJoin raw220 sender. The actual raw220 request callsite/body remains open. See `G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md` §6.
