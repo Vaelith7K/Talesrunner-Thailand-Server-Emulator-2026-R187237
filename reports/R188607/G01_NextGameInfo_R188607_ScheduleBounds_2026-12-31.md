@@ -206,3 +206,19 @@ This makes the close transition work for both users already logged in before 04:
 3. Test during 04:00–04:58: confirm GUI shows `04:00 ~ 04:59`.
 4. Keep a Client logged in across 04:59; confirm the actor logs exactly one daily broadcast and raw381 now carries 04:59–05:00.
 5. Confirm GUI changes to `04:59 ~ 05:00`, then returns to `--:--` after 05:00.
+
+
+## 11. Source-structure validation after actor integration
+
+The broadcast actor is declared in a second `namespace AgentServer.Holders` block at the end of the already compiled `LoginTrafficActor.cs` file. This preserves the existing project compile-item list; no new source file or project-file entry is required. The closing actor therefore resolves `Account`, `ClientConnection`, `GameDate`, and `LoginTrafficManager` under the same project namespaces as the existing login-traffic code.
+
+Post-correction GitHub readback assertions passed **31/31** across:
+- NextGameInfo success body and unchanged legacy constructor;
+- R188607-only daily/closing bounds selection;
+- 04:59 once-per-day actor broadcast and logged-in R188607 filtering;
+- unique Quartz job name;
+- existing `AgentServer.csproj` inclusion of `LoginTrafficActor.cs`;
+- timestamp utility and raw381/logical546 mapping;
+- acceptance-test coverage of actor namespace and broadcast conditions.
+
+This remains source-level verification only. It is not a local Node execution or C# compilation.
