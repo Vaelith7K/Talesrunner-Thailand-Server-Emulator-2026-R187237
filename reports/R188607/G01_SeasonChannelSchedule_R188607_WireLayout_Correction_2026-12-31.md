@@ -1,0 +1,148 @@
+# G01 — R188607 Season Channel Schedule ACK Wire-Order Correction
+
+- Date: 2026-12-31
+- Target Client: R188607
+- Client executable: `trgame_unpacked(1).exe`, 50,590,720 bytes
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Server repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
+- Branch: `work/r187237-room-inner-opcode-compat`
+- Scope: correct the season-channel schedule row serializer to match the R188607 receive parser while preserving the historical wire layout for other Client profiles.
+
+## 1. Client-side receive contract — confirmed from binary
+
+The R188607 main `CNetClientManager::dispatchPacket` jump table is based at VA `0x1406E5B88` and indexes the 16-bit raw opcode minus 2.
+
+- Raw ACK `2117` resolves to case VA `0x1406E51D3`.
+- That case calls parser VA `0x1407B3180`.
+- Opcode manifest cross-check: raw request `2116` = `eServer_SEASON_CHANNEL_SCHEDULE_REQ` (logical 2124); raw ACK `2117` = `eServer_SEASON_CHANNEL_SCHEDULE_ACK` (logical 2125).
+
+Parser `0x1407B3180` reads:
+1. Int32 row count.
+2. For each row, three strings in order:
+   - first string, stored in the Client row at offset `+0x00`;
+   - second string, stored at `+0x20`;
+   - third string, stored at `+0x40`.
+3. Int32 row ID, stored at `+0x60`.
+
+The parser constructs a `0x68`-byte row and advances by that stride. The three strings are read by helper `0x1406BC330`.
+
+Helper `0x1406BC330`:
+- reads a two-byte length using the generic packet reader with `r8d=2`;
+- uses the decoded UInt16 length as the byte count;
+- reads exactly that many payload bytes into the string and terminates the in-memory string.
+
+Therefore the R188607 wire row contract is:
+
+```
+Int32 rowCount
+repeat rowCount:
+    UInt16 startByteLength
+    byte[startByteLength] start
+    UInt16 endByteLength
+    byte[endByteLength] end
+    UInt16 roomKindByteLength
+    byte[roomKindByteLength] roomKinds
+    Int32 rowId
+```
+
+The row ID is not the leading field.
+
+## 2. Server-side writer cross-check — confirmed from source
+
+`LocalCommons/LocalCommons.Network/PacketWriter.cs` implements `WriteAnsiFixed_intSize` by:
+- calculating `TRAnsi.Encoding.GetBytes(value).Length`;
+- converting that byte count to `short`;
+- writing the short length;
+- writing the encoded `TRAnsi` payload.
+
+`NetPacket` creates its default PacketWriter with little-endian enabled. This matches the Client's two-byte length-prefix reader; the string length-prefix width/encoding was not the defect.
+
+## 3. Confirmed pre-change mismatch
+
+Before this correction, `AgentServer/AgentServer.Packet.Send/SEASON_CHANNEL_SCHEDULE_ACK.cs` serialized each row as:
+
+```
+Int32 rowId
+start string
+end string
+roomKinds string
+```
+
+The R188607 parser instead expects the three strings and then the Int32 row ID. With the old row order, the Client interprets the low two bytes of the row ID as the first string length, then consumes following bytes at the wrong offsets. The row is therefore misaligned before its date/time and RoomKind strings can be parsed correctly.
+
+This is a concrete server/client wire-format incompatibility. It is a stronger candidate for malformed/missing Season Channel schedule state than the unrelated `CHANNEL_INFO_ACK` raw350 body.
+
+## 4. Implementation committed
+
+### Serializer
+`AgentServer/AgentServer.Packet.Send/SEASON_CHANNEL_SCHEDULE_ACK.cs` now has:
+- the existing one-argument constructor delegating to the legacy layout;
+- a second constructor with `useR188607WireLayout`;
+- R188607 layout: Start, End, RoomKinds, Int32 Id;
+- legacy layout unchanged: Int32 Id, Start, End, RoomKinds.
+
+The existing date formatting, RoomKind list source, override-file behavior, row count, and ACK opcode were not changed.
+
+### Profile-isolated send selection
+`AgentServer/AgentServer.Packet/CompetitionEventHandle.cs` adds `SendSeasonChannelSchedule`, which selects the wire layout using:
+`Client.Profile.ProfileId == "R188607"` (case-insensitive).
+
+All six known schedule-send sites in that file now use the profile-aware helper:
+- PartyJoin already-member path;
+- successful PartyJoin path;
+- active-event PartyUserInfo path;
+- legacy PartyUserInfo path;
+- login replay path;
+- explicit Season Channel Schedule request handler.
+
+This keeps R187237/other legacy profile serialization on its original layout. No opcode mapping or shared packet dispatch behavior was changed.
+
+### Regression guard
+Added:
+`tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js`
+
+The test checks:
+- distinct R188607 and legacy serializer branches;
+- exact field order for both branches;
+- legacy one-argument constructor default;
+- UInt16/TRAnsi string writer implementation;
+- R188607-only profile guard;
+- all six known schedule-send sites route through the helper;
+- request raw2116 / ACK raw2117 mapping remains unchanged.
+
+## 5. Relationship to Atelier's visible ScheduleInfo — evidence boundary
+
+The Research resource `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` (blob `5282d6ebec169a4de6b76452642d3c81837b2216`) contains a `StaticText` control named `ScheduleInfo`, with default text `00:00 ~ 00:00`.
+
+The R188607 schedule ACK parser consumes exactly the three string fields that the Server schedule serializer supplies, and dispatches the parsed row collection through the Client's event-listener callback. This makes the malformed schedule ACK a strong candidate for the Atelier schedule display problem. The final native callback-to-`ScheduleInfo` control setter has not yet been independently followed end-to-end, so the direct UI binding is not marked fully proven.
+
+## 6. Configuration and runtime boundaries
+
+The correction changes field order only. It does not change:
+- `CompetitionEventPeriod_StartDateTime` or `CompetitionEventPeriod_EndDateTime`;
+- `competitionEventUsingRoomKind`;
+- any event activation flag or database row;
+- `Logs/Agent/season_schedule.txt` override precedence;
+- any Client-local before-open/after-close display condition.
+
+The user previously supplied a broad event period (2026-01-01 through 2099-12-31) and an older RoomKind allowlist without Atelier 392–400/402. This change does not append those RoomKinds. If the DB allowlist is still unchanged, Atelier RoomKind membership remains a separate configuration gap even after the packet row layout is fixed.
+
+## 7. Verification
+
+- GitHub commit readback: serializer, handler and acceptance script were fetched again from the working branch after the changes.
+- In-memory source assertions against the read-back files: **16/16 passed**.
+- The committed Node acceptance script has been added but was not executed as a local Node process in this session.
+- No C# Release build was run.
+- No DB update was performed.
+- No AgentServer/RoomServer restart was performed.
+- No live R188607 Client test or packet capture was performed.
+
+## 8. Next proof/test step
+
+After a consolidated Release build, restart AgentServer and open the Atelier/Event Channel with R188607. Capture raw ACK `2117` and verify each row decodes as:
+
+`start | end | roomKinds | rowId`
+
+Then confirm whether the Atelier `ScheduleInfo` control changes from its static `00:00 ~ 00:00` default to the expected `04:00 ~ 04:59` text. If the ACK now parses but the control remains unchanged, continue the final callback-to-control trace rather than changing the Channel Info raw350 serializer.
+
+Do not mark live Client verification complete until the Client test and actual ACK body have been observed.
