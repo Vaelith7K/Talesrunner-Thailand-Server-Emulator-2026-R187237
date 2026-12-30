@@ -336,3 +336,16 @@ This correction supersedes the 2026-12-29 line claiming `SelectJoin` at `0x140D5
 ## Correction — internal 0xDC mapping is not raw220 (2026-12-30)
 
 Additional callsite tracing shows `0x1405CE050` is a kind-to-code lookup, not the top-level raw opcode emitter. Its two callers pass the returned 0xDC value as a field/code to packet builders whose outer opcode words are 0x0409, 0x0536, 0x00E7 and 0x01AB. Do not treat kind 12→0xDC as discovery of the Competition PartyJoin raw220 sender. The actual raw220 request callsite/body remains open. See `G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md` §6.
+
+
+## 2026-12-30 — Raw220 outer sender now confirmed; Atelier UI link remains open
+
+A separate, hash-verified disassembly trace is saved at `G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md`.
+
+- Concrete sender: `0x14070D860` initializes outer raw opcode `0x00DC` (220) and serializes exactly one WORD argument. This is not the internal kind-code mapper `0x1405CE050`.
+- Caller `0x1401F28E0` checks current PartyType at ClientManager+0x9788 against a record range and sends WORD `[record+0x0C]+1`, but is `EventChannelRenewalUI`. Research resources select 2023 Dimension TryOut (not 2025 Atelier), so this caller is excluded from Atelier attribution.
+- Caller `0x1412E15E0` handles the exact GUI action name `JoinBtn`, calls PartyType gate `0x140D437A0`, and sends WORD `[object+0x28]` on one branch. It is a generic event-party JoinBtn callback; its owning resource is not yet identified.
+- Atelier's binary TeamJoinBase uses control name `JoinTeam`, not `JoinBtn`; its TeamJoinStart descriptor shows PrevBtn/NextBtn. Therefore no direct proof yet connects the generic JoinBtn handler to Atelier TeamJoin.
+- Other raw220 callers send WORD0 or read another object/record field; their owner is not established. Do not infer caller semantics from the raw opcode alone.
+- The raw220 sender/body is no longer unknown in general; the Atelier-specific sender/callback mapping remains unproven. Current Server handler still has not been validated against the two-byte raw request body and ACK.
+- Next: resolve the Atelier JoinTeam control callback to a Client action/function; only then map the WORD value to PartyType148 or EventType34 membership. Continue requiring live DB PersonalPoint/PartyInfo/reset mapping before selecting persistence.
