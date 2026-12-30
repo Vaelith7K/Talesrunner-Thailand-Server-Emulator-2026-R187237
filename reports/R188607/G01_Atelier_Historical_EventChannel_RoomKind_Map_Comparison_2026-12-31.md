@@ -96,3 +96,89 @@ Sources:
 - AgentServer/AgentServer.Packet/GameRoomHandle.cs blob 240fe586a3b9ed3185d6a7a6ccfcb8c1770ad5c54.
 - RoomServer/RoomServer.Structuring/NormalRoom.cs blob a3e46e629477affc297413d4b7042ef5e3fdfeda.
 - AgentServer/AgentServer.Holders/RoomHolder.cs blob e4bfd19c6875dfbee096a67801cfe3415982de3d.
+
+
+## 2026-12-31 — User returned all nine historical comparison result sets
+
+**Evidence source:** User-provided Navicat result sets from live `tr_game_db` (MariaDB 10.4.28), for the nine SELECT statements in `database/diagnostics/G01_EventChannel_Historical_RoomKind_Map_Comparison_ReadOnly.sql`. These are operator-supplied DB results, not independent direct DB execution by this report author.
+
+### Result 1 — Server RoomKindInfo
+
+The populated Event Channel rows in RoomKinds285–386 consistently use `fdGameMode=54` and `fdChannel=61`. Their `fdPlayMode` varies historically:
+- Summer2022 RoomKinds285–292: PlayMode1/2/3.
+- Winter2022 RoomKinds298–309: PlayMode1/2/3.
+- Spring2023 RoomKinds310–314: PlayMode3.
+- Summer2023 RoomKinds315–321: PlayMode2.
+- Autumn2023 RoomKinds323–327: PlayMode2/3.
+- Winter2023 RoomKinds328–336: PlayMode1/2.
+- Summer2024 RoomKinds341–348, Winter2024 RoomKinds352–360, Last Chaos Warzone361–368, Spring2025 RoomKinds369–374 and Summer2025 RoomKinds381–386: PlayMode3.
+
+Other non-Event-Channel room kinds in the same ID range use different GameMode/Channel combinations (for example League, GuildMatch, MapCraft and matching-party kinds). This makes the repeated 54/61 tuple a strong historical signature for this Event Channel family, not a universal rule for all high RoomKind IDs.
+
+**Important Client/Server distinction:** the Research Client resource has Spring2025 `fdRoomMode=305..310` and Summer2025 `fdRoomMode=318..323`, while the live Server rows for those RoomKinds all have `fdGameMode=54`. Therefore Client `fdRoomMode` is conclusively not Server `fdGameMode`; Atelier's Client values 392..402 cannot be copied into `fdGameMode`.
+
+**Atelier conclusion:** all ten Atelier rows are `fdType=0` in `script/eventchannel/winter2025/atelier_roominfo.txt`, so GameMode54/Channel61 is a high-confidence *historical-family candidate* for RoomKinds392–400/402. PlayMode3 is the consistent pattern in the newer 2024–2025 seasonal Event Channel rows, but the older history proves PlayMode is not a timeless invariant. These are evidence-based candidates, not values already present in the target DB or a direct Client declaration. Do not claim target rows exist.
+
+### Result 2 — PlayerCount
+
+No rows exist for Atelier RoomKinds392–400/402. Historical active examples show why Min/Max must be evaluated per RoomKind:
+- Spring2025: RoomKinds369–374 each `fdMin=1, fdMax=8, fdUse=1`.
+- Summer2025: 381 = 4/8/1; 382 = 8/8/1; 383 = 8/8/1; 384 = 8/8/1; 385 = 12/12/1; 386 = 8/8/1.
+- Spring2023 RoomKinds310–314 also had 1/8/1.
+- Numerous older rows exist with `fdUse=0`; their stored Min/Max values are not active limits.
+
+No historical PlayerCount tuple can be assigned to every Atelier room. MapOption Min/Max is not a safe substitute: the MapOption row for Map5308 has 8/8, while the actual PlayerCount row for its Summer2025 Client RoomKind381 is 4/8/1.
+
+### Result 3 — EssenMapNumByRoomKind
+
+No Atelier RoomKind392–400/402 rows were returned. Historical behavior is not always one-to-one:
+- Summer2025 RoomKinds381–386 have one matching map row each.
+- Spring2025 RoomKinds369–374 include map pools: e.g. 369 has 5263, 5264 and 98029; 370 has several maps including 98030; 371 has several maps including 98031; 372 has 5266; 373 has 80001; 374 has several maps including 98032.
+
+Thus Client's `fdMapNum` is the room's displayed/default selection in the Client resource, while the Server crosswalk may represent a larger map pool. Do not fabricate the missing Atelier crosswalk.
+
+### Result 4 — tblMapInfo
+
+The query returned no MapInfo rows for any of the seven Atelier maps:
+`5314, 5315, 80301, 80302, 5316, 5317, 5318`.
+
+This is a separate, unresolved data gap. The existing MapInfo records for historical control maps are not exact substitutes. The active RoomServer path tolerates missing MapInfo during `setMapNum`, but `NormalRoom.GoalIn` later dereferences MapInfo without checking a failed lookup; playable goal-in testing remains unsafe until exact MapInfo metadata exists.
+
+### Result 5 — EssenCompetitionEvent_MapOption
+
+Only two Atelier map numbers have MapOption rows:
+- `fdNum=394, fdMapNum=5314, fdGameMode=1, fdSteppingMode=1, fdItemMode=0, fdMinUserCount=8, fdMaxUserCount=8`.
+- `fdNum=395, fdMapNum=5315, fdGameMode=0, fdSteppingMode=1, fdItemMode=1, fdMinUserCount=12, fdMaxUserCount=12`.
+
+No MapOption rows were returned for Atelier maps80301/80302/5316/5317/5318.
+
+Do **not** read `fdNum` as Server RoomKindID: the same query has `fdNum=392` for Map5313, while the Conan2025 Client associates Map5313 with RoomKind388; Atelier's RoomKind392 instead uses Map5314. Also, MapOption `fdGameMode` values 0/1 are a different field domain from Server RoomKindInfo `fdGameMode=54`. The Map5308 8/8 vs RoomKind381 PlayerCount4/8 mismatch independently shows MapOption Min/Max is not the PlayerCount contract. These two MapOption rows are partial map-option evidence only; they do not fill RoomKindInfo, PlayerCount or tblMapInfo.
+
+### Result 6 — EssenRoomKindAttr
+
+Rows exist for Spring2025 RoomKinds369–374, including Attr keys 9, 12, 31, 32, 35 and 38 (values include 2, 15, 0.5, 90 and 1.2). No Atelier target attributes were returned. Attribute semantics and active Server consumers are not established here; do not copy Spring2025 values.
+
+### Results 7–9 — other sources
+
+- Result 7: no EssenMapEvent rows for RoomKinds285–402.
+- Result 8: only the unrelated RoomKind287 / Map732 board records appeared; no Atelier or later seasonal board rows.
+- Result 9: no EssenAssaultModeLimitInfo rows for RoomKinds285–402.
+
+### Revised evidence classification
+
+| Atelier parameter | Evidence status |
+|---|---|
+| Client RoomKind/MapNum/Client settings | Confirmed from R188607 Client resource (see separate parameter report) |
+| Server GameMode54 + Channel61 | High-confidence Event Channel family candidate, supported by all historical Event Channel RoomKind rows |
+| Server PlayMode3 | High-confidence recent-season candidate (2024–2025), not directly declared by Atelier Client |
+| PlayerCount Min/Max/Use | Unknown; no Atelier rows and MapOption does not substitute |
+| EssenMapNumByRoomKind | Unknown; no Atelier rows; historic map pool behavior varies |
+| tblMapInfo for seven Atelier maps | Missing; do not copy unrelated map profiles |
+| MapOption | Partial for Map5314/5315 only; not equivalent to RoomKindInfo/PlayerCount/MapInfo |
+| RoomKindAttr / MapEvent / MapBoard / Assault limit | No target rows |
+
+The missing `essenroomkindid` rows remain the immediate empty-room QuickJoin blocker: AgentServer requires RoomKindInfo before it can create an empty room, and Channel61 is one of its Event-classification conditions. If a RoomKindInfo row eventually uses GameMode54, the Server default capacity is eight slots; an enabled PlayerCount row overrides capacity and supplies the minimum-player check. PlayMode3 does not auto-ready entrants. These runtime facts explain the consequences but do not independently prove the Atelier values.
+
+### Next step
+
+Before drafting any DML, inspect the exact live `essenroomkindid` table definition (columns, defaults, indexes and constraints) so a reversible RoomKindInfo-only test can be prepared without guessing required text fields or colliding with constraints. The separate PlayerCount and MapInfo gaps remain blocked; do not use MapOption as a replacement. No DB mutation, C# change, build, startup or live Client test occurred in this comparison checkpoint.
