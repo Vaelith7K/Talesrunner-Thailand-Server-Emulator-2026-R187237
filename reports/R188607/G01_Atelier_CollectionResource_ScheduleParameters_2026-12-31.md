@@ -105,3 +105,19 @@ Do not change the literal values until these semantics and the user's desired te
 ---
 
 This is a Client-resource parameter report. The separate ScheduleInfo daily/closing parameter report is `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`.
+
+
+## 8. Native Client metadata candidate
+
+The SHA-verified Client binary contains the following adjacent strings in its resource/type metadata region:
+- `ClientScheduleOpen_Test` at VA `0x141CE3DC8`.
+- `CTREventChannelCollection` at VA `0x141CE3E28`.
+- `CTREventChannelCollection_MultiUI` at VA `0x141CE3E70`.
+- `Schedule_End` at VA `0x141CE3EE8`.
+- `Schedule_Start` at VA `0x141CE3EF8`.
+- `DisableImg` at VA `0x141CE3F08`.
+- `TabBtnName` at VA `0x141CE3F18`.
+
+The proximity is consistent with a Client-side collection panel/resource schema and a schedule-open-test candidate. However, no function/callsite has yet been proven to invoke `ClientScheduleOpen_Test`, parse those date strings or use their comparison result. Treat this as a **candidate metadata label**, not confirmation of a callable native function or end-boundary semantics.
+
+Next exact target: trace the constructor/loader for `CTREventChannelCollection` and its multi-UI type; identify where `TabData` row members `Schedule_Start`, `Schedule_End`, and `DisableImg` are deserialized and where `ClientScheduleOpen_Test` is dispatched. The two CollectionType date windows remain Client-resource-only evidence until this path is complete.
