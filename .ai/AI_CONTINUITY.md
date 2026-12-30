@@ -1603,3 +1603,9 @@ Next: inspect Client raw220 PartyJoin callsite + R188607 handler; separately tra
 
 
 - New owner cross-check: generic JoinBtn handler 0x1412E15E0 is the first callback in vtable 0x141F068E0 created by 0x1412E7440; its only direct constructor callsites load legacy park/event UI paths PierootParty, Park_AssaultRaid and WinterFestival2016. Atelier TeamJoinBase only shows a JoinTeam ImageButton with visual properties and no embedded callback binding. No Atelier connection proven; see raw220 report §9.
+
+
+### Current raw220 runtime capture status (2026-12-30)
+
+- Commit e70059f38a3273624931dd922da4494a5ffdd649 adds R188607-only, non-consuming logging in Handle_PartyJoin: reader offset, remaining, first 16 bytes, and first LE WORD. It reads Buffer directly; no Offset change or state mutation. Other profiles skip it.
+- Build was not run: no dotnet SDK/runtime on PATH, GitHub DNS/network unavailable. No GitHub Actions status or push workflow exists for the commit. Static inspection only; do not report a successful compile. Next Client run/capture should establish actual handler-entry bytes, then resolve caller ownership before interpreting them.
