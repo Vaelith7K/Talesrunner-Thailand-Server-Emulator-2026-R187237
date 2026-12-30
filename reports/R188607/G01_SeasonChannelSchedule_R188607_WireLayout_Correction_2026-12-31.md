@@ -146,3 +146,20 @@ After a consolidated Release build, restart AgentServer and open the Atelier/Eve
 Then confirm whether the Atelier `ScheduleInfo` control changes from its static `00:00 ~ 00:00` default to the expected `04:00 ~ 04:59` text. If the ACK now parses but the control remains unchanged, continue the final callback-to-control trace rather than changing the Channel Info raw350 serializer.
 
 Do not mark live Client verification complete until the Client test and actual ACK body have been observed.
+
+
+## 9. Follow-up: native ScheduleInfo renderer identified (Client binary)
+
+A separate native UI updater was traced to VA `0x140170140`:
+- It resolves the Atelier GUI control named `ScheduleInfo` using key string VA `0x141CD9C98`.
+- It has a no-schedule text value `--:--` at VA `0x141CD9C90`.
+- It also has the exact format template `{0:02}:{1:02} ~ {2:02}:{3:02}` at VA `0x141CD9C70`.
+- The function builds the formatted four-field string and invokes the text-control setter through the control vtable at offset `+0x30`; it also contains a conditional path that sets the no-schedule placeholder.
+- This is direct evidence for the renderer behind the user's observed `ScheduleInfo` formats, not merely a GUI default string.
+
+Before formatting, this updater reads two 64-bit values from the object returned by singleton helper `0x14003B050`, at object offsets `+0x9708` and `+0x9710`. It uses those values with the Client clock state to form the time values passed to the formatter.
+
+**Still unknown:** which parser/callback/configuration populates the manager's `+0x9708/+0x9710` values, and whether the row vector parsed by raw2117 ultimately writes those values. Thus the raw2117 wire-order correction remains a confirmed protocol fix, but its direct effect on the Atelier `ScheduleInfo` state is not yet proven. Do not invent a mapping from the ACK's three strings/row ID to the two manager fields.
+
+### Next trace target
+Trace writers/initialization for the singleton object's fields `+0x9708` and `+0x9710`, and continue the callback reached by raw2117 parser `0x1407B3180` (event-listener vtable offset `+0x2F18`, current slot target wrapper `0x141636910`). Correlate the callback with those two values before changing schedule time configuration or the raw350 ACK.
