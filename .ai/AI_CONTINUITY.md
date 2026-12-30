@@ -1716,3 +1716,12 @@ The deployed PartyJoin procedure confirms first-time membership is guarded by an
 The user-provided `usp_giveReward` body shows rewardType100 is granted through `usp_giveItemByDescNum`. Group11961's three detail rows are the exact requested ItemNums 132340/132338/132379, one each, giveRate100. Existing giveMethod0 headers returned by the user show fdLuckyDependency=0, fdGiveMethod=0, fdMaxGiveCount=0, fdMinGiveCount=0. However, the Group11961 parent header itself is absent, and the exact reference scan for that ID is still required. Do not point Party148 at 11961 or synthesize the header until that scan is returned.
 
 Preserve exactly-once behavior: existing membership must continue to fail before AfterProcess, and the existing C# already-joined path must continue to skip PartyJoinOK. No DB write, build, startup, or Client test is claimed. Next: inspect references to 11961 and full representative giveMethod0 header rows; then prepare a guarded DB-only header repair + Party148 mapping with backup and rollback.
+
+
+### 2026-12-31 — Atelier reward header comparison and migration ready
+
+User's GroupID11961 reference scan returned no matching rows (the UNION query returns one result set, not four separate result tabs). A valid giveMethod0 header sample Group11587 has values fdLuckyDependency=0, fdGiveMethod=0, fdMaxGiveCount=0, fdMinGiveCount=0. Based on this evidence and the exact three Group11961 detail rows, a guarded migration was committed: `database/migrations/R188607_Atelier_FirstPartyJoin_RewardGroup11961.sql`.
+
+The script inserts only the missing Group11961 parent if the exact details and expected EventType34/PartyType148 row match, then updates only that Atelier row from rewardGroup0 to11961. It verifies the parent settings, captures the pre-change Atelier row in a connection-local temporary table, reports affected-row counts and postflight results, and leaves COMMIT manual. Commit: `a99cfeae8ea0c4b3a3fa34fd1a23530441a92d51`. Readback verified. Script has not been run against MariaDB.
+
+Do not expect existing PartyType148 members to receive the reward after changing config; PartyJoin rejects repeat membership before reward execution. Do not delete/reset memberships. Use a never-joined test user for first-join validation, then test repeat behavior. Next: operator runs the migration and reviews all postflight outputs; COMMIT only for inserted header=1, updated Atelier row=1 and exact values, otherwise ROLLBACK.
