@@ -47,6 +47,14 @@ namespace AgentServer.Holders
 					x.WithIntervalInSeconds(1).RepeatForever();
 				}).Build()));
 			}
+
+			// ScheduleInfo updates must not depend on the optional login-queue feature.
+			IActorRef scheduleInfoActor = ServerStatus.MainActorSystem.ActorOf(
+				Props.Create(() => new R188607ScheduleInfoActor()), "R188607ScheduleInfo");
+			ServerStatus.QuartzActor.Tell(new CreateJob(scheduleInfoActor, "", TriggerBuilder.Create().WithSimpleSchedule(delegate(SimpleScheduleBuilder x)
+			{
+				x.WithIntervalInSeconds(1).RepeatForever();
+			}).Build()));
 		}
 
 		public static bool canAcceptLogin()
@@ -169,21 +177,7 @@ namespace AgentServer.Holders
 			CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client, last);
 			if (traceR188607Type47)
 			{
-				// The R188607 ScheduleInfo renderer reads the two bounds populated
-				// by COMPETITION_EVENT_NEXT_GAMEINFO_ACK. Send the next daily window:
-				// 04:00 through the final millisecond of 04:59 (displayed as 04:59).
-				DateTime scheduleNow = GameDate.NowGregorian();
-				DateTime scheduleStart = scheduleNow.Date.AddHours(4);
-				DateTime scheduleEnd = scheduleStart.AddMinutes(59).AddSeconds(59).AddMilliseconds(999);
-				if (scheduleNow >= scheduleEnd)
-				{
-					scheduleStart = scheduleStart.AddDays(1);
-					scheduleEnd = scheduleEnd.AddDays(1);
-				}
-				Client.SendAsync(new CompetitionEvent_NextGameInfo(last, scheduleStart, scheduleEnd));
-				Log.Information(
-					"R188607_NEXT_GAMEINFO userNum={UserNum} start={Start:yyyy-MM-dd HH:mm:ss.fff} end={End:yyyy-MM-dd HH:mm:ss.fff} ack=raw381",
-					currentAccount.UserNum, scheduleStart, scheduleEnd);
+				SendR188607ScheduleInfo(Client, last);
 			}
 			// Do not send opcode 5. Empty ADD_HACKING_TOOL_HASH_ACK still hits Recv HackingTool
 			// and loads HackAlarmPopup (pink 1024_abusereport). EnableAgentHashCheck stays false.
@@ -244,6 +238,47 @@ namespace AgentServer.Holders
 			catch
 			{
 			}
+		}
+
+		/// <summary>
+		/// Sends the time window consumed by the R188607 Atelier ScheduleInfo renderer.
+		/// The normal daily window is 04:00-04:59:59.999. During 04:59 the
+		/// Client displays the separate closing window 04:59-05:00.
+		/// </summary>
+		public static void SendR188607ScheduleInfo(ClientConnection Client, byte last)
+		{
+			if (Client == null || Client.CurrentAccount == null ||
+				!string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				return;
+			}
+
+			DateTime scheduleNow = GameDate.NowGregorian();
+			DateTime scheduleStart;
+			DateTime scheduleEnd;
+			string segment;
+			if (scheduleNow.Hour == 4 && scheduleNow.Minute == 59)
+			{
+				scheduleStart = scheduleNow.Date.AddHours(4).AddMinutes(59);
+				scheduleEnd = scheduleNow.Date.AddHours(5);
+				segment = "Closing";
+			}
+			else
+			{
+				scheduleStart = scheduleNow.Date.AddHours(4);
+				scheduleEnd = scheduleStart.AddMinutes(59).AddSeconds(59).AddMilliseconds(999);
+				if (scheduleNow >= scheduleEnd)
+				{
+					scheduleStart = scheduleStart.AddDays(1);
+					scheduleEnd = scheduleEnd.AddDays(1);
+				}
+				segment = "Daily";
+			}
+
+			Client.SendAsync(new CompetitionEvent_NextGameInfo(last, scheduleStart, scheduleEnd));
+			Log.Information(
+				"R188607_NEXT_GAMEINFO userNum={UserNum} segment={Segment} start={Start:yyyy-MM-dd HH:mm:ss.fff} end={End:yyyy-MM-dd HH:mm:ss.fff} ack=raw381",
+				Client.CurrentAccount.UserNum, segment, scheduleStart, scheduleEnd);
 		}
 
 		public static void Logout(int session, string strID, bool bSendToAllAgentServer)
