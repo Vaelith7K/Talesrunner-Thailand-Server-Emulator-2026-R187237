@@ -80,3 +80,19 @@ The output will show whether server provisioning patterns are consistent across 
 - Live Server comparison for RoomKinds285–402 and historical maps: pending new Navicat diagnostic.
 - Production C# / DB migration: none.
 - Build / startup / live R188607 test: not performed in this checkpoint.
+
+
+## Server runtime consequences of the historical tuple (source-verified)
+
+The comparison also needs to account for what each Server field controls; the field names are not interchangeable:
+
+- AgentServer TryCreateRoomForQuickJoin first requires RoomKindInfo. It classifies a room as Event when Channel equals EventChannelId (61), OR when RoomKindID>=310 and an enabled PlayerCount entry exists. The R188607 Atelier map switch supplies MapNum for Atelier kinds once RoomKindInfo exists. This proves that a RoomKindInfo row with Channel61 would be sufficient for the Event classification even without PlayerCount, but it does not prove Atelier's Channel value.
+- RoomServer NormalRoom.setGameMode copies GameMode/Channel/PlayMode from RoomKindInfo. In the GameMode switch, value54 falls through to the default capacity branch: 8 slots and is8Player=true. A matching enabled PlayerCount row overrides the maximum slot count with fdMax and disables is8Player.
+- NormalRoom.CheckReadyPlayerNum separately enforces PlayerCount.fdMin when a PlayerCount row is loaded. Thus PlayerCount absence is not the same as zero capacity: the room uses the GameMode default maximum, but the extra event-specific minimum-player check is absent.
+- PlayMode2 auto-readies an entrant; other PlayMode values do not take that code path. The Summer2025 controls use PlayMode3, but Atelier PlayMode remains unproven.
+- NormalRoom.setMapNum stores the requested map and loads RuleType / RuleType_New only when MapInfo exists. The missing Atelier MapInfo does not prevent construction at this method, but the GoalIn path still dereferences MapInfo.GoalInLimitTime without checking the TryGetValue result, so it must be resolved before playable goal-in testing.
+
+Sources:
+- AgentServer/AgentServer.Packet/GameRoomHandle.cs blob 240fe586a3b9ed3185d6a7a6ccfcb8c1770ad5c54.
+- RoomServer/RoomServer.Structuring/NormalRoom.cs blob a3e46e629477affc297413d4b7042ef5e3fdfeda.
+- AgentServer/AgentServer.Holders/RoomHolder.cs blob e4bfd19c6875dfbee096a67801cfe3415982de3d.
