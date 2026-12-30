@@ -1161,3 +1161,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - [ ] Test first PartyJoin using a user with no existing PartyType148 membership; verify exactly one each of ItemNums132340/132338/132379.
 - [ ] Repeat PartyJoin and verify no duplicate reward / no PartyJoinOK re-send.
 - Do not reset/delete existing membership rows. Existing members cannot receive this first-join reward retroactively through the normal PartyJoin path.
+
+
+## G01 — Atelier first PartyJoin reward closed (2026-12-31)
+
+- [x] Guarded RewardGroup11961 migration executed and COMMIT confirmed by user.
+- [x] Fresh-account Atelier first PartyJoin test reported **passed** by user.
+- [x] Reward configuration: EventType34 / PartyType148 -> RewardGroup11961; items 132340, 132338, 132379 (one each).
+- [x] Existing PartyJoin DB grant and ACK path retained; no handler/SP changes needed for this fix.
+- Evidence boundary: user reported pass; no raw client log or independent fresh-account inventory query supplied. No build result is claimed.
