@@ -6491,3 +6491,14 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - The configured detail rows are ItemNums 132340, 132338 and 132379, one each (rewardType100, count1, giveRate100). The deployed procedure path grants rewardType100 through `usp_giveItemByDescNum` and returns the reward list through the existing PartyJoin ACK.
 - No C# handler, stored procedure, or opcode mapping change was required for this reward fix. No build result is claimed as part of this DB/runtime test.
 - Evidence boundary: the user reported the test passed; no raw client log, inventory screenshot, UserNum, or independent DB query output for the fresh account was supplied in this message. Do not invent those details.
+
+
+### 2026-12-31 — G01 Atelier first PartyJoin reward passed; next raw1150 ItemPoint
+
+- User confirmed COMMIT of `R188607_Atelier_FirstPartyJoin_RewardGroup11961.sql` and reported that a newly registered account passed the first Atelier PartyJoin reward test.
+- Closed the first-join reward configuration/test item: EventType34/PartyType148 -> RewardGroup11961; ItemNums132340,132338,132379, one each. No C# handler, stored procedure or opcode mapping change was needed.
+- Updated the active task frontier: do not revisit the reward migration. Next is the already-committed R188607 raw1150 ItemPoint transaction.
+- Controlled raw1150 acceptance requires a member with exactly one EventType34/PartyType148 membership and an owned ItemPoint Potion. Prefer ItemNum132400: inventory count must decrease by one, personal fdPoint and fdAccPoint must each increase by 10,000, and raw1303 status4 must be queued after commit.
+- The newly registered reward-test account is not assumed to own an ItemPoint Potion; do not infer that from the three first-join reward items. Use a verified owner or inspect/grant via a separately reviewed normal path.
+- RoomKind392–402 empty-room creation remains blocked until actual RoomKindInfo and PlayerCount rows are supplied. Consolidated Release build and complete Event Channel validation remain pending.
+- No raw1150 runtime test or Release build was performed in this checkpoint.
