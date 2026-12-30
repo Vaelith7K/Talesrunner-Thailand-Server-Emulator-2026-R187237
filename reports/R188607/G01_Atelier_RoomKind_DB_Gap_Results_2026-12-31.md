@@ -53,3 +53,16 @@ Run database/diagnostics/G01_Atelier_RoomKind_MapInfo_Contract_ReadOnly.sql. It 
 5. Active useMapNumByRoomKindIDCheck and event settings.
 
 No procedure is called, no DB row is changed, and no transaction is started. Review the procedure bodies first; only then write a direct SELECT diagnostic for the exact map tables/MapNums.
+
+
+## MapInfo procedure and feature-switch follow-up — 2026-12-31
+
+User returned the body of usp_getMapInfo: it selects the Server map contract directly from tblMapInfo (MapNum, CanTimeAttack, RuleType, RewardLengthRate, GoalInLimitLapTime, PlayMode, Overhead, LimitLapTime and MapRuleType). User also returned the body of usp_getRoomKindAttr, which selects RoomKindID, AttrKey and AttrValue from EssenRoomKindAttr.
+
+The active useMapNumByRoomKindIDCheck value is false. This confirms the absent EssenMapNumByRoomKind entries do not block room creation through the current RoomServer map/kind check. competitionEventOn remains true and useCompetitionEvent remains34.
+
+Research main resource script/eventchannelrenewal/roominfo/essencompetitionevent_mapoption.txt has two rows matching the Atelier MapNums: MapNum5314 (fdNum394, fdGameMode1, fdSteppingMode1, fdItemMode0, min8/max8) and MapNum5315 (fdNum395, fdGameMode0, fdSteppingMode1, fdItemMode1, min12/max12). There are no matching resource rows for MapNums80301, 80302, 5316, 5317 or5318. These are map-option fields, not proven RoomKind GameMode or EssenCompetitionEvent_PlayerCount records. Do not copy them into RoomKind tables.
+
+Research script/content/gamemode/gamemoderule.data associates MapNum80301 and80302 with RuleNum117, and MapNum5317 with RuleNum118. This remains Client rule metadata and is not Server DB fdGameMode evidence.
+
+Next: query live tblMapInfo rows for all seven distinct Atelier MapNums, EssenCompetitionEvent_MapOption for those map numbers, EssenRoomKindAttr for RoomKinds381–402, and EssenMapEvent for the same IDs. A read-only diagnostic was added for this purpose. Do not insert RoomKind or PlayerCount rows yet.
