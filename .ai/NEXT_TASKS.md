@@ -1086,3 +1086,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - **Next:** operator reviews/runs `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql` in a controlled transaction. Inspect all postflight results; COMMIT only if exactly one Essen 34/148 and one GameData 34/148 row exist with fdGroup=0 / fdRewardGroupID=0, no subparty rows, no 148 membership before seed, and no 34/148-or-149 JoinRatioReward rows. ROLLBACK on any unexpected value.
 - After committed seed: test PartyJoin -> PartyUserInfo for one test user, requiring PartyType148 and SubPartyType0; only then test owned ItemNum132400 raw1150 and verify inventory -1 plus personal fdPoint/fdAccPoint +10,000 and raw1303 status4. RoomKind392–402/PlayerCount remains separately blocked.
 - Detailed record: `reports/R188607/G01_Atelier_EventType34_SeedContract_ReadOnly_Results_2026-12-30.md`. No DB write, build, Server startup or Client test is claimed.
+
+
+## G01 seed hardening follow-up (2026-12-30)
+
+- Updated the write-capable EventType34 seed to preflight and postflight both EssenCompetitionEventSubParty and GameDataCompetitionEventSubParty for PartyTypes148/149.
+- Expanded both JoinRatioReward checks to EventType34 and PartyTypes148/149, matching the read-only diagnostic.
+- Updated static acceptance assertions to require the expanded reward predicate and both SubParty-table checks.
+- Seed remains insert-only and does not add PartyType149, subparties, rewards or team rows; no auto-COMMIT.
+- **Next:** operator reviews/runs the guarded seed and returns postflight output. Do not claim Node test/build/DB execution; none was run here.
