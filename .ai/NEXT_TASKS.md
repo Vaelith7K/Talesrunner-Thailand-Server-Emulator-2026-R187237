@@ -1150,3 +1150,14 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - [ ] Prepare guarded/reversible insertion of missing Group11961 header and update EventType34/PartyType148 fdRewardGroupID only.
 - [ ] First PartyJoin client test: exactly one each of 132340,132338,132379; repeat PartyJoin: no duplicate grant/JoinOK.
 - Do not modify C# or AfterProcess unless DB configuration test disproves this path. No DB write/build/client test is yet verified.
+
+
+## G01 Atelier first PartyJoin reward — migration ready (2026-12-31)
+
+- [x] User confirmed Group11961 has no other references in the queried event/reward configuration.
+- [x] User supplied Group11587 giveMethod0 header values: 0/0/0/0.
+- [x] Added guarded migration `database/migrations/R188607_Atelier_FirstPartyJoin_RewardGroup11961.sql`; readback verified at commit `a99cfeae8ea0c4b3a3fa34fd1a23530441a92d51`.
+- [ ] Run migration in Navicat; verify inserted header count=1, updated Atelier row count=1 and exact postflight values; COMMIT only if all match, otherwise ROLLBACK.
+- [ ] Test first PartyJoin using a user with no existing PartyType148 membership; verify exactly one each of ItemNums132340/132338/132379.
+- [ ] Repeat PartyJoin and verify no duplicate reward / no PartyJoinOK re-send.
+- Do not reset/delete existing membership rows. Existing members cannot receive this first-join reward retroactively through the normal PartyJoin path.
