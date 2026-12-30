@@ -6209,3 +6209,13 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Followed the complete live `usp_deleteUserItem` body beyond its Inventory UPDATE. It reads `EssenItemCollectionDesc.fdPoint`, adjusts `UserItemCollection.fdPoint`, deletes matching `UserItemCollectionElements`, and decrements `UserItemCollection.fdReleasedItemCount` if an element was removed.
 - The first read-only result file did not query these tables for the four Potion ItemNums. A narrow follow-up file was added: `database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. It also captures descriptor `fdType/fdCanStack/fdNotDeleteWhenExpired` and Inventory expiry/count after a normal test grant.
 - Added report/task/continuity links and an acceptance guard. No DB writes or production code changes. Do not implement direct inventory debit until the Collection side effects are shown to be irrelevant or are carried into the same outer transaction.
+
+
+### 2026-12-30 — R188607 raw1303 TX delivery path crosswalk
+
+- Traced `ClientConnection.SendAsync(NetPacket)` → `EncryptPacket(..., true)` → `Profile.Tx.Resolve`. This path would require a selected-profile TX mapping for an ACK that is not currently a logical enum/alias.
+- Traced `SendAsyncRaw(NetPacket)` → `EncryptPacket(payload, false)`: it skips the outer TX resolver while retaining normal framing/encryption. This is the correct future raw-wire seam for the verified Client opcode 1303; do not create a fake legacy `Opcodes` member or broad TX mapping.
+- The raw send path does not call the normal `ProtocolDump.Tx` hook, so any ItemPoint ACK sender must emit its own explicit outcome log. No current R188607 custom handler used `SendAsyncRaw` in the twelve profile handler files checked.
+- Confirmed the request interception currently stays before shared logical dispatch, and the handler itself remains capture-only. The new 13-byte raw1303 serializer and production ACK are intentionally not added until DB atomicity and status values are closed.
+- Extended the cleanup read-only SQL with Collection table engines/keys, membership/score row keys, active event flags, EventType34 148/149 definitions and event-scoped user memberships. Updated focused reports, task board, continuity and static guard.
+- No local acceptance run, build, AgentServer startup, raw packet capture, live DB write or live Client test was performed. Next: obtain the follow-up SQL output; then implement the single outer DB transaction using only transaction-neutral calls/direct DML, preserving applicable Collection cleanup, and wire a raw1303 status4 ACK only after commit.

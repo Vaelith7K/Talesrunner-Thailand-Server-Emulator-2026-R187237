@@ -1495,3 +1495,12 @@ User supplied the executed READ-ONLY SQL output (`ผลsql.txt`) from `tr_game_
 The live `usp_deleteUserItem` routine does more than decrement `tblAvatarUser.fdCount`: it looks up `EssenItemCollectionDesc.fdPoint`, adjusts `UserItemCollection.fdPoint`, deletes a matching `UserItemCollectionElements` row, and decrements `UserItemCollection.fdReleasedItemCount` if that row existed. The first diagnostic did not inspect these rows for ItemNums 132388/132394/132400/132406.
 
 A focused READ-ONLY diagnostic is now committed at `database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. Do not replace the helper with narrower direct DML until the Collection effects are checked; otherwise the new raw1150 operation could desynchronize Collection state.
+
+
+## 2026-12-30 G01 — Raw1303 outbound send path resolved
+
+The active R188607 Server receive path intercepts raw1150 before the shared logical opcode switch and currently sends no ACK. The raw1303 name is not a legacy enum member, R188607 logical alias or approved broad TX entry.
+
+`ClientConnection.SendAsync(NetPacket)` applies profile TX resolution. `SendAsyncRaw(NetPacket)` calls `EncryptPacket(payload, false)`, bypassing outer TX translation while preserving the common framing/encryption path. Thus the eventual raw1303 ACK should be a dedicated R188607 raw packet sent through `SendAsyncRaw`, not a synthetic enum value/global mapping. This seam skips normal `ProtocolDump.Tx`, so the future ItemPoint handler needs its own explicit request/result/response log.
+
+The new follow-up READ-ONLY SQL also inspects Collection table engines/keys, score membership keys, active event settings, EventType34 PartyType 148/149 definitions and event-scoped membership. No sender, serializer, handler, SQL mutation or DB write has been implemented.

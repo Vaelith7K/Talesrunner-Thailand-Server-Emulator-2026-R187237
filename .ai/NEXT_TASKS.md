@@ -913,3 +913,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - The returned `usp_deleteUserItem` body also updates `UserItemCollection.fdPoint`, deletes `UserItemCollectionElements`, and decrements `fdReleasedItemCount` when an element existed. The first inventory diagnostic did not query these Collection relations for ItemNums 132388/132394/132400/132406.
 - A narrower READ-ONLY follow-up is now committed: `database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. It checks full descriptor fields, `EssenItemCollectionDesc`, existing Collection elements, and inventory count/expiry after a normal test grant.
 - Do not implement a simplified direct inventory UPDATE until these possible side effects are classified. Keep the debit+personal score in one outer transaction; do not call legacy delete/subtract helpers that start and commit their own transactions.
+
+
+### 2026-12-30 — R188607 raw1303 ACK wire-send seam confirmed
+
+- The capture adapter receives raw1150 before the shared logical switch and still sends no ACK. No raw1303 ACK enum member/logical alias exists in `Opcodes`/R188607OpcodeTable/approved TX map.
+- `ClientConnection.SendAsync(NetPacket)` invokes the profile TX resolver; `SendAsyncRaw(NetPacket)` calls `EncryptPacket(payload, false)`, preserving framing/encryption while bypassing the outer TX map. This is the appropriate isolated future sender for an already-proven raw wire opcode 1303; it also bypasses normal ProtocolDump TX logging, so explicit outcome logging is required.
+- Client raw1303 body is 3 Int32 + status byte. Status4 is required for EventType34 point pair updates. Do not add synthetic legacy enum/TX entries.
+- Extended `G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql` to inspect Collection table engines/keys, score table lock keys, active event settings, EventType34 definitions and event-scoped 148/149 membership.
+- **Next:** execute that READ-ONLY follow-up; once the relevant tables and membership are proven, prepare an atomic transaction that reproduces applicable Collection cleanup and calls transaction-neutral personal AddPoint. Keep raw1150 capture-only until one Potion owner row and runtime response are verified.

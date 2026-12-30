@@ -15,6 +15,7 @@ const opcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R188607Opco
 const partyUserAck = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs');
 const partyUserRow = read('AgentServer/AgentServer.Packet.Send/CompetitionPartyUserInfo.cs');
 const itemHandle = read('AgentServer/AgentServer.Packet/ItemHandle.cs');
+const serverOpcodes = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs');
 
 const pairReport = read('reports/R188607/G01_Atelier_ItemPoint_Startup_Load_and_First_Runtime_Use_2026-12-30.md');
 const inventoryDiagnostic = read('database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql');
@@ -23,7 +24,8 @@ const rawRequests = [1150, 1739, 1224];
 const serverAckNames = [
   'eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK',
   'eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_FAILEDACK',
-  'eServer_COMPETITION_EVENT_CONTRIBUTE_ITEM_LIST_ACK'
+  'eServer_COMPETITION_EVENT_CONTRIBUTE_ITEM_LIST_ACK',
+  'eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK'
 ];
 
 ok(handler.includes('rawOpcode == PointAddUseItemRequest') && handler.includes('rawOpcode == ContributeItemListRequest') && handler.includes('rawOpcode == AccTeamPointRequest'),
@@ -45,6 +47,11 @@ ok(handler.includes('unclassified_for_Atelier'),
    'ACC_TEAMPOINT name is not silently reinterpreted as Atelier team score');
 ok(connection.includes('CompetitionEventItemPointR188607Handle.Handles(wire)'),
    'ClientConnection routes the raw Client opcode into the R188607 capture adapter');
+ok(connection.includes('public bool SendAsyncRaw(NetPacket packet)') && connection.includes('EncryptPacket(payload, false)') && connection.includes('EncryptPacket(packet.ToArray())'),
+   'Server has a raw-wire send path that bypasses the profile TX map while retaining common packet encryption/framing');
+ok(!serverOpcodes.includes('eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK'),
+   'raw1303 ItemPoint ACK is not added as a synthetic legacy Opcodes enum member');
+
 const route = connection.indexOf('CompetitionEventItemPointR188607Handle.Handles(wire)');
 const logicalSwitch = connection.indexOf('switch ((Opcodes)num)');
 ok(route >= 0 && logicalSwitch >= 0 && route < logicalSwitch,
@@ -88,6 +95,11 @@ ok(liveItemPointDbReport.includes('usp_competitionEvent_addPoint') && liveItemPo
    'existing personal AddPoint can only be composed after membership prevalidation and delta verification');
 ok(liveItemPointDbReport.includes('UserItemCollectionElements') && liveItemPointDbReport.includes('fdReleasedItemCount') && itemPointCleanupDiagnostic.includes('READ ONLY') && itemPointCleanupDiagnostic.includes('EssenItemCollectionDesc'),
    'atomic-debit design preserves the legacy Item Collection cleanup effects pending their read-only verification');
+ok(itemPointCleanupDiagnostic.includes('UserItemCollectionElements') && itemPointCleanupDiagnostic.includes('information_schema.STATISTICS') && itemPointCleanupDiagnostic.includes("fdEventType = 34") && itemPointCleanupDiagnostic.includes("fdPartyType IN (148,149)"), 
+   'follow-up diagnostic covers Collection engines/keys and active EventType34 membership prerequisites');
+ok(pairReport.includes('SendAsyncRaw(NetPacket packet)') && pairReport.includes('EncryptPacket(payload, false)') && pairReport.includes('raw opcode 1303'),
+   'raw1303 reply path is documented as a raw wire send without a legacy TX alias');
+
 
 ok(opcodeTable.includes('new Entry("eServer_GET_AVATAR_ITEM_ONE_REQ", 542, 1324)'),
    'raw542 maps to the legacy inventory-refresh request handler');

@@ -476,3 +476,16 @@ The live `usp_deleteUserItem` body also:
 The current inventory diagnostic did not query `EssenItemCollectionDesc` or `UserItemCollectionElements` for the four ItemPoint ItemNums. These effects must be resolved before replacing the helper with narrower direct DML; otherwise the new transaction could leave Collection state inconsistent. The known descriptor shape (`fdCharacter=0, fdPosition=178`) does rule out the legacy wear-off branch that runs only for positions 0–14, 106, 117, 604 or 607.
 
 A focused READ-ONLY follow-up is now committed at `database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. It checks the full descriptor fields, Collection definition rows, existing Collection elements and post-grant inventory count/expiry. No procedure is called and no data is modified.
+
+
+## 24. Server raw1303 ACK delivery path — no legacy opcode alias required
+
+Source review of the active R188607 Server branch confirms:
+
+- `ClientConnection` intercepts raw1150/1739/1224 before the shared logical-opcode switch and routes all three to the R188607-only capture adapter. That adapter logs the decoded raw1150 fields and returns without ACK or DB mutation.
+- The native raw1303 ACK name is not present as a Server `Opcodes` enum member, a `R188607OpcodeTable` logical alias, or an approved R188607 TX map entry. Adding a fake legacy logical opcode or a global TX alias is therefore not the established route.
+- `ClientConnection.SendAsync(NetPacket)` uses `EncryptPacket(..., applyOuterOpcodeTranslation:true)`; it resolves the first UInt16 through the selected profile's TX map.
+- `ClientConnection.SendAsyncRaw(NetPacket)` instead calls `EncryptPacket(payload, false)`. This preserves the common framing/encryption path while bypassing outer TX mapping, which is suitable for a packet object whose first UInt16 is already the proven R188607 Client wire opcode 1303. This raw method does not write the normal `ProtocolDump.Tx` record; it currently emits only the GuildMatch raw-TX trace path, so any future ItemPoint response needs its own explicit outcome log.
+- Client-side raw1303 body shape is already established as three Int32 fields followed by one status byte. Status 4 is the branch that updates the active `useCompetitionEvent` pair (EventType 34), with DWORD0/DWORD1 as separate personal point/accPoint deltas and DWORD2 passed to raw542 as the one-item refresh selector. The exact echo relation between the initiating raw1150 ItemNum and DWORD2 remains unproven, though the selected Potion ItemNum is the strongest candidate.
+
+**Implementation boundary:** when DB atomicity and the response values are proven, the clean isolated sender is a dedicated R188607 packet class writing raw opcode 1303 and the 13-byte body, then calling `SendAsyncRaw`. Do not add raw1303 to the legacy enum, broad TX map or another profile's mapping. Do not connect this sender to the capture adapter yet: DB collection cleanup, active EventType-34 membership and one real inventory row still need validation.

@@ -234,3 +234,15 @@ The best next design is a dedicated, atomic raw1150 procedure/handler for PartyT
 - rollback both changes on any mismatch, and return the raw1303 success fields only after commit.
 
 Do not call the legacy delete wrappers in the outer transaction. Do not implement PartyType149 item rows or any team aggregate from current evidence. Since the diagnostic found no current ownership row for any of the four ItemNums, the next DB validation requires a normal, reversible grant of one Potion to a dedicated test account; no test grant has been performed by this session.
+
+
+## 15. R188607 raw1303 wire delivery crosswalk
+
+The active Server branch already offers a raw-wire send seam:
+- `SendAsync(NetPacket)` applies the profile's outer TX resolver before encryption.
+- `SendAsyncRaw(NetPacket)` skips TX resolution by calling `EncryptPacket(payload, false)` but retains the common frame/encryption routine.
+- The R188607 ItemPoint raw1303 ACK has no legacy `Opcodes` enum member, R188607 logical alias or approved broad TX entry. It should remain a dedicated raw-wire response, not a synthetic legacy logical opcode.
+- The Client's 13-byte body is three Int32 values plus a status byte. Status4 is required to update the Type47 active EventType34 personal point pair; DWORD2 initiates the Client's raw542 one-item inventory refresh. The response must be emitted only after the database transaction has committed.
+- `SendAsyncRaw` does not call the usual `ProtocolDump.Tx` hook, so a production handler must log request/result/response explicitly.
+
+No packet serializer or response send was added in this checkpoint. It remains blocked on the transaction/data checks below.

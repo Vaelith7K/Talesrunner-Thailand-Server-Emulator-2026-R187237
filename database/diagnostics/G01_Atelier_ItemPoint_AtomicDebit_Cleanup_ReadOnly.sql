@@ -59,3 +59,67 @@ SELECT
 FROM tblAvatarUserCharacter
 WHERE fdItemDescNum IN (132388, 132394, 132400, 132406)
 ORDER BY fdUserNum, fdItemDescNum, InventoryTable;
+
+
+-- Confirm the Collection and score tables are transaction-capable before
+-- deciding whether direct DML can preserve usp_deleteUserItem's side effects.
+SELECT TABLE_NAME, ENGINE
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN (
+      'EssenItemCollectionDesc',
+      'UserItemCollection',
+      'UserItemCollectionElements',
+      'UserCompetitionEventPartyInfo',
+      'EssenCompetitionEventInfo'
+  )
+ORDER BY TABLE_NAME;
+
+-- Capture the exact columns and indexes needed for safe row locking.
+SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND (
+       (TABLE_NAME = 'UserCompetitionEventPartyInfo'
+        AND COLUMN_NAME IN ('fdUserNum','fdPartyType','fdSubPartyType','fdPoint','fdAccPoint'))
+       OR (TABLE_NAME = 'EssenCompetitionEventInfo'
+        AND COLUMN_NAME IN ('fdEventType','fdPartyType'))
+       OR (TABLE_NAME = 'UserItemCollection'
+        AND COLUMN_NAME IN ('fdUserNum','fdPoint','fdReleasedItemCount'))
+       OR (TABLE_NAME = 'UserItemCollectionElements'
+        AND COLUMN_NAME IN ('fdUserNum','fdItemNum'))
+       OR (TABLE_NAME = 'EssenItemCollectionDesc'
+        AND COLUMN_NAME IN ('fdItemNum','fdPoint'))
+  )
+ORDER BY TABLE_NAME, ORDINAL_POSITION;
+
+SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME
+FROM information_schema.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN ('tblAvatarUser','UserCompetitionEventPartyInfo','UserItemCollectionElements')
+ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;
+
+-- The raw1150 transaction must verify the active event gate and an event-scoped
+-- PartyType-148 membership row; report current settings/definitions without
+-- assuming that legacy EventType 34 rows have already been seeded.
+SELECT fdKey, fdValue
+FROM tblServerSettingInfo
+WHERE fdKey IN ('useCompetitionEvent','competitionEventOn')
+ORDER BY fdKey;
+
+SELECT fdEventType, fdPartyType, fdRewardGroupID, fdMemberCountLimitExp, fdGroup
+FROM EssenCompetitionEventInfo
+WHERE fdEventType = 34 AND fdPartyType IN (148,149)
+ORDER BY fdPartyType;
+
+SELECT
+    p.fdUserNum,
+    p.fdPartyType,
+    IFNULL(p.fdSubPartyType,0) AS fdSubPartyType,
+    p.fdPoint,
+    p.fdAccPoint,
+    e.fdEventType
+FROM UserCompetitionEventPartyInfo p
+INNER JOIN EssenCompetitionEventInfo e ON e.fdPartyType = p.fdPartyType
+WHERE e.fdEventType = 34 AND p.fdPartyType IN (148,149)
+ORDER BY p.fdUserNum, p.fdPartyType;
