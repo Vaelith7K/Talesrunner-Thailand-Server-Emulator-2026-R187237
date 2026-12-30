@@ -1,30 +1,37 @@
 # ACTIVE NEXT TASKS — R188607
 
-## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier MapInfo + room-create blockers)
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Control MapInfo comparison complete)
 
-**This checkpoint supersedes the prior instruction to run the MapInfo/MapOption/RoomKindAttr diagnostic.** The user returned all six result sets. Keep G01 Lobby Event as the only active workstream.
+**This supersedes the prior instruction to run the control-map comparison.** User returned the result; all six Summer control maps exist in `tblMapInfo`, while all seven Atelier maps remain absent.
 
-### New DB results
-- `tblMapInfo`: no rows for Atelier MapNums 5314, 5315, 80301, 80302, 5316, 5317, 5318.
-- `EssenCompetitionEvent_MapOption`: only two returned rows: 394 / 5314 / gameMode1 / stepping1 / item0 / min8 / max8; 395 / 5315 / gameMode0 / stepping1 / item1 / min12 / max12.
-- `EssenRoomKindAttr` for 381–402: no rows. `EssenMapEvent` for the target RoomKinds/MapNums: no rows.
-- `EssenMapNumByRoomKind`: only control mappings 381→5308, 382→5309, 383→80201, 384→80202, 385→5310, 386→5311; no Atelier 392–400/402 rows.
-- Settings: `competitionEventOn=true`, `useCompetitionEvent=34`, `useMapNumByRoomKindIDCheck=false`.
+### Live DB comparison
+- Summer control MapInfo rows:
+  - 5308: fdRuleType1, fdRewardType1, Goal20, PlayMode3, LimitLapTime20000, MapRuleType=/normal.
+  - 5309: same as 5308.
+  - 5310: fdRuleType45568, fdRewardType4, Goal20, PlayMode2, LimitLapTime20000, MapRuleType=/crowd_team_goal_more/assault_default_attr/royal_rumble/hit_and_death.
+  - 5311: fdRuleType1, fdRewardType1, Goal20, PlayMode3, LimitLapTime20000, MapRuleType=/normal.
+  - 80201/80202: fdRuleType64, fdRewardType1, Goal20, PlayMode1, LimitLapTime105000, MapRuleType=/boss_hunt.
+  - All six: CanTimeAttack1, StartType1, RewardLengthRate10, FullRewardLengthRate10, LimitRewardMultipleRate1, Overhead1. fdKind blank; MapName columns arrived mojibake.
+- No tblMapInfo rows for Atelier maps 5314, 5315, 80301, 80302, 5316, 5317, 5318. This is a missing Atelier map metadata set, not a total absence of Summer Event Channel map metadata.
+- No Atelier rows were returned from EssenRoomKindAttr or EssenMapEvent; EssenMapNumByRoomKind only contained Summer mappings381–386. useMapNumByRoomKindIDCheck=false.
 
-### Code-level conclusion
-- AgentServer `RoomHolder.LoadRoomKindInfo()` loads RoomKindID/GameMode/Channel/PlayMode from `usp_getRoomKindID`; user-confirmed procedure is a direct projection of `essenroomkindid`. No target rows means RoomKinds392–400/402 are absent from `RoomKindInfos`.
-- AgentServer `TryCreateRoomForQuickJoin()` rejects at the RoomKindInfo lookup before forwarding an empty-room create. Event eligibility then requires Channel=61 OR (RoomKindID>=310 AND an enabled PlayerCount entry exists). Normal AgentServer MAKE_ROOM also rejects a missing RoomKindInfo.
-- PlayerCount changes actual behavior: MaxUser overrides NormalRoom's GameMode default; MinUser participates in start validation; PlayMode2 auto-readies the entrant. Do not guess values.
-- Missing `EssenMapNumByRoomKind` is not the current RoomServer create blocker because `useMapNumByRoomKindIDCheck=false`. RoomServer map mismatch handling itself logs and continues.
-- Missing `tblMapInfo` rows do not directly reject initial NormalRoom construction: `setMapNum()` stores the map and only copies RuleType fields when MapInfo exists. However NormalRoom's goal-time path later reads `value.GoalInLimitTime` after TryGetValue without checking lookup success; an absent map record can therefore cause a null dereference when this path executes.
+### Client/DB mapping proof
+- Research Summer2025 roominfo blob `a85cc7650c3b919fa222040544680dd09d0ddc05`: Client fdRoomMode318–323 for RoomKinds381–386; live Server DB GameMode for those kinds is54, Channel61, PlayMode3. fdRoomMode is not Server GameMode.
+- Atelier roominfo blob `e4de55a02815115cf80631a8c03d3fd855dd3290`: fdRoomMode392–402; this must not be copied to Server GameMode.
+- MapOption resource blob `a21bcd5dc3ba424eda1fa9fac06cc0441c7214dc`: fdNum392 points to Map5313 and fdNum393 to Map98035, while Client Atelier RoomKind392/393 map to5314/5315. fdNum is not a RoomKind FK.
+- For Summer control Map5308, MapOption Min/Max=8/8 but Server RoomKind381 PlayerCount Min/Max=4/8. MapOption Min/Max cannot be copied directly to PlayerCount.
+- Client gamemoderule blob `cb38cb09aa3a1a34ef2353a5c8ff0e15694f27e6`: 80301/80302→RuleNum117; 5317→RuleNum118. These are Client rule values, not proven Server tblMapInfo fdRuleType/fdMapRuleType.
+- Do not transplant any Summer MapInfo, RoomKind, or PlayerCount values to Atelier.
 
-### Guardrails / next steps
-- Do not use MapOption fdNum 394/395, map-level fdGameMode or map-level Min/Max as Server RoomKind fields. No relationship has been proven.
-- Do not transplant Summer control RoomKind 381–386 values to Atelier.
-- Run `database/diagnostics/G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql` and return its one result set. It compares existing Summer control maps 5308/5309/80201/80202/5310/5311 with all seven Atelier maps to determine whether tblMapInfo is missing only Atelier entries or a wider set.
-- After that compare, continue searching for authoritative RoomKind GameMode/Channel/PlayMode and PlayerCount Min/Max/Use. No RoomKind migration is safe until those values are sourced. Keep empty-room creation fail-closed.
-- Focused report: `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md`. New read-only diagnostic: `database/diagnostics/G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql`.
-- No production code/DB was changed; no Release build or live Client test is claimed.
+### Immediate blockers and next step
+- AgentServer still cannot load Atelier RoomKindInfo because essenroomkindid has no 392–400/402 rows. Empty-room QuickJoin and normal MAKE_ROOM fail closed at that lookup.
+- Exact Server RoomKind GameMode/Channel/PlayMode, PlayerCount Min/Max/Use, and Atelier MapInfo fields remain unproven.
+- Run `database/diagnostics/G01_Atelier_MapOption_RoomKind_Routine_FK_ReadOnly.sql` to inspect stored routine references, declared foreign keys, triggers, and full table DDL. Check whether any DB-level relationship explicitly maps MapOption to RoomKindInfo/PlayerCount. The SQL is read-only; routine metadata can be incomplete without privileges.
+- Parameter record: `reports/R188607/G01_Atelier_MapInfo_MapOption_Parameters_2026-12-31.md`.
+- Runtime/source investigation: `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md`.
+- No production code/DB writes, Release build, or Client test were performed. No migration is safe yet.
+
+---
 
 ---
 
