@@ -1452,3 +1452,28 @@ Detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_C
 
 Next exact callsites: trace initialization/writers for singleton fields +0x9708/+0x9710 and follow raw2117 parser callback wrapper 0x141636910 to the object receiving the schedule vector. Do not alter raw350 or guess the two time values.
 
+
+
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (R188607 NextGameInfo schedule bounds now pushed at login)
+
+### Client proof
+- R188607 raw381 = `eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK`, logical546. Client dispatcher case VA 0x1406E3E6B calls parser VA 0x14079D9D0.
+- Parser reads result Int32 then UInt16/byte/byte. **Nonzero result skips schedule parsing.** A zero result enters parser 0x140762200.
+- Successful body reads 2 Int32 header fields, a record count and optional 9-byte rows, then Int64 start/end timestamps. Those QWORDs populate Client singleton offsets +0x9708/+0x9710, the same bounds read by native Atelier ScheduleInfo renderer 0x140170140.
+- Body continues with length-prefixed string, Int32, another length-prefixed string, byte, and nested list count. Parser 0x140761820 accepts nested count zero.
+- Server Utility.ConvertToTimestamp uses local-epoch milliseconds and GameDate Gregorian normalization.
+
+### Source change
+- Added a success-layout overload to existing `CompetitionEvent_NextGameInfo.cs`: status=0, exact parser field widths/order, empty optional lists, start/end qwords from passed DateTimes. Original one-argument constructor is unchanged.
+- `LoginTrafficManager.LoginProcess` now pushes this raw381 ACK only for R188607, immediately after SendAlreadyJoinedAtLogin.
+- Current daily window: 04:00:00.000 to 04:59:59.999 local server time; if login is at/after the current window end, bounds roll to the following day. Log prefix: `R188607_NEXT_GAMEINFO`.
+- Added `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js`.
+
+### Verification boundary
+- GitHub readback source assertions passed **25/25** across serializer, login sender, timestamp helper, mapping, and acceptance script.
+- The committed Node test was not run as a local Node process. No Release build, DB write, service restart, live login, raw381 capture, or GUI test.
+- The reported close-state string `04:59 - 05:00` remains unverified and is not claimed complete. This change supplies the active 04:00–04:59 time bounds; it does not change event activation flags or DB schedule tables.
+
+Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+
+**Next action:** consolidated AgentServer Release build, restart AgentServer, capture outgoing raw381 and verify its success body/timestamps; test Atelier before 04:00 and within the active window, then separately trace the reported 04:59–05:00 close display.
