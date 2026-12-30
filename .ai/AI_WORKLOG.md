@@ -6531,3 +6531,14 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - RoomServer map crosswalk absence is not the primary blocker: source logs missing map-to-kind mapping but still creates; AgentServer has the exact Atelier MapNum resource fallback. Actual map-info procedure output remains to inspect.
 - Created database/diagnostics/G01_Atelier_RoomKind_MapInfo_Contract_ReadOnly.sql; it only reads metadata/settings and SHOW CREATE procedure definitions, no CALL/DDL/DML. It will help identify the exact map-info table and room-kind attribute source.
 - Next: user returns the new read-only diagnostic output. Only after inspecting usp_getMapInfo body should we query map metadata for the seven Atelier MapNums. Do not create RoomKind rows with guessed GameMode/Channel/PlayMode or caps.
+
+
+### 2026-12-31 — MapInfo/MapOption investigation advanced
+
+- User returned usp_getMapInfo: reads map metadata from tblMapInfo. User returned usp_getRoomKindAttr: reads RoomKind attribute rows from EssenRoomKindAttr.
+- User confirmed useMapNumByRoomKindIDCheck=false; therefore missing EssenMapNumByRoomKind relations are not the current RoomServer creation blocker. competitionEventOn=true and useCompetitionEvent=34.
+- Research MapOption resource matching Atelier crosswalk yielded only MapNum5314 (fdNum394, fdGameMode1, stepping1, item0, min8/max8) and MapNum5315 (fdNum395, fdGameMode0, stepping1, item1, min12/max12). No resource rows for MapNums80301,80302,5316,5317,5318.
+- Kept MapOption separate from RoomKindInfo and per-RoomKind PlayerCount: no verified schema/data join connects those map-level values to RoomKind392–400/402. No values were copied into DB.
+- Research gamemoderule.data associates MapNums80301/80302 with RuleNum117 and MapNum5317 with RuleNum118; this is Client rule metadata only.
+- Added database/diagnostics/G01_Atelier_MapInfo_MapOption_RoomKindAttr_ReadOnly.sql to retrieve exact live tblMapInfo, MapOption, RoomKindAttr and EssenMapEvent rows. It is SELECT-only.
+- Next: user returns diagnostic outputs; then assess only values directly supported by those DB/resource sources. RoomKind inserts, PlayerCount inserts, build and empty-room Client test remain pending.
