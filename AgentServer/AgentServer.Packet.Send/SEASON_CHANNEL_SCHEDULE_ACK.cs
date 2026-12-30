@@ -13,6 +13,15 @@ namespace AgentServer.Packet.Send
 	public sealed class SEASON_CHANNEL_SCHEDULE_ACK : NetPacket
 	{
 		public SEASON_CHANNEL_SCHEDULE_ACK(byte last)
+			: this(last, false)
+		{
+		}
+
+		/// <summary>
+		/// R188607 Client reads each schedule row as three length-prefixed strings,
+		/// followed by the Int32 row id. Keep the historical layout for other profiles.
+		/// </summary>
+		public SEASON_CHANNEL_SCHEDULE_ACK(byte last, bool useR188607WireLayout)
 		{
 			ns.WriteOP(Opcodes.eServer_SEASON_CHANNEL_SCHEDULE_ACK);
 			// debug_trgame 0x77CC00: count + (i32 id + str + str + str).
@@ -39,10 +48,22 @@ namespace AgentServer.Packet.Send
 			ns.Write(entries.Count);
 			foreach (ScheduleEntry entry in entries)
 			{
-				ns.Write(entry.Id);
-				ns.WriteAnsiFixed_intSize(entry.Start);
-				ns.WriteAnsiFixed_intSize(entry.End);
-				ns.WriteAnsiFixed_intSize(entry.Kinds);
+				if (useR188607WireLayout)
+				{
+					// R188607 parser 0x1407B3180 reads: Start, End, RoomKinds, Id.
+					ns.WriteAnsiFixed_intSize(entry.Start);
+					ns.WriteAnsiFixed_intSize(entry.End);
+					ns.WriteAnsiFixed_intSize(entry.Kinds);
+					ns.Write(entry.Id);
+				}
+				else
+				{
+					// Preserve the pre-existing layout for legacy Client profiles.
+					ns.Write(entry.Id);
+					ns.WriteAnsiFixed_intSize(entry.Start);
+					ns.WriteAnsiFixed_intSize(entry.End);
+					ns.WriteAnsiFixed_intSize(entry.Kinds);
+				}
 			}
 			Log.Information("SeasonChannelSchedule entries={Count} first={First}",
 				entries.Count, entries.Count > 0 ? entries[0].Id : -1);
