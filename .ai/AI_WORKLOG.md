@@ -6333,3 +6333,10 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Changed CompetitionEventHandle.cs only for ProfileId R188607. Captures reader Offset, Remaining, up to 16 Buffer bytes as hex and first LE WORD; no reader advancement and no DB/account/party state mutation. The raw WORD remains unnamed.
 - Commit e70059f38a3273624931dd922da4494a5ffdd649.
 - Static source inspection only. No dotnet on PATH, GitHub DNS failed during clone attempt, and commit status / push workflow responses were empty; build and live tests unverified.
+
+
+### 2026-12-30 — Resolved Atelier TeamJoinStart Close -> raw220 WORD0 trigger
+
+- Confirmed CCTREventChannelScenarioWinter2025::_endText (VA 0x14016B830) registers lambda_1 at 0x140171260 in callable wrapper controller+0x58. Its erased target is controller+0x90. Closure checks scenario+0x1E0 and sends raw220 with WORD 0 once.
+- Confirmed nested controller GUI vtable slot +0x28 -> 0x14030E5D0. The Close control branch invokes [controller+0x90] via vtable+0x10 then cleanup. PrevBtn/NextBtn only call 0x14030CF30 to paginate. This resolves the previous ambiguity: +0x90 is not a separate Close callback; it is the target of the callable installed at +0x58.
+- Added focused report G01_Atelier_TeamJoinStart_Close_Raw220_Trigger_2026-12-30.md and updated raw220 report §11, PartyJoin follow-up, Feature Matrix, continuity and NEXT_TASKS. WORD0 semantics remain unknown; next trace TypeSelectDlg/TeamSelectDlg nonzero party-selection callbacks. No production/DB changes, build or live test.
