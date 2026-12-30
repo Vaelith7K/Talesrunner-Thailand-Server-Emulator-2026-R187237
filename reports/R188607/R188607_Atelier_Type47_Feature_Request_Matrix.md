@@ -349,3 +349,8 @@ A separate, hash-verified disassembly trace is saved at `G01_Atelier_Raw220_Part
 - Other raw220 callers send WORD0 or read another object/record field; their owner is not established. Do not infer caller semantics from the raw opcode alone.
 - The raw220 sender/body is no longer unknown in general; the Atelier-specific sender/callback mapping remains unproven. Current Server handler still has not been validated against the two-byte raw request body and ACK.
 - Next: resolve the Atelier JoinTeam control callback to a Client action/function; only then map the WORD value to PartyType148 or EventType34 membership. Continue requiring live DB PersonalPoint/PartyInfo/reset mapping before selecting persistence.
+
+
+## 2026-12-30 — JoinBtn vtable owner cross-check
+
+The generic JoinBtn callback function 0x1412E15E0 is first entry in vtable 0x141F068E0, constructed by function 0x1412E7440. The two direct constructor callers found are in UI loading paths referencing legacy park/event GUI resources (PierootParty Popup_Preview_Main, Park_AssaultRaid Event_GoLobby_AssaultRaid, and WinterFestival2016 Popup_WinterFestival). The 2025 Atelier TeamJoinBase descriptor has a JoinTeam ImageButton, not JoinBtn, and does not embed an action callback string in the inspected descriptor bytes. Therefore this generic JoinBtn callback is not yet linked to Atelier. See raw220 caller report §9.
