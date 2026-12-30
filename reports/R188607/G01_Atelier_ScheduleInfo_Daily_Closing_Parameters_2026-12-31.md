@@ -42,7 +42,7 @@
 - `AgentServer/AgentServer.Holders/LoginTrafficActor.cs` blob: `c9ef71bdbad33436493dba96d9c9fd87f1ccad8c`
 - `AgentServer/LocalCommons.Utilities/Utility.cs` blob: `1b9994d78fa1ab9889366c76169a26f1e47f11a3`
 - `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` blob: `72baf3793eeb60ab2081f0cf73f8970483d88a76`
-- `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` blob: `fcc36e5db23b072938a5a99999d21a8a794f1cb0`
+- `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` blob: `189365de4d754338a8c29523995c1fd3df5557d7`
 
 ## 2. Exact UI time parameters
 
@@ -65,6 +65,15 @@ The Daily and Closing intervals overlap during 04:59. The intended transition is
 - Server uses `Utility.ConvertToTimestamp(DateTime)`, which calculates milliseconds relative to `1970-01-01 00:00:00 UTC` converted to the host's local timezone.
 - Wire values are Int64 timestamps. This matches the Client's QWORD fields consumed by the ScheduleInfo updater.
 - The packet carries no timezone identifier or offset. The implementation assumes the AgentServer host's local timezone and Client local game clock agree. The actual deployed Windows timezone has not been independently inspected in this session; confirm it is the intended Thailand timezone before interpreting a live boundary test.
+
+### Worked timestamp example for raw381 inspection
+
+Assuming the AgentServer host is on Thailand local time (UTC+07:00) and its clock is `2026-12-31 05:16:00`, the login helper is after the current day's Daily window and selects the next day's Daily interval:
+
+- Start: `2027-01-01 04:00:00.000` → Int64 milliseconds `1798750800000` → hex `0x000001A2CDE70880`.
+- End: `2027-01-01 04:59:59.999` → Int64 milliseconds `1798754399999` → hex `0x000001A2CE1DF6FF`.
+
+These are conditional reference values for that exact local date/time/timezone. If the server host uses another timezone or the login occurs on another date/segment, calculate from the actual logged `start`/`end` values in `R188607_NEXT_GAMEINFO`; do not use this example as a hard-coded expected packet for every test.
 
 ## 4. Ownership and configuration source
 
