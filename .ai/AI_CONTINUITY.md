@@ -1806,3 +1806,14 @@ Do not expect existing PartyType148 members to receive the reward after changing
 - **Current next user action:** run the catalog SQL and return all six result sets. Keep DB migration and empty-room QuickJoin fail-closed until authoritative target RoomKind and PlayerCount values are established.
 - No DB write, production C# change, Release build or live Client test was performed.
 - Detailed result and diagnostic boundary: `reports/R188607/G01_Atelier_DB_Source_Catalog_2026-12-31.md`.
+
+
+### 2026-12-31 — Secondary Atelier RoomKind source catalog
+
+User returned the DB-wide catalog of candidate tables/columns, routines and definitions, triggers, and views. The table/column output identifies two additional RoomKind↔MapNum candidates: `EssenMapEvent(fdRoomkindID,fdMapNum,fdUseRoomKind)` and `EssenMapBoardInfo(fdRoomKindID,fdMapNum)`. It also identifies `GameDataCompetitionEventRoomKindInfo(fdScheduleNum,fdPartyType,fdRoomKind,fdAccPoint)` and `EssenCompetitionEventPoint2_Logic_RoomKind_GameMode(fdRoomKind,fdGameMode)`, which are competition/scoring-shaped data and are not proven room-creation metadata.
+
+The full routine-definition output confirms `usp_getRoomKindID` directly selects RoomKindID/GameMode/Channel/PlayMode from `essenroomkindid`. No supplied routine definition references EssenMapEvent or EssenMapBoardInfo as an alternate source. Trigger and view result sets are empty. The catalog does not prove target rows exist; only schema/columns have been surfaced.
+
+Next diagnostic: `database/diagnostics/G01_Atelier_Secondary_RoomKind_Map_Sources_ReadOnly.sql`. Run all eight SELECT/SHOW result sets. Prioritize EssenMapEvent and EssenMapBoardInfo row checks, while preserving the distinction between a map crosswalk and AgentServer's required RoomKindInfo. Scoring tables may be inspected for cross-reference only and must not supply guessed GameMode/Channel/PlayMode or PlayerCount Min/Max/Use.
+
+No DB mutation, C# edit, build, startup or live Client test was performed. G01 remains the only active group; RoomKind392–400/402 empty-room create remains blocked until required source rows/values are proven.
