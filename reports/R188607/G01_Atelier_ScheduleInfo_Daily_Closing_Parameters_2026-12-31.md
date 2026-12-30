@@ -33,6 +33,14 @@
 - Wrapper `0x14079D9D0` calls parser `0x140762200` directly, with destination at singleton +`0x9700`. There is no result/status preamble.
 - Parser reads two Int32 header values, Int32 record count, optional 11-byte records (Int32 + Int32 + byte + byte + byte), then Int64 start/end bounds at destination +`0x08` and +`0x10`. It continues with two length-prefixed strings, an Int32, a byte and a nested list parser.
 - The nested parser `0x140761820` reads an Int32 count and accepts zero.
+
+### Payload length for the empty-list R188607 response
+
+With two zero Int32 header fields, zero Int32 record count, two Int64 timestamps, two empty UInt16-length-prefixed strings, one Int32, one byte boolean and zero nested Int32 count, the serializer's internal packet payload is **43 bytes including the two-byte opcode**:
+
+`2 opcode + 12 header/count + 16 timestamps + 2 first empty string + 4 Int32 + 2 second empty string + 1 byte + 4 nested count = 43 bytes`.
+
+This is the payload produced by `NetPacket` before the AgentServer outer TCP framing/checksum is applied. It is not the complete TCP frame length. Use the capture layer's framing convention when comparing packet-size logs.
 - After parsing, the wrapper invokes the event-listener vtable callback at offset `+0x2150`.
 
 ### Server source currently committed
@@ -42,7 +50,7 @@
 - `AgentServer/AgentServer.Holders/LoginTrafficActor.cs` blob: `c9ef71bdbad33436493dba96d9c9fd87f1ccad8c`
 - `AgentServer/LocalCommons.Utilities/Utility.cs` blob: `1b9994d78fa1ab9889366c76169a26f1e47f11a3`
 - `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` blob: `72baf3793eeb60ab2081f0cf73f8970483d88a76`
-- `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` blob: `189365de4d754338a8c29523995c1fd3df5557d7`
+- `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` blob: `189365de4d754338a8c29523995c1fd3df5557d7` (verified at current branch HEAD)
 
 ## 2. Exact UI time parameters
 
@@ -122,7 +130,7 @@ The schedule display does not itself authorize entering an event, joining a Part
 - Client dispatcher/wrapper/parser and native ScheduleInfo compare logic statically disassembled.
 - Server direct raw381 serializer corrected to have exactly three leading Int32 values and no result/status prefix.
 - R188607-only login sender and one-second closing-minute broadcast actor are committed.
-- GitHub source readback assertions passed 26/26 after the direct-parser correction.
+- GitHub source readback assertions passed 29/29 after adding the Quartz startup-order guard.
 - The committed Node acceptance script has not been run as a local Node process.
 - No AgentServer Release build, service restart, DB update, time-simulation, outgoing raw381 capture, or live Client boundary test has been performed.
 
