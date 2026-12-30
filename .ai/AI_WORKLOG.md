@@ -6449,3 +6449,13 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Added focused report `reports/R188607/G01_Atelier_First_PartyJoin_Reward_132340_132338_132379_2026-12-30.md` (commit 67936ecaad3ee83293bd8636a1f9d0aef818be9a).
 - No C# or DB reward config was changed. No SQL was executed, no DB connection was made, no build or live-client reward test was performed.
 - Next: user runs the read-only crosswalk diagnostic and returns all result sets, especially both deployed PartyJoin procedure definitions and reward-table metadata. Map all three ItemNums to exact rewardType/rewardItem/rewardCount rows and prove DB-side grant/idempotency before changing the seed's RewardGroupID. Do not add a direct C# inventory grant or guess a group ID.
+
+## 2026-12-31 — Atelier first PartyJoin reward group crosswalk
+
+- User returned three exact `EssenRewardGroupDetail` rows under RewardGroupID 11961: ItemNums 132340, 132338, 132379; each `fdRewardType=100`, `fdRewardCount=1`; detail IDs 31560, 31561, 31562.
+- User reports the matching `EssenRewardGroup` header query returned no row. `useCompetitionEvent=34`; EventType34/PartyType148 currently has `fdRewardGroupID=0`; JoinRatioReward query returned no rows.
+- This is an orphan-detail/header inconsistency until proven otherwise. Do not assign 11961 to Atelier or synthesize a header with guessed settings.
+- Added read-only diagnostic `database/diagnostics/G01_Atelier_RewardGroup11961_Header_And_GiveReward_ReadOnly.sql` (commit `99693344d3f91867c22c2ce6007beab54c1d08db`) to inspect the exact group rows, cross-references, and deployed `usp_giveReward` definition.
+- Updated detailed report `reports/R188607/G01_Atelier_First_PartyJoin_Reward_132340_132338_132379_2026-12-30.md` (commit `8c094482e6c87f9417ea561ee8ef73e1b5ae0cce`).
+- No DB data, C# source, or runtime behavior was changed. No build or live-client test was run.
+- Next: inspect `SHOW CREATE PROCEDURE usp_giveReward` and confirm header semantics; only then choose a safe EventType34-only reward configuration.
