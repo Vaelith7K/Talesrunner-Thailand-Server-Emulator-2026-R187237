@@ -1,5 +1,39 @@
 # ACTIVE NEXT TASKS — R188607
 
+## AUTHORITATIVE G01 SERVER-FIRST CHECKPOINT — 2026-12-30
+
+**Direction correction:** Stop Client reverse work on raw220 TypeSelect/TeamSelect callbacks. That queue is paused; do not spend the next session on vtables, disassembly, callback ownership or new addresses. G01 progress now means Server/DB behavior that can be built and exercised with the R188607 Client.
+
+### Completed Server changes
+- `GameRoomHandle.cs`: R188607 Atelier RoomKinds 392–400 and 402 now retain the exact resource MapNum filter when searching existing rooms even when RoomKindInfo has not loaded. Other profiles remain on the original behavior. Team parity filtering still requires actual Channel metadata.
+- Empty-room creation still fails closed without DB RoomKindInfo and enabled PlayerCount rows. Do not guess GameMode/Channel/PlayMode/min/max.
+- raw1150 ItemPoint now has an R188607-only transaction path: validates exact request body and the four resource ItemNums/point values; locks active event settings, exactly one EventType34 PartyType148 membership and the ordinary inventory row; debits exactly one item; preserves existing delete-helper attribute/Collection cleanup; calls the existing personal AddPoint procedure on the same caller-owned MySqlTransaction; verifies both personal counter deltas; commits; and only then queues raw-wire 1303 status4.
+- raw1739 and raw1224 remain capture-only. No team aggregate, PartyType149 or SubParty behavior was added.
+
+### DB compatibility seed proposed, not executed
+- New SQL: `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql`.
+- It inserts one EventType34/PartyType148 Essen definition and one matching GameData candidate; fdGroup=0 personal mode, fdRewardGroupID=0 (no fabricated join rewards), member-count EXP limit=0.
+- No PartyType149, SubParty, reward group, team aggregate or RoomKind data is seeded.
+- The seed leaves the transaction open for review; operator must inspect postflight and COMMIT only if values are exact, otherwise ROLLBACK. Guarded rollback file is adjacent.
+- User's current DB still lacks EventType34 definitions/membership, so raw1150 must fail closed without consuming ItemNum132400 until this seed is reviewed/applied and PartyJoin creates the membership.
+
+### Verification boundary
+- Static source-text assertions against the latest GitHub files: 23/23 passed.
+- Committed Node acceptance script: `tools/tests/r188607_atelier_server_adapter_acceptance.js`; local Node script execution was not performed.
+- No Release build, DB DML, AgentServer startup, raw capture or live Client test has been run. Do not call the feature client-verified.
+
+### Next tasks (in this order)
+1. Have the operator review/run the minimal 34/148 seed and return the postflight rows.
+2. Verify generic PartyJoin creates exactly one PartyType148 membership with SubPartyType 0; verify PartyUserInfo returns EventType34 and points=0.
+3. Test raw1150 using the already-owned ItemNum132400: inventory count -1, fdPoint +10000, fdAccPoint +10000, and raw1303 status4 queued only after commit.
+4. Obtain actual RoomKind392–402 and PlayerCount392–402 rows before enabling empty-room creation.
+5. Perform the consolidated Release build and controlled Client validation.
+
+Focused implementation report: `reports/R188607/G01_Atelier_Server_ItemPoint_Transaction_and_RoomKind_Implementation_2026-12-30.md`.
+
+---
+
+
 Last consolidated: 2026-12-29
 Canonical scope authority: `.ai/WORK_REGISTRY.md`
 Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`
