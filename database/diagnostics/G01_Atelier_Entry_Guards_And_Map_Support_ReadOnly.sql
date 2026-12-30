@@ -122,3 +122,13 @@ SELECT *
 FROM EssenTeamLeagueRoomKindReward
 WHERE fdRoomKind IN (392,393,394,395,396,397,398,399,400,402)
 ORDER BY fdRoomKind;
+
+
+-- Result 19: Server-consumed Assault AttackPoint restrictions keyed by RoomKind.
+-- Runtime source: RoomServer MapHolder.LoadAssaultModeLimitInfo and
+-- NormalRoom.EnterRoomCheck. This is an entry restriction only; it does not
+-- supply RoomKindInfo GameMode/Channel/PlayMode or PlayerCount Min/Max/Use.
+SELECT *
+FROM EssenAssaultModeLimitInfo
+WHERE fdRoomKindID IN (392,393,394,395,396,397,398,399,400,402)
+ORDER BY fdRoomKindID;
