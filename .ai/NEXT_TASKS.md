@@ -1315,3 +1315,15 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - [ ] Do not create PlayerCount values from MapOption or historical common values; no Atelier Min/Max/Use evidence exists.
 - [ ] Resolve exact MapInfo metadata for the seven Atelier maps before any race-start/goal test; missing MapInfo remains a goal-in null risk.
 - Evidence: `reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md` and `reports/R188607/G01_Atelier_Server_RoomProvisioning_Parameters_2026-12-31.md`. No DB mutation, C# change, build, startup or live Client test occurred.
+
+
+## G01 Atelier — exact RoomKindInfo schema and guarded controlled test (2026-12-31)
+
+- [x] User returned exact SHOW CREATE TABLE for essenroomkindid: two nullable name columns; RoomKindID PK; GameMode and Channel required; PlayMode nullable; InnoDB utf8mb4.
+- [x] Confirmed active AgentServer/RoomServer RoomHolder loaders consume only RoomKindID, GameMode, Channel and PlayMode; nullable text fields can remain NULL without inventing enum strings.
+- [x] Created `database/diagnostics/G01_Atelier_RoomKindInfo_Apply_Test.sql`: all-or-none insertion for RoomKinds392–400/402 using historical-family test candidate GameMode54/Channel61/PlayMode3. It inserts nothing if any target ID already exists or any trigger exists; tracks a complete insert in a rollback ledger.
+- [x] Created `database/diagnostics/G01_Atelier_RoomKindInfo_Rollback_Test.sql`: deletes only unchanged rows recorded by that test ledger.
+- [ ] Back up the database/table and run the Apply test in Navicat. Return gate values, inserted_rows, rollback_ledger_rows and all ten target rows.
+- [ ] Restart AgentServer and RoomServer after insert so both startup caches reload, then test empty-room QuickJoin creation/entry only.
+- [ ] Keep race start/finish/GoalIn blocked: all seven Atelier tblMapInfo rows remain missing. Do not infer PlayerCount from MapOption; no Atelier PlayerCount or crosswalk rows have been proven.
+- Evidence: `reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md` and `reports/R188607/G01_Atelier_Server_RoomProvisioning_Parameters_2026-12-31.md`. No DB write was executed by this work session.
