@@ -1279,3 +1279,15 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Result 19 is EssenAssaultModeLimitInfo, a verified RoomServer-loaded and runtime-enforced AttackPoint limit keyed by RoomKindID.
 - Run the current file at commit 29610c12daf5ebe43046d3ef867a78e665fc2f5e and return all 19 result sets.
 - This table does not replace RoomKindInfo or PlayerCount.
+
+
+## G01 Atelier — all 19 auxiliary guard/map support results empty (2026-12-31)
+
+- [x] User ran the current G01_Atelier_Entry_Guards_And_Map_Support_ReadOnly.sql; all Result 1–19 were empty.
+- [x] Closed the target-data search for these auxiliary candidate tables: EntryCondition, LevelLimit, NotUseCharacter, PenaltyInfo, Alchemist QuickJoin, Contents Mileage, TalesKnight stage boost, MapGenerateItem, map character restriction, checkpoint/lap-time, MapStartItem, MapSpecificCompetitionPoint, CollectionRenewal, SmartChannel, Runlympic, ItemRacing map, MapGroup, TeamLeague RoomKind reward and Server-loaded Assault AttackPoint limits.
+- [x] Cross-compared Client event roominfo resources: Spring2025 RoomKinds369–374, Summer2025 381–386, Conan2025 388–390, Atelier392–400/402, plus Winter2024 and earlier event seasons. Summer2025 rows are a useful live Server control only; do not copy GameMode54/Channel61/PlayMode3 to Atelier without proof.
+- [x] Added historical Server comparison diagnostic: database/diagnostics/G01_EventChannel_Historical_RoomKind_Map_Comparison_ReadOnly.sql.
+- [x] Added reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md.
+- [ ] Run the new nine-result historical comparison SQL and return all rows for RoomKinds285–402 and Client event maps.
+- [ ] Compare historical Server RoomKindInfo, PlayerCount, map crosswalk, MapOption, RoomKindAttr, MapEvent/Board and tblMapInfo rows against their Client roominfo tuples; distinguish exact analogues from coincidence.
+- [ ] Only then propose a reversible migration for Atelier. No GameMode/Channel/PlayMode, PlayerCount or MapInfo values are approved yet.
