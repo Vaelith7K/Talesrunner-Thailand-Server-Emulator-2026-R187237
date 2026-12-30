@@ -1291,3 +1291,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - [ ] Run the new nine-result historical comparison SQL and return all rows for RoomKinds285–402 and Client event maps.
 - [ ] Compare historical Server RoomKindInfo, PlayerCount, map crosswalk, MapOption, RoomKindAttr, MapEvent/Board and tblMapInfo rows against their Client roominfo tuples; distinguish exact analogues from coincidence.
 - [ ] Only then propose a reversible migration for Atelier. No GameMode/Channel/PlayMode, PlayerCount or MapInfo values are approved yet.
+
+
+### Server field semantics relevant to historical comparison
+
+- [x] Confirmed Channel61 alone marks an Event room in AgentServer TryCreateRoomForQuickJoin, once RoomKindInfo exists. The alternative is RoomKindID>=310 plus enabled PlayerCount.
+- [x] Confirmed GameMode54 uses RoomServer's default 8-slot/is8Player branch; enabled PlayerCount overrides max slots and supplies MinUser for CheckReadyPlayerNum.
+- [x] Confirmed PlayMode2 auto-readies entrants; PlayMode3 does not.
+- [x] Confirmed missing MapInfo does not block setMapNum construction but can crash GoalIn due unchecked TryGetValue dereference.
+- [ ] Do not use these semantics to assign Atelier values. The historical comparison SQL must first show exact provisioned controls; Atelier's own tuple remains unproven.
