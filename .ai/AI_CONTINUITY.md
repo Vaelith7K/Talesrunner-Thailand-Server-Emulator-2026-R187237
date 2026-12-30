@@ -1817,3 +1817,24 @@ The full routine-definition output confirms `usp_getRoomKindID` directly selects
 Next diagnostic: `database/diagnostics/G01_Atelier_Secondary_RoomKind_Map_Sources_ReadOnly.sql`. Run all eight SELECT/SHOW result sets. Prioritize EssenMapEvent and EssenMapBoardInfo row checks, while preserving the distinction between a map crosswalk and AgentServer's required RoomKindInfo. Scoring tables may be inspected for cross-reference only and must not supply guessed GameMode/Channel/PlayMode or PlayerCount Min/Max/Use.
 
 No DB mutation, C# edit, build, startup or live Client test was performed. G01 remains the only active group; RoomKind392–400/402 empty-room create remains blocked until required source rows/values are proven.
+
+
+## 2026-12-31 — Secondary Atelier RoomKind/Map source query returned
+
+User returned all candidate result sets from G01_Atelier_Secondary_RoomKind_Map_Sources_ReadOnly.sql:
+- EssenMapEvent: no target rows.
+- EssenMapBoardInfo: no target rows.
+- EssenMapNumByRoomKind: only Summer controls 381→5308, 382→5309, 383→80201, 384→80202, 385→5310, 386→5311; no Atelier 392–400/402.
+- EssenCompetitionEventPoint2_Logic_RoomKind_GameMode: no target rows.
+- Other Point2 logic tables: no target rows.
+- GameDataCompetitionEventRoomKindInfo: no target rows.
+- Additional RoomKind play-limit/guild-bonus candidates: no target rows.
+- DDL confirms EssenMapEvent stores event key/RoomKind/MapNum/use flag; EssenMapBoardInfo stores RoomKind/MapNum/board fields; GameDataCompetitionEventRoomKindInfo is keyed by schedule/party/RoomKind; Point2 Logic table maps RoomKind to a string GameMode. These schemas do not by themselves prove runtime room-creation use.
+
+Fresh active-branch source inspection:
+- RoomHolder.LoadRoomKindInfo loads RoomKindInfo only from usp_getRoomKindID and loads PlayerCount separately from EssenCompetitionEvent_PlayerCount WHERE fdUse=1.
+- AgentServer GameRoomHandle has the Client-derived R188607 Atelier RoomKind→MapNum switch and filters existing rooms accordingly. However TryCreateRoomForQuickJoin still requires RoomHolder.RoomKindInfos.TryGetValue to succeed before it can create an empty room. Event classification additionally requires Channel61 or RoomKindID>=310 plus an enabled PlayerCount row.
+- MapHolder loads MapInfo from usp_getMapInfo and MapRoomKinds from EssenMapNumByRoomKind. The inspected loaders do not read EssenMapEvent or EssenMapBoardInfo.
+- NormalRoom consumes RoomKindInfo GameMode/Channel/PlayMode and PlayerCount Min/Max. Missing MapInfo is not rejected by setMapNum but remains a goal-time null-dereference risk.
+
+Current blocker unchanged: no target essenroomkindid rows, PlayerCount rows or Atelier tblMapInfo rows. Secondary candidate tables provide no target rows. No values can be copied or inferred; do not prepare DML/migration. Keep QuickJoin empty-room creation and normal MAKE_ROOM fail-closed. Focused report: reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md.
