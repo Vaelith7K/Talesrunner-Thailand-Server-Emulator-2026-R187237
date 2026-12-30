@@ -14,6 +14,7 @@ const login = read('AgentServer/AgentServer.Holders/LoginTrafficManager.cs');
 const actor = read('AgentServer/AgentServer.Holders/LoginTrafficActor.cs');
 const utility = read('AgentServer/LocalCommons.Utilities/Utility.cs');
 const opcodes = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
+const startup = read('AgentServer/AgentServer/Form1.cs');
 
 const r188607CtorStart = packet.indexOf('public CompetitionEvent_NextGameInfo(byte last, DateTime scheduleStart, DateTime scheduleEnd)');
 const legacyCtorStart = packet.indexOf('public CompetitionEvent_NextGameInfo(byte last)', r188607CtorStart);
@@ -80,6 +81,12 @@ const init = login.slice(initStart, initEnd);
 ok(init.includes('new R188607ScheduleInfoActor()') &&
    init.includes('x.WithIntervalInSeconds(1).RepeatForever()') && init.includes('R188607ScheduleInfoDailyClose'),
    'closing-window actor is started independently of the optional login queue');
+
+const quartzInitAt = startup.indexOf('ServerStatus.QuartzActor = ServerStatus.MainActorSystem.ActorOf');
+const scheduleInitAt = startup.indexOf('LoginTrafficManager.Init();');
+const nextScheduleInitAt = startup.indexOf('LoginTrafficManager.Init();', scheduleInitAt + 1);
+ok(quartzInitAt >= 0 && scheduleInitAt > quartzInitAt && nextScheduleInitAt < 0,
+   'startup creates QuartzActor before the single LoginTrafficManager.Init call');
 
 ok(actor.includes('namespace AgentServer.Holders') &&
    actor.includes('class R188607ScheduleInfoActor'),
