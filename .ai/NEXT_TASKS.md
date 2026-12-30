@@ -1022,3 +1022,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Generic raw220 JoinBtn callback 0x1412E15E0 is in vtable 0x141F068E0 constructed by 0x1412E7440; its direct constructor callsites are associated with legacy park/event UI resources (PierootParty, Park_AssaultRaid, WinterFestival2016). It is not yet a 2025 Atelier owner.
 - Atelier TeamJoinBase descriptor contains JoinTeam at byte offset 1004 but no embedded action callback name. Do not equate JoinTeam to JoinBtn.
 - Continue identifying the code that binds the 2025 Atelier JoinTeam control to a callback/action, then test whether that route reaches raw220 sender 0x14070D860. Current generic handler reader/ACK gap is recorded separately.
+
+
+## G01 instrumentation checkpoint — awaiting raw220 request observation
+
+- Commit e70059f38a3273624931dd922da4494a5ffdd649: R188607-only non-consuming PartyJoin body log records reader offset, remaining, first 16 bytes hex, and LE WORD. It does not move reader offset or alter join logic/state.
+- Other profiles unchanged. Do not infer PartyType from the logged WORD before the Atelier JoinTeam callback is proven.
+- Build not verified: no dotnet on PATH; GitHub hostname could not resolve for local clone; GitHub commit status/workflow response empty. No local or CI build claim.
