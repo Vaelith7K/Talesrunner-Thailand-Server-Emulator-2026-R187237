@@ -1,0 +1,107 @@
+# G01 — R188607 raw220 Competition PartyJoin sender and caller classification (2026-12-30)
+
+## Scope and binary identity
+
+- Client: R188607 `trgame_unpacked(1).exe`
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- This is a static callsite trace. It identifies the top-level Client raw220 serializer and several callers, but does not automatically attribute every generic Event Party join caller to 2025 Atelier.
+- Preserve the distinction between raw207 QuickJoin and raw220 Competition Event PartyJoin.
+
+## 1. Exact raw220 outer request serializer
+
+Function `0x14070D860` is a concrete top-level raw220 sender.
+
+Key instructions:
+
+| VA | Instruction/effect |
+|---|---|
+| `0x14070D860` | helper entry |
+| `0x14070D86F` | starts frame setup |
+| `0x14070D872` | `movzx edi, dx` — preserves the argument as a 16-bit value |
+| `0x14070D892` | `mov edx, 0xDC` — outer raw opcode 220 |
+| `0x14070D897` | initializes packet with opcode 0xDC |
+| `0x14070D8C0` | `mov word ptr [frame+8], di` — serializes the 16-bit body |
+| `0x14070D8D2`–`0x14070D8DA` | calls send function `0x1406E8F90` |
+
+**Proven request shape:** outer raw opcode 220 (LE16) followed by exactly one 16-bit value (LE16), plus the frame's normal sequence handling. The helper allocates 2 bytes for the body and serializes no second semantic field in this path.
+
+This is the top-level wire builder. It must not be confused with the other helper `0x1405CE050`, which maps a kind to an internal code and whose callers use unrelated outer opcodes.
+
+## 2. Raw220 caller inventory and confidence
+
+The hash-verified binary has the following direct branches into `0x14070D860`:
+
+| Caller VA | Value placed in DX | Static context | Attribution |
+|---|---:|---|---|
+| `0x140171286` (caller function `0x140171260`) | 0 | one-time flag at `this+0x1E0`; sets flag before sending | generic event/GUI action; owner not identified |
+| `0x1401DD1DC` (caller function `0x1401DD1A0`) | WORD `[record+0x0C] + 1` | reads a row from `0x1401E9D00()+0x18`; sends only when row pointer exists | generic selection/list flow; resource/class owner not yet linked to Atelier |
+| `0x1401F342D` (caller function `0x1401F28E0`) | WORD `[record+0x0C] + 1` | checks ClientManager PartyType at `+0x9788` against a record range before sending | identified as `EventChannelRenewalUI`, **legacy scenario, not Atelier proof** |
+| `0x140D49192` (caller function `0x140D49170`) | 0 | one-time flag at `this+0x1E0`; sets flag before sending | function-table member in channel/room code region; UI owner unproven |
+| `0x14106C187` (caller function in `0x14106B560` family) | WORD `[r14+0x18]` | switch/GUI action dispatch; raw220 occurs on one branch | action owner/Atelier link unproven |
+| `0x1412E17CC` (caller function `0x1412E15E0`) | WORD `[object+0x28]` | matches exact control name `JoinBtn`, reads current PartyType at ClientManager+0x9788, calls gate `0x140D437A0`; one branch sends raw220 | generic event-party JoinBtn handler; not proven to be the Atelier `JoinTeam` control |
+
+This list is bounded to direct references in the inspected disassembly. It is not a statement that these are the only runtime routes in every module/configuration.
+
+## 3. The legacy EventChannelRenewalUI caller is not the 2025 Atelier route
+
+Function `0x1401F28E0` is associated with the class/resource identifier `EventChannelRenewalUI`; its resource path references `script/EventChannelRenewal/Scenario/EventChannelScenario.data` and `script/EventChannelRenewal/Main/EventChannelRenewalUI.data`.
+
+Research repo `main` values:
+
+- `script/eventchannelrenewal/main/eventchannelrenewalui.data`, blob `edcf16351dee66a11a8b6f979d742a8abeb194ee`: `SelectIndex=3`, entry 3 points to `gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Main.gui`.
+- `script/eventchannelrenewal/scenario/eventchannelscenario.data`, blob `e96fc24ef5be94f4fed40de54bfb3cbb6102cf9b`: `SelectIndex=3`, entry 3 points to `gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_TeamJoinStart.gui`.
+
+Thus this particular PartyType-range-check plus `record.PartyType+1` raw220 caller belongs to the legacy EventChannelRenewal selection path whose checked-in active resource is 2023 Dimension TryOut. Do **not** label it as the 2025 Atelier sender.
+
+This proves the generic EventChannelRenewal behavior and its active static resource selection in this Research snapshot; it does not prove that no other generic/raw220 caller can serve Atelier.
+
+## 4. The JoinBtn handler: concrete but not yet linked to Atelier
+
+Function `0x1412E15E0`:
+
+- Reads a text/control name of length 7 and compares bytes to `JoinBtn` (`Join` + `Bt` + `n`).
+- Reads ClientManager PartyType at `+0x9788`.
+- Calls `0x140D437A0` with the current PartyType.
+- If the gate returns false, the branch at `0x1412E17C0` reads `WORD [object+0x28]` and calls raw220 sender `0x14070D860`.
+- Another branch references message key `FAILED_EVENT_PARTY_ALEADY_JOINED` (literal spelling in the binary has `ALEADY`). It then resolves and displays a localized text/UI path. Do not claim the message is necessarily displayed on every gate-false path.
+
+The handler function is referenced from a function table near VA `0x141F068E0`; associated nearby methods include `0x1412E21B0`, `0x1412E2310`, `0x1412E2370`, `0x1412E17F0`. Their owning event GUI/class has not yet been named from the currently inspected descriptors.
+
+Resource comparison:
+
+| Resource | Control name discovered |
+|---|---|
+| `gui3/2025_atelier/lobby/2025_atelier_teamjoinbase.gui` | `JoinTeam` |
+| `gui3/2025_atelier/lobby/2025_atelier_teamjoinstart.gui` | `PrevBtn`, `NextBtn`; no `JoinBtn` in printable control-name extraction |
+| `gui3/2025_animalvillage/lobby/2025_animalvillage_teamjoinstart_join.gui` | `JoinOkBtn` |
+| `gui3/2025_springchannel/lobby/2025_springchannel_teamjoinstart_join.gui` | `TestOkBtn`, `JoinOkBtn` |
+
+Consequently, the generic `JoinBtn` handler is not currently mapped to the Atelier `JoinTeam` descriptor. A class-level vtable pointer or similar naming is not enough to override the mismatch.
+
+## 5. Other direct callers
+
+- `0x140171260` sends WORD 0 at most once per object flag. Its method appears beside a compact callback/table block and must not be assigned a feature label without object-construction or caller provenance.
+- `0x140D49170` has the same one-time-flag pattern, sends WORD 0 and appears as an entry in a function table at VA `0x141E89308`. That data table by itself does not establish the owning feature.
+- `0x14106B560` action dispatcher family sends the WORD at `[r14+0x18]` through raw220 on one branch. The dispatch family's inspected string references include `QuestBtn`, `OptionalMission_Btn`, `FailedText`, and `JoinBtnDisable`, so it is not enough to call it Atelier TeamJoin.
+- `0x1401DD1A0` and `0x1401F28E0` each send a selected record value + 1. Only the latter's EventChannelRenewalUI resource ownership was established.
+
+## 6. Relationship to Atelier EventType34 and the current Server
+
+What is now established:
+
+- R188607 has a raw220 request serializer with a single WORD body.
+- The R188607 opcode table maps raw220 to `eServer_COMPETITION_EVENT_PARTY_JOIN_REQ`.
+- There are generic event-party UI paths whose WORD body likely selects a PartyType/index, but only the legacy EventChannelRenewal caller is positively mapped to an older event's resources.
+- The 2025 Atelier resource uses a `JoinTeam` control name and `TeamIndex1=148`; the enumerated `Join_1`…`Join_10` Map/RoomKind controls emit raw207 QuickJoin and are a different action.
+- The active Server raw220 handler is a separate path. Existing source calls the generic PartyJoin procedure with active EventType34 and does not parse the WORD body. Given the Client serializer now proven to contain a WORD, the current Server's no-parse behavior is not yet a demonstrated request contract. It needs a byte-level handler change only after the Atelier caller, field meaning, expected ACK, and membership storage model are established.
+
+## 7. Required next proof
+
+1. Identify which 2025 Atelier object consumes the `JoinTeam` control and its callback registration.
+2. Trace whether the callback reaches `0x1412E15E0` or a different action method. The control string mismatch currently argues against assuming it does.
+3. Trace the construction/population of `[object+0x28]` for the JoinBtn handler and compare it to `TeamIndex1=148` only if the object is proven to be the Atelier owner.
+4. Identify the expected raw220 ACK/parser and determine how the WORD value maps to the selected PartyType.
+5. Run `database/diagnostics/G01_Atelier_Personal_Point_Storage_ReadOnly.sql` to determine whether the live PersonalPoint/PartyInfo/reset tables support the resource-derived PartyType148.
+6. Keep raw1150 capture-only until ACK and inventory-debit/point-credit transaction proof exists.
+
+No Server C# or database rows/procedures were changed in this research increment. No build or live Client action test was run.
