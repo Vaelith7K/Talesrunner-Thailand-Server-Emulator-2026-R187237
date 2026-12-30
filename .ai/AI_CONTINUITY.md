@@ -37,7 +37,7 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 - It inserts one EventType34/PartyType148 Essen definition and one matching GameData candidate; fdGroup=0 personal mode, fdRewardGroupID=0 (no fabricated join rewards), member-count EXP limit=0.
 - No PartyType149, SubParty, reward group, team aggregate or RoomKind data is seeded.
 - The read-only PartyJoin seed diagnostic and the insert-only seed both check the independent EssenCompetitionEvent_JoinRatioReward cursor used by AfterProcess. EventType34 + PartyTypes148/149 must return zero rows before COMMIT; main fdRewardGroupID=0 alone does not close this reward path.
-- UserCompetitionEventPartyInfo has no fdEventType column, so the read-only diagnostic and seed also require zero pre-existing PartyType148 memberships; otherwise the new Essen 34/148 definition could reclassify an old membership row as Atelier.
+- UserCompetitionEventPartyInfo has no fdEventType column, so the read-only diagnostic and seed also require zero pre-existing PartyType148 memberships; otherwise a prior membership could be retroactively classified as EventType34.
 - The seed leaves the transaction open for review; operator must inspect all postflight rows, confirm the ratio-reward result is empty, and COMMIT only if values are exact. Otherwise ROLLBACK. Guarded rollback file is adjacent.
 - User's current DB still lacks EventType34 definitions/membership, so raw1150 must fail closed without consuming ItemNum132400 until this seed is reviewed/applied and PartyJoin creates the membership.
 
