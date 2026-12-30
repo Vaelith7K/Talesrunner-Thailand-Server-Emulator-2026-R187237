@@ -138,3 +138,12 @@ No .NET Release build, MariaDB DML test, AgentServer startup, packet capture or 
 4. Separately provide actual RoomKind392–402 and PlayerCount values before enabling empty-room creation.
 
 Do not resume raw220 Client reverse work as the next action. The next evidence should be DB seed results, Server logs, build output and controlled Client behavior.
+
+
+## 8. JoinRatioReward safety gate added to the proposed seed
+
+A further read of the supplied live usp_competitionEvent_partyJoin_AfterProcess body confirmed that the routine has a reward cursor independent of the main fdRewardGroupID and optional SubParty reward group. It queries EssenCompetitionEvent_JoinRatioReward by active EventType, selected PartyType and fdDiffPercent, then grants every matching nonzero reward group. Consequently, fdRewardGroupID=0 alone is not sufficient to prove that the generic PartyJoin path cannot grant a ratio reward.
+
+The insert-only seed was hardened with a read-only preflight and postflight query for fdCompetitionType=34 AND fdPartyType=148 in EssenCompetitionEvent_JoinRatioReward. The operator must see ZERO rows in both result sets before committing. Any row blocks the seed commit until its reward meaning is reviewed. The migration still does not create or delete JoinRatioReward rows, reward groups, SubParty definitions or items.
+
+The committed static acceptance script now checks that this independent reward cursor is surfaced by the SQL seed and that the seed remains open (no automatic COMMIT). This is source-level guard coverage only; the Node script was not executed, no SQL was run, no database write occurred, and no Release build or live Client test was performed.
