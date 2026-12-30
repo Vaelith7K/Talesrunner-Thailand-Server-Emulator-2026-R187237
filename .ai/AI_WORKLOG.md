@@ -6153,3 +6153,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Updated the focused report to replace the obsolete claim that status callback messages were unknown with the exact header-adjusted string-table mappings, and to mark status4 as the strongest raw1150 success candidate (not a confirmed Server contract).
 - The expanded diagnostic is read-only and no candidate routine is called. No persistent DB mutation, production handler, local build, acceptance run, or live Client/DB test was performed.
 - Next: identify the four Potion descriptors' live inventory location, all persistent mutator procedures/triggers/events, and the atomic transaction owner; then implement/test the personal-score operation. No team aggregates.
+
+
+### 2026-12-30 — Status4 is the EventType34 pair-update branch
+
+- Re-read parser 0x14079E780: status4 reads `useCompetitionEvent` and uses its integer value as pair-map key; Type47 uses EventType 34. Status0 constructs literal `"0"`, updates pair key 0 only, and requests raw1280 PartyInfo refresh.
+- Status0 is not an equivalent success ACK for the Atelier page: only status4 updates the Type47 key-34 personal point pair. This is Client-side behavior; the server raw1150 result implementation remains unverified.
+- Updated report, continuity and acceptance guard to enforce the map-key distinction. No production handler or DB mutation was added. No tests/build/live client run claimed.
+- Next: user-run read-only inventory diagnostics + exact deployed persistent mutator definitions, then atomic one-item debit + personal score. Do not add team aggregate.

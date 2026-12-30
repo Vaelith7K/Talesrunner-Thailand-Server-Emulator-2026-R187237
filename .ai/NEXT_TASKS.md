@@ -864,3 +864,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - The callback string-table mapping is resolved: status0 = MSG_CONTRIBUTE_SUCCESS; status4 = MSG_ADD_COMPETITION_EVENT_POINT; statuses1–3 = HS_ERR_UNKNOWN / daily contribution cap / DrHell restriction.
 - The raw1150 Server return status remains unproven. Status4 is strongest Client-side candidate for Potion success, but no hardcoded status or handler change.
 - **Next:** persistent inventory mutator provenance, actual Potion inventory table, exact deployed routine/trigger bodies, and a single atomic debit + personal score transaction. Keep raw1150 capture-only; no team aggregate.
+
+
+### 2026-12-30 — raw1303 status map key distinction resolved
+
+- Status4 reads Client setting `useCompetitionEvent` and uses that value as the point-pair key; Type47 Atelier uses EventType 34.
+- Status0 parses literal `"0"` and updates only pair key 0, while also requesting raw1280 PartyInfo refresh. It does not update the Type47 key-34 score pair.
+- Therefore status4 is required for the raw1303 ACK path itself to update the Atelier score shown by Type47. This is Client-side behavior; the Server raw1150 response still needs implementation and live confirmation.
+- Next: owner-run DB inventory diagnostics and exact persistent item mutator definitions, then atomic personal score + one-item debit. No team aggregate.

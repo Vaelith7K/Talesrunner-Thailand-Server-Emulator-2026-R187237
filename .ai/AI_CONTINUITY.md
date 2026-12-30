@@ -1444,3 +1444,10 @@ Status4 is the strongest Client-side candidate for a raw1150 ItemPoint Potion su
 The Client initializer at 0x14074BF4F invokes 0x140767300 with request raw1150 (0x047E), response count 2, raw1303 (0x0517) and raw1258 (0x04EA). The helper iterates both WORD response IDs and stores them under the request registration structure. The opcode-name table identifies raw1303 as success ACK and raw1258 as failure ACK. Raw1258 still has no dedicated payload parser in the examined receive dispatcher.
 
 The raw1303 status feedback is also mapped in Section 16 of the focused report. Status4 / MSG_ADD_COMPETITION_EVENT_POINT is the strongest raw1150 Potion-success candidate, not yet a proven Server contract. The remaining work is now chiefly inventory mutation/atomicity and the live Server status/ACK contract.
+
+
+## 2026-12-30 G01 — status4 vs status0 map-key boundary
+
+The raw1303 parser updates different pair-store keys by status. Status4 reads `useCompetitionEvent` and uses its integer value (34 for Type47 Atelier) as the key, updating the active EventType pair. Status0 explicitly parses literal `"0"`, updates only key 0, and additionally requests raw1280 PartyInfo refresh. Thus status0 cannot by itself update Type47's key-34 point display; status4 is required for the raw1303 ACK path to increment the Atelier score shown by that page.
+
+This is static Client proof, not a live Server packet sample. Keep raw1150 capture-only until persistent inventory debit and personal-score update are one atomic DB operation and the raw1303 response is validated. No team aggregate.

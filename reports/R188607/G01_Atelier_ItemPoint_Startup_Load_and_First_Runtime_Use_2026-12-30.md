@@ -47,7 +47,7 @@ A cross-reference scan found function 0x140CE6B60 and its single caller 0x14011C
 **Proven:** startup load and shared registry identity; 12-byte ItemPoint row layout; Potion lookup by `(ItemNum, PartyType)`; raw1150 body `[Int32 ItemNum, Int32 1]`; raw1303 13-byte body and branch arithmetic; raw327 initializes pair-store by EventType and names the fields as personal `point/fdPoint` and `accPoint/fdAccPoint`; Type47 EventType34 UI reads the personal point field.
 
 **Still open:**
-1. The Client callback messages/arithmetic for statuses 0–4 are now mapped in Sections 16–17. The remaining unknown is which status the Server returns for this raw1150 request; status 4 is the strongest candidate but is not live-confirmed.
+1. Status 4 uses the active `useCompetitionEvent` key (34 for Atelier) while status 0 uses fixed key `0`. Status 4 is the only raw1303 score branch that updates the Type47 EventType34 point pair. Whether the Server emits status 4 for raw1150 still needs a live response or Server-side contract.
 2. Raw1303 DWORD2 / `InventoryRefreshItemArg` exact relationship to raw1150 ItemNum.
 3. Raw1258 failure semantics (no dedicated receive-dispatch case was found in the examined dispatcher).
 4. The authoritative DB routine/transaction for consuming one Potion ItemNum and adding its configured personal score atomically; `usp_competitionEvent_addPoint` matches status-0 arithmetic but is not yet proven as the intended raw1150 producer.
@@ -58,7 +58,7 @@ Do not seed team aggregates, do not infer that 148/149 are teams, and do not pat
 
 ## 5. Next trace frontier
 
-Continue from the raw1150 server consume/persistence gap: run the expanded READ-ONLY inventory diagnostic against active `tr_game_db` to identify descriptor class, actual inventory table, and all persistent item mutators/triggers/scheduled events. Obtain exact deployed `SHOW CREATE` definitions for the relevant routines. The raw1303 callback-to-string mapping and vtable slots are already resolved in Sections 16–17; remaining Client-side edges are the raw1303 DWORD2-to-request ItemNum relation, fourth resource boolean behavior, and the exact Server status chosen for raw1150. Only then design one atomic personal-score + inventory update; no team aggregate.
+Continue from the raw1150 server consume/persistence gap: run the expanded READ-ONLY inventory diagnostic against active `tr_game_db` to identify descriptor class, actual inventory table, and all persistent item mutators/triggers/scheduled events. Obtain exact deployed `SHOW CREATE` definitions for the relevant routines. The raw1303 callback messages and map keys are resolved: status 4 uses active `useCompetitionEvent` (34 for Atelier); status 0 uses fixed key `0`. Remaining Client-side edges are DWORD2-to-request ItemNum relation and the fourth resource boolean. The Server raw1150 status4 implementation remains unconfirmed. Only then design one atomic personal-score + inventory update; no team aggregate.
 
 ## 6. Verification boundary
 
@@ -153,14 +153,14 @@ The parser uses read helper `0x1402DF230` for each field. No packet sample has y
 ### Status branches observed
 
 - The pair-store key is now resolved: the parser looks up the Client setting string `useCompetitionEvent` through IAT helper `0x141C67320` (string VA `0x141CD8B38`). The resulting integer is the event key; for Atelier it is EventType `34`, not PartyType or SubPartyType.
-- `status == 4`: branch begins at `0x14079E818`. At `0x14079EA52–0x14079EAB5`, the parser finds/creates a pair record in the response object's `+0x96F0` store and adds DWORD0 to pair slot +0 (personal `point`/`fdPoint`) and DWORD1 to pair slot +4 (personal `accPoint`/`fdAccPoint`). It then calls `0x140721370` with DWORD2 and invokes the response object's vtable slot `+0x21B8` with DWORD0.
-- `status == 0`: branch starts at `0x14079EADA`. Helper `0x1407DAEA0` adds DWORD0 to both DWORD slots of the EventType-keyed pair: personal `fdPoint += DWORD0` and personal `fdAccPoint += DWORD0`. The parser then sends raw 1280 (`eServer_COMPETITION_EVENT_PARTY_INFO_REQ`, no body) via `0x14070D970`, calls `0x140721370` with DWORD2, and invokes vtable slot `+0x21B0` with DWORD0.
-- Other status values call a virtual method at vtable slot `+0x21C0` and return. The Client feedback associated with status 0 and status 4 is now resolved in Section 16: status 0 invokes `MSG_CONTRIBUTE_SUCCESS`; status 4 invokes `MSG_ADD_COMPETITION_EVENT_POINT` with DWORD0. This identifies Client presentation, not the Server's business rules for deciding which status to emit on raw1150.
+- `status == 4`: branch begins at `0x14079E818`. It reads the Client setting `useCompetitionEvent` through IAT helper `0x141C67320` (setting string VA `0x141CD8B38`) and uses the resulting integer as the key in the response object's `+0x96F0` pair store. For Type47 Atelier that is EventType `34`. At `0x14079EA52–0x14079EAB5`, it finds/creates the key-34 pair and adds DWORD0 to pair slot +0 (personal `point`/`fdPoint`) and DWORD1 to pair slot +4 (personal `accPoint`/`fdAccPoint`). It then calls `0x140721370` with DWORD2 and invokes vtable slot `+0x21B8` with DWORD0.
+- `status == 0`: branch starts at `0x14079EADA`. It constructs literal string `"0"`, parses it to integer key `0` through IAT helper `0x141C67320`, and calls helper `0x1407DAEA0` to add DWORD0 to both pair slots at **fixed key 0**. It then sends raw 1280 (`eServer_COMPETITION_EVENT_PARTY_INFO_REQ`, no body) via `0x14070D970`, calls `0x140721370` with DWORD2, and invokes vtable slot `+0x21B0` with DWORD0. This branch does not update Type47's EventType34 pair.
+- Other status values call a virtual method at vtable slot `+0x21C0` and return. Client feedback is mapped in Section 16: status 0 invokes `MSG_CONTRIBUTE_SUCCESS`; status 4 invokes `MSG_ADD_COMPETITION_EVENT_POINT` with DWORD0. Status 4 updates the active EventType key; status 0 updates only fixed key 0, so the two branches are not interchangeable for Type47 Atelier.
 - `0x140721370` constructs raw 542 (`eServer_GET_AVATAR_ITEM_ONE_REQ`) and serializes DWORD2 as its 4-byte body. R188607 maps raw542→logical1324; `ClientConnection` dispatches logical `GET_AVATAR_ITEM_ONE_REQ` to `ItemHandle.Handle_GetAvatarItemOne`, which reads one Int32 ItemNum, queries `usp_getAvatarItem`, and sends `GET_AVATAR_ITEM_ONE_ACK`. Therefore DWORD2 is conclusively an **inventory refresh ItemNum**. The Client parser does not itself prove that DWORD2 always equals the ItemNum from the initiating raw1150 request; that echo relationship remains unproven. This path is inventory refresh, not proof that an item was consumed or deleted.
 
 ### Current proof boundary
 
-The pair-store key and pair-field meanings are established by raw327 PartyUserInfo ACK (Section 11): `useCompetitionEvent` is the EventType key, DWORD0 is personal `point/fdPoint`, and DWORD1 is personal `accPoint/fdAccPoint`. The raw1303 UI feedback labels are now resolved: status0 invokes `MSG_CONTRIBUTE_SUCCESS`; status4 invokes `MSG_ADD_COMPETITION_EVENT_POINT` with a numeric DWORD0; status1–3 select the named error messages in Section 16. Status4 is the strongest Client-side candidate for a raw1150 Potion success, but Server selection is not live-confirmed. DWORD2's exact relationship to request ItemNum remains open. Do not implement award/consumption SQL until persistent item debit and transaction semantics are proven. This remains personal score only; no team aggregate is involved.
+The pair-store key and pair-field meanings are established by raw327 PartyUserInfo ACK (Section 11): `useCompetitionEvent` is the EventType key, DWORD0 is personal `point/fdPoint`, and DWORD1 is personal `accPoint/fdAccPoint`. The raw1303 status4 branch updates the active key (34 for Atelier); status0 hardcodes key 0 and does not update the Type47 point pair. Feedback labels are resolved: status0 invokes `MSG_CONTRIBUTE_SUCCESS`; status4 invokes `MSG_ADD_COMPETITION_EVENT_POINT` with numeric DWORD0; status1–3 select the named error messages in Section 16. Therefore status4 is required for the raw1303 ACK path to update the Type47 EventType34 point pair, although the Server's actual raw1150 response has not yet been captured. DWORD2's exact relationship to request ItemNum remains open. Do not implement award/consumption SQL until persistent item debit and transaction semantics are proven. This remains personal score only; no team aggregate is involved.
 
 ## 11. Raw327 PartyUserInfo ACK proves EventType-keyed personal point pair
 
@@ -184,12 +184,12 @@ An independent initialization path establishes the pair-store's key and both fie
 
 The field names in the Server serializer and the Client's raw327 parser independently match the pair-store layout. Therefore the raw1303 arithmetic in Section 10 is semantically:
 
-| ACK status | Pair +0 | Pair +4 |
-|---:|---|---|
-| 4 | personal `fdPoint += DWORD0` | personal `fdAccPoint += DWORD1` |
-| 0 | personal `fdPoint += DWORD0` | personal `fdAccPoint += DWORD0` |
+| ACK status | Pair-store key | Pair +0 | Pair +4 |
+|---:|---|---|---|
+| 4 | active `useCompetitionEvent` (34 for Atelier) | personal `fdPoint += DWORD0` | personal `fdAccPoint += DWORD1` |
+| 0 | fixed key `0` | personal `fdPoint += DWORD0` | personal `fdAccPoint += DWORD0` |
 
-The Client-visible outcomes are now mapped: status0 is `MSG_CONTRIBUTE_SUCCESS`, status4 is `MSG_ADD_COMPETITION_EVENT_POINT` with `%d`, and statuses1–3 resolve to explicit generic/daily-limit/DrHell messages. This supports status4 as the strongest candidate for Potion point-add success. It still does not prove which status the Server returns for raw1150, because no live response sample or server-side ACK contract has been observed.
+The Client-visible outcomes and map keys are now mapped: status0 is `MSG_CONTRIBUTE_SUCCESS` at fixed key 0; status4 is `MSG_ADD_COMPETITION_EVENT_POINT` with `%d` at the active `useCompetitionEvent` key (34 for Atelier); statuses1–3 resolve to generic/daily-limit/DrHell messages. Thus status4 is required for the raw1303 ACK to update the Type47 EventType34 point pair. A live raw1150 response is still needed to verify that the Server actually emits it.
 
 ### DB alignment and implementation boundary
 
@@ -203,7 +203,7 @@ The Client-visible outcomes are now mapped: status0 is `MSG_CONTRIBUTE_SUCCESS`,
 - **Confirmed statically:** raw327 dispatcher/parser and eventType-keyed pair-store writes; raw1303 pair-store arithmetic/status branches; Type47 EventType34 pair reader.
 - **Confirmed from active Server source:** raw327 ACK serializer field order and semantic member names (`eventType`, `point`, `accPoint`); R188607 raw327→logical358 mapping; C# DB row mapping to `point`/`accPoint`.
 - **Correlated with user-supplied live DB contract:** `UserCompetitionEventPartyInfo.fdPoint/fdAccPoint` and `usp_competitionEvent_addPoint` personal-score path.
-- **Still unresolved:** exact Server status selected for raw1150 (status4 is the strongest Client-side candidate); meaning of raw1150 DWORD1 literal 1; exact relationship between raw1303 DWORD2 and request ItemNum; runtime use of the fourth ItemPoint boolean; authoritative persistent item-consumption routine and duplicate/replay rules; raw1739/1224 semantics.
+- **Still unresolved:** the Server's raw1150 result implementation and 13-byte raw1303 body values (status4 is the Client-required form to update the EventType34 pair); meaning of raw1150 DWORD1 literal 1; exact relationship between raw1303 DWORD2 and request ItemNum; runtime use of the fourth ItemPoint boolean; authoritative persistent item-consumption routine and duplicate/replay rules; raw1739/1224 semantics.
 - **Not performed:** Release build, Node acceptance-script execution, database mutation/test, AgentServer startup, raw packet capture, or live Client test.
 
 ## 13. Server inventory-consumption path audit for raw1150
@@ -377,3 +377,13 @@ The initializer callsite at `0x14074BF4F` supplies:
 - second response ID `0x04EA` / raw1258 as the fifth stack argument.
 
 Helper `0x140767300` stores the request key, iterates the two supplied 16-bit response IDs, and records them in the per-request registration structure. The native opcode-name table labels those IDs as the success ACK and failure ACK, respectively. This confirms the request ↔ success/failure response ID relationship statically. It does **not** reveal the raw1258 payload schema or prove which raw1303 status is returned for each raw1150 outcome.
+
+
+## 19. raw1303 map-key distinction — status4 is the Type47 EventType path
+
+A targeted re-read of the status branches in `0x14079E780` establishes a key difference:
+
+- **Status 4:** the parser reads Client setting `useCompetitionEvent` through `0x141C67320` (setting string VA `0x141CD8B38`) and uses the parsed integer as the key in the pair map at `+0x96F0`. For Type47 Atelier this is EventType 34. It increments that key's `fdPoint` by DWORD0 and `fdAccPoint` by DWORD1.
+- **Status 0:** the parser constructs literal string `"0"`, parses it to key 0 through the same helper, and increments both pair fields at key 0 by DWORD0. It also requests raw1280 PartyInfo refresh. It does not update the Type47 EventType34 point pair.
+
+Consequently, status4 is not merely the callback with the better matching toast: it is the raw1303 branch that updates the pair consumed by the Type47 page. If raw1303 is expected to update the Atelier display immediately after raw1150, status4 is required. This is a Client-side requirement; the exact Server response body and persistent counter deltas still need implementation from the DB/item contract and live validation. Do not treat status0 as an equivalent Atelier success ACK.

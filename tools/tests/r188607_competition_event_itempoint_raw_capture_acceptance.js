@@ -90,6 +90,8 @@ ok(pairReport.includes('0x140CBF290') && pairReport.includes('0x14070DA90') && p
    'Client action pair-check is linked to the exact raw1150 serializer and 8-byte body');
 ok(pairReport.includes('Status 4 branch') && pairReport.includes('Status 0 branch') && pairReport.includes('0x021E') && pairReport.includes('0x0500'),
    'raw1303 status0/status4 personal counter updates and raw542/raw1280 refreshes are recorded');
+ok(pairReport.includes('status4 is required for the raw1303 ACK path to update the Type47 EventType34 point pair') && pairReport.includes('status0 hardcodes key `0`') && pairReport.includes('does not update the Type47 point pair'),
+   'status4 updates active EventType34 key while status0 updates fixed key zero');
 ok(pairReport.includes('0x9F8') && pairReport.includes('MSG_ADD_COMPETITION_EVENT_POINT') && pairReport.includes('0xB01') && pairReport.includes('MSG_CONTRIBUTE_SUCCESS'),
    'raw1303 status4/status0 callback keys resolve to the correct string-table success messages');
 ok(pairReport.includes('0x777') && pairReport.includes('HS_ERR_UNKNOWN') && pairReport.includes('0x3C7') && pairReport.includes('FAILED_CANNOT_CONTRIBUTE_MORE_TODAY') && pairReport.includes('0xB1D') && pairReport.includes('MSG_DRHELL_BATTLE_CANNOT_INPUT'),
@@ -97,7 +99,7 @@ ok(pairReport.includes('0x777') && pairReport.includes('HS_ERR_UNKNOWN') && pair
 ok(pairReport.includes('0x14074BF4F') && pairReport.includes('0x140767300') && pairReport.includes('0x04EA') && pairReport.includes('0x0517') && pairReport.includes('two WORD response IDs'),
    'Client registration helper binds raw1150 to raw1303 success and raw1258 failure response IDs');
 ok(pairReport.includes('LANGUAGECODE') && pairReport.includes('language header') && pairReport.includes('strongest Client-side candidate'),
-   'report documents the header-adjusted string-table ordinal and keeps status4 as candidate rather than proven Server reply');
+   'report documents the header-adjusted string-table ordinal and distinguishes the Client-required status4 key from the unverified Server response');
 
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
-console.log('INFO: raw1150 sender body is statically [ItemNum:Int32, 1:Int32]; raw1303 status0/status4 feedback labels are resolved (status4 is the strongest raw1150 candidate), but server status selection and persistent debit/transaction remain pending.');
+console.log('INFO: raw1150 sender body is statically [ItemNum:Int32, 1:Int32]; raw1303 status4 is required to update EventType34, but the Server response and persistent debit/transaction remain unverified, but server status selection and persistent debit/transaction remain pending.');
