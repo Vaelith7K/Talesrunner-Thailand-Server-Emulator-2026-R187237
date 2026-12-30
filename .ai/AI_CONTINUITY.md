@@ -2061,3 +2061,9 @@ User must back up DB first and run Apply in Navicat. On successful 10-row readba
 - Source readback assertions passed **31/31**. The Node script itself has not been executed; no C# Release build, service restart, clock simulation, packet capture or live Client test.
 - Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
 - Next: Release build and live boundary tests at 03:59, 04:00–04:58, 04:59, and after 05:00. Verify raw381 body and visible UI at each boundary. 04:59 close broadcast is currently time-driven and not gated on a separately proven event activation setting.
+
+
+### Source-structure follow-up
+- Corrected the appended `R188607ScheduleInfoActor` placement by declaring a second `AgentServer.Holders` namespace block in the existing `LoginTrafficActor.cs`.
+- Existing csproj compile include verified in GitHub source. Post-fix readback assertions: 31/31. Still no Release build.
+- Current actor/test commits: `a2ac35fee57ea7c3a75ac09f6650bb9ec198bc44` / `41297d37c5f0f6d83a10f68d0c095c539c7e7587`.
