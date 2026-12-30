@@ -2214,3 +2214,22 @@ Detailed parameter report: reports/R188607/G01_Atelier_CollectionResource_Schedu
 3. Trace DisMent to its final visible UI surface only if needed.
 4. Establish whether server has another authoritative date gate for Collection detail or reward operations. Current Group21/Group23 handlers only answer counts; My Atelier claim is capture-only.
 5. Boundary-test both CollectionTypes immediately before start, exactly at start, inside, exactly at end, immediately after end. No DB, build, runtime or live Client test occurred in this investigation.
+
+
+## G01 UPDATE — Collection Client setting search and Server boundary acceptance test (2026-12-31)
+
+- Enumerated Research repo script/*.xml: 28 XML files inspected at Research main HEAD b3d8e191e06aadc5932c1b74cd3066180571bceb. No ClientScheduleOpen_Test literal in any inspected XML, including clientsettinggame/network/ui/channel/filegroup and configuration.xml. Deployed runtime key remains unknown; another source/default path may populate it.
+- Server source confirms raw2169/inner2 Group21 and Group23 are intercepted in ClientConnection before legacy fallback and only for logged-in R188607 profiles.
+- Group21 handler maps to CollectionType175 and counts distinct user-owned fdID from essenitem_collectionrenewal_itemlist joined to tblavataruser, filtering fdType=175, fdUse=1; it returns inner5 status0/value. No Schedule_Start/End, ClientScheduleOpen_Test, DateTime/GameDate or event activation gate in this handler.
+- Group23 handler maps to CollectionType187 and applies the same count query with fdType=187, fdUse=1; no date gate in the read handler.
+- My Atelier reward inner6 handler remains capture-only. It expects the distinct inner7 EVENT_REWARD_ACK body but performs no DB write and sends no ACK. Do not infer reward authorization/date gating from this not-yet-implemented path.
+- Added tools/tests/r188607_atelier_collection_schedule_server_boundary_acceptance.js and a manual static-validation step in .github/workflows/r187237-room-compat-build.yml. The guard checks group/type mapping, raw request shapes, SQL count filters, current lack of schedule gate in the two count handlers, dispatch/profile ordering, and the capture-only claim boundary.
+- The committed test and workflow step have not been run. No C# Release build, DB mutation, service restart or live Client boundary test.
+- Parameter report updated: reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md §§10–12. It documents Client vs Server authority boundary and the 28-file XML search.
+
+### Next exact G01 actions
+1. Establish the deployed ClientScheduleOpen_Test runtime value from actual Client configuration; do not infer from the absent Research XML key.
+2. Trace GUI flag bit0x02 at control object +0x18 through the renderer/interaction code to identify what the DisableImg control actually does.
+3. Trace DisMent helper 0x14136D6B0 to final visible message surface only if necessary.
+4. Decide with Client evidence whether Server needs an authoritative CollectionType175/187 date gate; the read handlers currently do not enforce Client dates, and the reward claim path is still capture-only.
+5. Live boundary-test both CollectionTypes immediately before start, exactly at start, inside, exactly at end, and immediately after end. No live test has occurred.
