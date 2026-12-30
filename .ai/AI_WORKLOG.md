@@ -6421,3 +6421,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Transaction status is unknown because the user did not state whether COMMIT or ROLLBACK was executed. Do not treat postflight visibility as proof of durable commit.
 - Next: confirm transaction action; if committed, verify from a fresh connection. Then proceed to PartyJoin runtime and raw1150 ItemNum132400 point transaction.
 - No SQL execution, PartyJoin runtime, ItemPoint runtime, build, Server startup or Client test was performed by this assistant.
+
+### 2026-12-30 — User confirmed Atelier seed commit in Navicat Premium
+
+- User returned post-commit query results: `@@autocommit=1`, `@@in_transaction=0`, EssenCompetitionEventInfo contains EventType34 / PartyType148 / `2025 Atelier`, and GameDataCompetitionEventInfo contains EventType34 / PartyType148.
+- Combined with the 12 prior seed preflight/postflight result sets, the single personal 34/148 seed has passed the intended data contract and the transaction is no longer active. The user did not explicitly say this was checked through a second independent connection; do not overstate that detail.
+- Supersedes the previous entry that transaction status was unknown. Do not rerun the seed.
+- Created `reports/R188607/G01_Atelier_EventType34_Seed_Commit_Verification_2026-12-30.md` (commit `10ae4843b65074359b415e3ad6a4858df6c87fd5`).
+- Next runtime sequence: controlled test account PartyJoin(EventType34), inspect UserCompetitionEventPartyInfo for PartyType148/SubPartyType0 and baseline personal counters, then test raw1150 with owned ItemNum132400 and verify inventory -1, fdPoint/fdAccPoint +10,000, and raw1303 status4.
+- Assistant did not connect to MariaDB or execute SQL, PartyJoin, ItemPoint, Node tests, Release build, Server startup, or live Client test. This checkpoint is based on user-returned Navicat results plus GitHub source inspection.
