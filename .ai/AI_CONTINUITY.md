@@ -2091,3 +2091,12 @@ Separate parameter record created:
 `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`.
 
 It records proven Daily bounds 04:00:00.000–04:59:59.999 and Closing bounds 04:59:00.000–05:00:00.000; inclusive start/end comparisons; Client's actual tilde separator; local-epoch millisecond timestamp semantics; Server/Client timezone assumptions; R188607 profile scope; one-second closing actor; DB activation gating not yet applied; risks and exact live boundary test matrix. It explicitly states that the schedule is currently hard-coded in Server code, not loaded from DB, and does not itself authorize event entry/reward claims.
+
+
+### Latest G01 schedule-source verification — 2026-12-31
+
+- Re-fetched eight authoritative source/test files from the current working branch after the raw381 preamble correction and the Quartz startup guard update.
+- GitHub readback source assertions passed **29/29**. Checks include direct raw381 body order/no preamble/three leading Int32 values; unchanged legacy constructor; daily/closing windows; R188607 profile filter; actor once-per-date filtering; QuartzActor initialized before the sole LoginTrafficManager.Init call; existing project compile item; timestamp utility; and raw381/logical546 mapping.
+- This is not execution of the committed Node acceptance script. No C# Release build, DB change, AgentServer restart, clock simulation or live Client test has occurred.
+- Parameter record: `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`. It includes exact daily/closing bounds, inclusive comparison semantics, timezone assumptions, event activation gating boundary and a worked 2027-01-01 UTC+07:00 raw381 timestamp example.
+- Next: consolidated AgentServer Release build, then live boundary checks at 03:59:59.999, 04:00, 04:58, 04:59, 05:00 exactly and just after 05:00; verify raw381 first three Int32s and the two Int64 bounds. Confirm server timezone before comparing against the worked sample.
