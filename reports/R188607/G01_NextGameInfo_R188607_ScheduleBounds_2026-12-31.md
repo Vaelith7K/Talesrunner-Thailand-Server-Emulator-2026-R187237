@@ -240,3 +240,9 @@ Current-HEAD GitHub readback assertions passed **40/40** across serializer field
 Exact UI values, interval inclusivity, local-epoch timestamp units, profile scope, activation-gating boundary, actor cadence, deployment risks and the required live boundary matrix are recorded separately in:
 
 `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`.
+
+
+## 14. Related but distinct Atelier resource date parameters
+
+Two separate Client resource date windows were found for CollectionType175 and CollectionType187. They must not be confused with the raw381 daily/closing ScheduleInfo QWORD bounds. Their exact resource paths, blob SHAs, raw values and unproven timezone/comparison semantics are documented in:
+`reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`.
