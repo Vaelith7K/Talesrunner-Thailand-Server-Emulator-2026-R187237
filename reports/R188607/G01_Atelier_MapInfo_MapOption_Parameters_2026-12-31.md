@@ -111,6 +111,7 @@ No `tblMapInfo` rows were returned for Atelier MapNums 5314, 5315, 80301, 80302,
 
 - Existing Summer maps do not all share one Server MapInfo PlayMode or RuleType. The returned control maps have PlayMode values 1, 2, and 3 and RuleType values 1, 64, and 45568.
 - These MapInfo values are map metadata; they are not `essenroomkindid.fdGameMode` or fdRoomMode.
+- The name `PlayMode` exists in two different Server objects: `MapHolder` loads `tblMapInfo.fdPlayMode` into `MapInfo.PlayMode`, while `RoomHolder` loads `essenroomkindid.fdPlayMode` into `RoomKindInfo.PlayMode`; `NormalRoom.setGameMode()` copies the latter into the room's active PlayMode. Do not conflate the two just because the column/property names match.
 - The absence of the seven Atelier records is specific to the requested Atelier map set in this comparison. Six Summer control records do exist in this live DB result. This is not evidence that all Event Channel MapInfo is absent.
 - No supported value exists here for the Atelier maps' Server RuleType, RewardType, GoalInLimitLapTime, PlayMode, Overhead, LimitLapTime, or MapRuleType. Do not copy one control row.
 
