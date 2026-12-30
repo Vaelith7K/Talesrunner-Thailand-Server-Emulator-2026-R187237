@@ -112,7 +112,7 @@ No RoomKind DB values were guessed or seeded.
 
 ## 6. Static source checks and validation boundary
 
-A source-text acceptance sweep was executed against the latest GitHub branch files and passed **23/23 assertions**, covering:
+A source-text acceptance sweep was executed against the latest GitHub branch files and passed **27/27 assertions**, covering:
 - raw1150 packet length and value validation;
 - four ItemPoint IDs and point amounts;
 - cached + database EventType34 guards;
