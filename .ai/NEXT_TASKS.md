@@ -1554,3 +1554,15 @@ It records proven Daily bounds 04:00:00.000–04:59:59.999 and Closing bounds 04
 - Updated parameter report: `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`. It contains the 43-byte payload math and timezone-qualified timestamp example.
 - Consolidated workflow remains manual-only; a G01 ScheduleInfo Node guard is now included. It has not been triggered.
 
+
+
+### Additional Atelier resource schedules isolated — 2026-12-31
+
+- Research repo `Vaelith7K/TalesRunner-R188607-Server-Research`, main HEAD `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+- Resource `script/eventchannel/winter2025/atelier_collection_category.data`, blob `b4175e65528d38bb091671dc4defe2776e642a3e`: CollectionType175, Schedule_Start `2025-12-09 00:00:00`, Schedule_End `2027-06-11 05:00:00`.
+- Resource `script/eventchannel/winter2025/atelier_myateliercollectiondata.data`, blob `38c3aac03da4566b097f218723e800dfdb4e3031`: CollectionType187, Schedule_Start `2023-06-01 00:00:00`, Schedule_End `2027-09-13 06:00:00`.
+- These are per-panel Client resource date windows, not raw381 daily/closing values. Their parser, timezone, comparison semantics and effect on Server request gating are unresolved. Do not transfer these values to raw381 or DB settings.
+- Ruled out: `atelier_leaflet.txt` has no literal 04:00/04:59/05:00 or Schedule_Start/End fields; `atelier_scenariodata.data` contains party configuration/localized NPC text, not these time windows. Spring Channel step-reward config is not Atelier schedule data.
+- Dedicated parameter report: `reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`.
+- Next proof: trace Client parsers/callsites that consume Schedule_Start/End for CollectionType175 and 187; determine timezone, comparison operators, disable/hide behavior and any request suppression. Keep this separate from ScheduleInfo manager offsets +0x9708/+0x9710.
+
