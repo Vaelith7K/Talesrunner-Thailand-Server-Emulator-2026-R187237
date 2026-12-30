@@ -996,3 +996,13 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 
 
 - Further raw220 lead closure: helper `0x1405CE050` maps kind12 to value 0xDC, but the direct callers serialize outer opcodes 0x0409, 0x0536, 0x00E7 and 0x01AB. This is an inner code/field, not proof of top-level raw220. Updated focused trace §6.
+
+
+## Superseding G01 raw220 update — general sender known, Atelier link open (2026-12-30)
+
+- Client `0x14070D860` emits top-level raw220 with one WORD body value. General serializer/body is known; not yet an Atelier-specific contract.
+- `0x1401F28E0` caller is legacy EventChannelRenewalUI configured to 2023 Dimension TryOut, not Atelier.
+- `0x1412E15E0` handles `JoinBtn`, tests PartyType via `0x140D437A0`, and can send WORD [object+0x28]. Current 2025 Atelier GUI descriptor has `JoinTeam` control, not `JoinBtn`; link unproven.
+- Other senders include two guarded WORD0 calls and action dispatcher [r14+0x18]; ownership unproven.
+- Dedicated callsite report: `reports/R188607/G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md`. Do not treat generic caller as Atelier PartyType148 until callback ownership is proven.
+- Continue tracing the Atelier JoinTeam object's callback registration and the specific caller; then establish WORD semantics, ACK and membership storage. No Server change until confirmed. Execute read-only Personal_Point_Storage diagnostic and RoomKind diagnostic.
