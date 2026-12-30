@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using AgentServer.Network.Connections;
@@ -55,3 +56,42 @@ namespace AgentServer.Holders
 		}
 	}
 }
+
+
+	/// <summary>
+	/// Broadcasts the R188607 closing-minute time bounds once per local day.
+	/// It is intentionally separate from the optional LoginTrafficManager queue actor.
+	/// </summary>
+	public sealed class R188607ScheduleInfoActor : ActorBase
+	{
+		private DateTime _lastClosingBroadcastDate = DateTime.MinValue;
+
+		protected override bool Receive(object message)
+		{
+			DateTime now = GameDate.NowGregorian();
+			if (now.Hour != 4 || now.Minute != 59 || _lastClosingBroadcastDate.Date == now.Date)
+			{
+				return true;
+			}
+
+			_lastClosingBroadcastDate = now.Date;
+			int sent = 0;
+			foreach (Account account in ClientConnection.CurrentAccounts.Values)
+			{
+				ClientConnection connection = account != null ? account.Connection : null;
+				if (account == null || !account.isLogin || connection == null ||
+					!string.Equals(connection.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					continue;
+				}
+
+				LoginTrafficManager.SendR188607ScheduleInfo(connection, 1);
+				sent++;
+			}
+
+			Serilog.Log.Information(
+				"R188607_NEXT_GAMEINFO closing-window broadcast date={Date:yyyy-MM-dd} clients={ClientCount}",
+				now.Date, sent);
+			return true;
+		}
+	}
