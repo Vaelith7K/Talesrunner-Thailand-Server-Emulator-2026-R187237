@@ -310,7 +310,7 @@ The test was committed and added to the manual workflow. It has not yet been exe
 
 - Client visibility helper VA `0x1416D9170` recursively follows parent pointer `+0x80`. It returns true when a parent returns visible; when no visible parent is found, it returns the local byte at control `+0x5C`.
 - Common setter VA `0x140E6B520` invoked by the DisableImg control slot `+0x08` changes DWORD bit `0x02` at `+0x18`, not the visibility byte at `+0x5C`.
-- Generic child traversal/update VA `0x1416D8720` tests flags `+0x18` bits `0x40`, `0x02`, and `0x01` before invoking child slot `+0xD8`. This establishes a lifecycle/update gate for bit0x02 but not a named visual meaning.
+- Generic child traversal/update VA `0x1416D8720` tests flags `+0x18` bits `0x40`, `0x02`, and `0x01` before invoking child slot `+0xD8`. The base child method `0x1416D90F0` calculates a child layout rectangle and writes +0xF4, so bit0x02 is a prerequisite for this layout/update traversal; its direct visual/input meaning remains unknown.
 - Current proof: `DisableImg` receives date-derived common control flags; the explicit recursive visibility query uses another field. The precise render/input effect of flags bit0x02 remains unresolved. Do not equate it with visibility/hide.
 
 
