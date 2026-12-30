@@ -90,3 +90,10 @@ No production code, database rows, stored procedures, player-cap values, PartyTy
 2. Confirm `EssenMapNumByRoomKind` values for 392–402 against the Client MapNum crosswalk.
 3. Continue only the R188607 Type47 `SelectJoin` callback trace to the actual wire builder. Do not treat JoinTeam control-name discovery as packet evidence.
 4. Keep EventType34 score personal. Do not introduce parity/team scoring, PartyType149 seeds, Team A/B SubParty rows, rewards, or raw1150 mutation until the actual Client and DB contract are proven.
+
+
+## SelectModeDlg resource cross-check
+
+The binary descriptor `gui3/2025_atelier/lobby/2025_atelier_selectmodedlg.gui` (Research main blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`, 19,644 bytes) is a `TRGUIDescFile` titled `2025_Atelier_SelectModeDlg`. Printable control-name extraction shows ten distinct ImageButton names: `Join_1`, `Join_2`, `Join_3`, `Join_4`, `Join_5`, `Join_6`, `Join_7`, `Join_8`, `Join_9`, and `Join_10`, plus corresponding `DisJoin_*` and `InfoBtn*` controls, a global `JoinBtn`, and `RandomInfoBtn` controls. This independently cross-checks that Join_10 is present in the current Atelier selection-dialog descriptor, not only in the text crosswalk.
+
+This is control-name evidence only. The binary descriptor does not expose a proven callback name or outgoing opcode through the string extraction used here. Do not infer that this `JoinBtn` sends raw207, raw220, or that it is the Type47 TeamJoin `SelectJoin` action. Keep map-room selection, random room entry, and team registration as separate pending call paths.
