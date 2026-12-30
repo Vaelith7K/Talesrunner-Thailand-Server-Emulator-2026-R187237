@@ -6819,3 +6819,31 @@ Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-1
 2. Restart AgentServer and log in with R188607. Confirm `R188607_NEXT_GAMEINFO` log and capture raw381; confirm result=0 and the two timestamps are decoded correctly.
 3. Confirm before-open `--:--` and active-window `04:00 ~ 04:59`.
 4. Continue the native close-state path for `04:59 - 05:00`; do not mark it complete based only on the current renderer trace.
+
+
+## 2026-12-31 — G01 ScheduleInfo closing-minute state transition
+
+### Native Client state-machine evidence
+- Disassembled full updater VA 0x140170140.
+- It sets ScheduleInfo to `--:--` first, then compares current adjusted time against raw381-populated manager bounds.
+- Before start: state1, placeholder stays.
+- During [start,end] inclusive: state2, string formatter renders both bounds as `HH:mm ~ HH:mm`.
+- After end: state0, placeholder stays.
+- This explains the exact need for a second bound update at 04:59 to display the user's close-state `04:59 ~ 05:00`.
+
+### Source change
+- Refactored LoginProcess to call shared `LoginTrafficManager.SendR188607ScheduleInfo`.
+- Helper sends Daily 04:00:00.000–04:59:59.999 outside the closing minute; during 04:59 it sends Closing 04:59:00.000–05:00:00.000. After normal interval it selects the next day.
+- Added `R188607ScheduleInfoActor` to existing compiled `LoginTrafficActor.cs`; the actor broadcasts at most once per local date during 04:59 to logged-in R188607 connections only.
+- `LoginTrafficManager.Init` starts this actor with unique Quartz job name `R188607ScheduleInfoDailyClose` independently of optional `useLoginTrafficManager`.
+- Acceptance test `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` now covers this state transition and actor behavior.
+
+### Verification
+- GitHub readback assertions passed **31/31** for serializer, login helper, actor, project compile inclusion, timestamp helper and raw381 map.
+- No local Node run, C# build, DB mutation, restart, clock simulation, raw381 capture, or live Client test. Do not mark build/client verified.
+- The closing broadcast follows the user's stated daily phase and is not yet gated by a proven event activation DB flag.
+
+Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+
+### Next
+Run Release build, then test the four boundaries: before 04:00, 04:00–04:58, 04:59, and after 05:00. Confirm raw381 timestamps, actor log count and ScheduleInfo text at each phase.
