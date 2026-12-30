@@ -305,3 +305,25 @@ Created read-only diagnostic `database/diagnostics/G01_Atelier_PlayerCount_Schem
 After exact PlayerCount values are proven, prepare a guarded all-or-none PlayerCount test with a rollback ledger. Keep the existing RoomKindInfo rollback ledger untouched until runtime validation. Restart AgentServer and RoomServer after both metadata tables are ready. Do not Ready/start/GoalIn; MapInfo remains absent.
 
 No PlayerCount DML, ACK body change, EventChannelRenewal handler change, service restart, build or live-client retest occurred in this investigation.
+
+
+## 2026-12-31 — PlayerCount schema returned and controlled test prepared
+
+### Live DB schema returned by user
+EssenCompetitionEvent_PlayerCount:
+- fdRoomKindID int(11) NOT NULL, primary key.
+- fdMin int(11) NOT NULL.
+- fdMax int(11) NOT NULL.
+- fdUse tinyint(1) NOT NULL.
+- No additional indexes; no triggers were returned; InnoDB utf8mb4_general_ci.
+- Current rows 285–402 contain no target IDs392–400/402. Recent historical enabled comparators include Spring2025 369–374 at 1/8/1 and Summer2025 381–386 at varying Min/Max.
+
+### Candidate basis and uncertainty
+Research Client seasonal resources confirm all Atelier Join_1..Join_10 use TeamMode0=Single, and the event is personal scoring rather than team scoring. Spring2025 PlayerCount has all six seasonal EventChannel RoomKinds369–374 enabled at 1/8/1; Summer2025 values vary, so no single universal MinUser rule can be derived. The Atelier 1/8/1 candidate is therefore a reversible controlled UI-eligibility test, not a recovered production contract. MapOption 8/8 and 12/12 values are expressly not copied.
+
+### Prepared files
+- database/diagnostics/G01_Atelier_PlayerCount_Apply_Test.sql: guarded all-or-none insert of ten 1/8/1 rows, requires no existing target IDs, no attached triggers, and exact RoomKindInfo 54/61/3 for all ten; creates a dedicated rollback ledger.
+- database/diagnostics/G01_Atelier_PlayerCount_Rollback_Test.sql: deletes only unchanged rows matching the test ledger; preserves the ledger for operator verification before manual cleanup.
+
+### Runtime limitations
+Both AgentServer and RoomServer load PlayerCount at startup. Restart both after applying and only verify that the Client PlayerCount ACK contains all ten IDs, the cards activate, and Join_1 creates/enters a room. Do not start/finish a race or use GoalIn; all seven Atelier tblMapInfo rows remain absent. No PlayerCount write or service restart has been performed by this work session.
