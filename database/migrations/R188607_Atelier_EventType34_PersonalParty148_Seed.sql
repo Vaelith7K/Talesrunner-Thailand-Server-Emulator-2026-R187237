@@ -10,14 +10,17 @@
 --     GameDataCompetitionEventInfo, then AfterProcess reads
 --     EssenCompetitionEventInfo and creates UserCompetitionEventPartyInfo.
 --   * fdGroup=0 selects the personal fdAccPoint branch in pointReward.
---   * fdRewardGroupID=0 deliberately grants no speculative Join reward.
+--   * fdRewardGroupID=0 deliberately grants no main-party Join reward.
+--   * AfterProcess also reads EssenCompetitionEvent_JoinRatioReward independently;
+--     the EventType34/PartyType148 query below must return no rows before COMMIT.
 --   * fdMemberCountLimitExp=0 disables the legacy EXP gate for member-count updates.
 --
 -- IMPORTANT:
 --   1. Run on the active tr_game_db connection.
 --   2. Review the SELECT result sets below.
 --   3. Execute COMMIT only if exactly one EventType34/PartyType148 definition
---      and one GameData candidate exist with fdGroup=0 and reward group 0.
+--      and one GameData candidate exist with fdGroup=0 and reward group 0,
+--      no 148 SubParty row exists, and the JoinRatioReward query returns zero rows.
 --      Otherwise execute ROLLBACK.
 --   4. This file intentionally does NOT COMMIT automatically.
 --   5. It does not create PartyType149, any SubParty, reward rows, or room caps.
@@ -35,6 +38,14 @@ SELECT fdEventType, fdPartyType, fdPoint, fdMemberCount, fdHighLevelMemberCount
 FROM GameDataCompetitionEventInfo
 WHERE fdEventType = 34 OR fdPartyType IN (148,149)
 ORDER BY fdEventType, fdPartyType;
+
+-- AfterProcess has a separate JoinRatioReward cursor even when the main
+-- fdRewardGroupID is zero. Expected: ZERO rows for this personal bucket.
+-- Any returned row can grant an item/point reward at PartyJoin; ROLLBACK.
+SELECT fdCompetitionType, fdPartyType, fdDiffPercent, fdRewardGroupID
+FROM EssenCompetitionEvent_JoinRatioReward
+WHERE fdCompetitionType = 34 AND fdPartyType = 148
+ORDER BY fdDiffPercent, fdRewardGroupID;
 
 -- Minimum single personal-bucket definition. No Join reward is configured.
 INSERT INTO EssenCompetitionEventInfo
@@ -83,6 +94,12 @@ ORDER BY fdMainPartyType, fdSubPartyType;
 SELECT COUNT(*) AS existingParty148MembershipRows
 FROM UserCompetitionEventPartyInfo
 WHERE fdPartyType = 148;
+
+-- Final no-surprise check: expected ZERO EventType34 / PartyType148 ratio rewards.
+SELECT fdCompetitionType, fdPartyType, fdDiffPercent, fdRewardGroupID
+FROM EssenCompetitionEvent_JoinRatioReward
+WHERE fdCompetitionType = 34 AND fdPartyType = 148
+ORDER BY fdDiffPercent, fdRewardGroupID;
 
 -- After inspecting the postflight rows:
 -- COMMIT;
