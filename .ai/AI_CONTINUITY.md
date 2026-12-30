@@ -2050,3 +2050,14 @@ User must back up DB first and run Apply in Navicat. On successful 10-row readba
 - Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
 - **Still pending:** Release build; live raw381 body and GUI validation; the separate close-state `04:59 - 05:00` behavior has not been implemented or proven.
 
+
+
+## CURRENT G01 FRONTIER — 2026-12-31 (ScheduleInfo daily + closing windows)
+
+- Client native updater 0x140170140 sets `--:--`, then shows formatted times only when current Client time is within [manager +0x9708, manager +0x9710] inclusive. Before start: state1/place-holder; inside interval: state2/formatted; after end: state0/place-holder.
+- Server now sends Daily bounds 04:00:00.000–04:59:59.999. During the 04:59 minute it selects Closing bounds 04:59:00.000–05:00:00.000.
+- Login sends via shared `SendR188607ScheduleInfo` after Party/Event setup.
+- A dedicated `R188607ScheduleInfoActor` was added in existing `LoginTrafficActor.cs`, and starts with a unique one-second Quartz job even when optional `useLoginTrafficManager=false`. During 04:59 it broadcasts the Closing window once per local date to logged-in R188607 accounts.
+- Source readback assertions passed **31/31**. The Node script itself has not been executed; no C# Release build, service restart, clock simulation, packet capture or live Client test.
+- Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+- Next: Release build and live boundary tests at 03:59, 04:00–04:58, 04:59, and after 05:00. Verify raw381 body and visible UI at each boundary. 04:59 close broadcast is currently time-driven and not gated on a separately proven event activation setting.
