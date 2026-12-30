@@ -2083,3 +2083,11 @@ User must back up DB first and run Apply in Navicat. On successful 10-row readba
 **Verification limits:** source-level readback only. Do not claim Node execution, C# Release build, server restart, actual raw381 capture or live Client verification. Exact correction is recorded in `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
 
 **Next action:** verify current branch readback, then do the Release build and controlled boundary tests at 03:59, 04:00, 04:58, 04:59, exactly 05:00, and just after 05:00. For packet validation, decode three leading Int32 values (not status bytes), then both Int64 timestamp bounds.
+
+
+### Atelier ScheduleInfo parameter report — 2026-12-31
+
+Separate parameter record created:
+`reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`.
+
+It records proven Daily bounds 04:00:00.000–04:59:59.999 and Closing bounds 04:59:00.000–05:00:00.000; inclusive start/end comparisons; Client's actual tilde separator; local-epoch millisecond timestamp semantics; Server/Client timezone assumptions; R188607 profile scope; one-second closing actor; DB activation gating not yet applied; risks and exact live boundary test matrix. It explicitly states that the schedule is currently hard-coded in Server code, not loaded from DB, and does not itself authorize event entry/reward claims.
