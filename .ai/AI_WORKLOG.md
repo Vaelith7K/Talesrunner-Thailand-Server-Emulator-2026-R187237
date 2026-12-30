@@ -6732,3 +6732,20 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Next runtime step: restart AgentServer and RoomServer; verify PlayerCount ACK includes all ten IDs, card enabled state, then Join_1 room creation/entry only.
 - Keep both rollback ledgers. Do not start/finish a race because all seven Atelier tblMapInfo rows remain missing and GoalIn is unsafe.
 - No service restart, build, or live Client verification has been reported.
+
+
+## 2026-12-31 — G01 OfficialCompetitionOpenTime ACK source audit
+
+### Confirmed from working-branch source
+- `LobbyHandle.Handle_GetOfficialCompetitionOpenTime` reads one LE Int32 and discards it, then sends `GetOfficialCompetitionOpenTime_ACK`.
+- `AgentServer/AgentServer.Packet.Send/GetOfficialCompetitionOpenTime.cs` writes logical `eServer_CHANNEL_INFO_ACK` followed by four Int32 values `1,0,0,0`.
+- The serializer does not consult the event period settings, schedule tables, or a schedule holder.
+- R188607 raw1463 -> logical1811 reaches this legacy handler through the documented opcode collision. The known ACK TX mapping is logical2055 -> raw350, but Client parser semantics are not established.
+
+### Decision / proof boundary
+- No field was changed to 4 or 5: four-field meanings are unknown.
+- Still required: Client receive-side parser for logical2055/raw350; trace each field into Client state; prove whether the Atelier 04:00–04:59 display consumes this ACK or a separate EventChannelRenewal state.
+- Full report: `reports/R188607/G01_OfficialCompetitionOpenTime_ACK_Audit_2026-12-31.md`.
+
+### Verification
+- GitHub source read only. No production source, DB, runtime configuration, build, service restart, or live Client test was changed/performed.
