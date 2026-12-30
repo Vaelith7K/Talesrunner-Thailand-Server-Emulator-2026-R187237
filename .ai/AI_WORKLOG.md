@@ -6376,3 +6376,10 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - The confirmed UserCompetitionEventPartyInfo schema has no fdEventType column. Once EssenCompetitionEventInfo PartyType148 is bound to EventType34, every existing user row with PartyType148 would resolve as an EventType34 membership regardless of its historical origin.
 - Hardened the insert-only seed with a pre-INSERT aggregate count of all PartyType148 membership rows; expected zero. A nonzero count is a hard operator stop requiring provenance review. Added the same aggregate-only check to the read-only seed-contract diagnostic.
 - Extended the acceptance harness, focused report, active task queue and continuity pointer. No user rows were rewritten or deleted. No SQL was run, no DML/COMMIT occurred, no PartyJoin/ItemPoint test, Node test, Release build or live Client test was performed.
+
+
+### 2026-12-30 — Final GitHub readback and validation boundary reconciliation
+
+- Re-fetched all production adapter, ACK, seed, read-only diagnostic, test, focused report and continuity files from the active branch. Corrected a path/content mix-up in documentation updates: the implementation report, NEXT_TASKS, AI_CONTINUITY, AI_WORKLOG and acceptance script are now restored to their intended distinct paths and each file's header/content was verified.
+- Current readback checks passed 15/15 for transaction guards/order, ACK fields/status4, ten RoomKind/Map pairs, empty-room fail-closed behavior, both SQL seed stop conditions, diagnostic coverage and correct documentation paths.
+- The earlier 27/27 source-text sweep is retained as the implementation baseline. The committed Node acceptance script was updated but still was not executed. No Release build, SQL diagnostic/DML, Server startup, PartyJoin, raw capture or live Client test was performed.
