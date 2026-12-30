@@ -1747,3 +1747,15 @@ Do not expect existing PartyType148 members to receive the reward after changing
 - If the new reward-test account does not own ItemNum132400, do not assume the reward group grants a Potion. Use an account with an existing owned ItemPoint item or separately review the normal item grant path before any grant.
 - RoomKind392–402/PlayerCount392–402 remains a separate empty-room creation blocker. No DB values are to be guessed.
 - Evidence boundary: reward pass is user-reported; raw1150, Release build, and full Event Channel/GUI flow are not yet verified.
+
+
+## 2026-12-31 — G01 Atelier raw1150 ItemPoint live test passed
+
+- User reported using ItemNum132400 ten times and receiving the full +100,000 personal points.
+- Attached AgentServer log identifies userNum=3 and the same session that received PartyUserInfo with PartyType148/SubPartyType0.
+- Counted ten raw1150 requests with matching `R188607 ItemPoint transaction committed` records. Each record reports itemNum=132400, point=10000, `ackQueued=true`, `rawAck=1303`, `status=4`.
+- Raw1150 appears in RX diagnostics as `map=no`; this is expected for this adapter because it intercepts raw wire opcode1150 before normal logical opcode resolution. It is not a failed mapping in this tested path.
+- The user-observed total increased by 100,000. The uploaded log supports ten committed transaction/ACK-queued outcomes; it does not include an independent before/after SQL inventory/score query or TX packet capture, so do not claim those separate artifacts.
+- Mark raw1150 ItemPoint controlled live test complete. No Release build is established by this test.
+- Next active G01 DB gate: obtain actual `essenroomkindid` and `EssenCompetitionEvent_PlayerCount` rows for RoomKinds392–402 and the deployed `usp_getRoomKindID` definition. Do not guess missing RoomKind values or enable empty-room creation prematurely.
+- After RoomKind DB compatibility is resolved, perform consolidated Release build and continue the remaining Lobby Event/Type47/Event Channel runtime gates.
