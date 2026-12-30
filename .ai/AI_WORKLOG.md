@@ -6776,3 +6776,16 @@ Detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_C
 
 ### Next action
 Perform Release build and controlled R188607 test; capture raw2117 and decode Start|End|RoomKinds|Id. Verify the visible ScheduleInfo control. If the packet parses but the control is still static, trace the callback-to-control setter. Independently verify the current `competitionEventUsingRoomKind` DB list includes RoomKinds392–400/402; this patch does not modify DB configuration.
+
+
+## 2026-12-31 — Follow-up: trace Atelier ScheduleInfo formatter
+
+- Inspected native Client function VA `0x140170140`, called from the nearby Atelier scenario UI update path.
+- It performs a named control lookup for `ScheduleInfo` using the embedded string at VA `0x141CD9C98`.
+- It contains the no-schedule placeholder `--:--` (VA `0x141CD9C90`) and the formatter `{0:02}:{1:02} ~ {2:02}:{3:02}` (VA `0x141CD9C70`).
+- It sends text through the control's virtual setter at vtable offset +0x30.
+- Before formatting, the function reads two values from the singleton returned by `0x14003B050`, at offsets +0x9708 and +0x9710, and combines these with Client clock state.
+- The exact writer of those two state fields has not been found. It is not yet established that the parsed raw2117 schedule-row vector writes them; retain this as the next proof boundary.
+- Updated detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md`.
+- Next: trace initialization/writes of singleton offsets +0x9708/+0x9710 and follow parser callback wrapper 0x141636910. Do not guess time values or change raw350.
+
