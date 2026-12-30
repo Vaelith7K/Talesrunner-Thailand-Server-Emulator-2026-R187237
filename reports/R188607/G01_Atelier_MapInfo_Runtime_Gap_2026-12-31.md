@@ -140,3 +140,19 @@ Created separate parameter record `reports/R188607/G01_Atelier_MapInfo_MapOption
 Added read-only `database/diagnostics/G01_Atelier_MapOption_RoomKind_Routine_FK_ReadOnly.sql`. It lists stored routines whose definitions mention MapOption/RoomKind/PlayerCount, foreign-key links in either direction, triggers on the relevant tables, and full CREATE TABLE definitions. Use it to establish whether the MapOption rows have an explicit DB relationship to RoomKindInfo or PlayerCount before making any DB migration.
 
 The routine metadata result may be incomplete when the Navicat user lacks routine-definition privileges; the SQL comment explicitly warns about this. No source data or migration values have been inferred from numeric coincidences.
+
+
+## 2026-12-31 — User returned routine / FK / trigger / DDL diagnostic
+
+The user executed `G01_Atelier_MapOption_RoomKind_Routine_FK_ReadOnly.sql` in `tr_game_db`.
+
+- Routine-reference query returned only `usp_getRoomKindID` (PROCEDURE; metadata `SQL_DATA_ACCESS=NO SQL`, `IS_DETERMINISTIC=NO`). The deployed body separately supplied earlier by the user selects RoomKindID, GameMode, Channel and PlayMode from `essenroomkindid`.
+- No foreign-key rows were returned among MapOption, `essenroomkindid`, PlayerCount and `EssenMapNumByRoomKind`.
+- No triggers were found attached to those four tables.
+- DDL: MapOption primary key is `fdNum`; its nullable `fdMapNum` has no declared key. `essenroomkindid` and PlayerCount each have their own `fdRoomKindID` primary key. `EssenMapNumByRoomKind` has no declared primary key or FK. All four tables are InnoDB.
+- The schema therefore supplies no direct declared MapOption-to-RoomKind/PlayerCount relation. This matches the separate static Server loader: RoomKindInfo is read from `usp_getRoomKindID`, while PlayerCount is queried independently from `EssenCompetitionEvent_PlayerCount WHERE fdUse=1`.
+- Scope the trigger result correctly: it excludes triggers attached to those four tables, but not a trigger on some other table whose body writes them. The next catalog diagnostic explicitly searches trigger action bodies across the DB.
+
+No value for Atelier RoomKind GameMode/Channel/PlayMode or PlayerCount Min/Max/Use is established. The Atelier RoomKind rows 392–400/402, PlayerCount rows and all seven Atelier `tblMapInfo` records remain missing in the user-returned live snapshot. No migration is safe.
+
+Next: run `database/diagnostics/G01_Atelier_RoomKind_Authoritative_Source_Catalog_ReadOnly.sql` and return all six result sets. No DB write, production source change, Release build or live Client test was performed.

@@ -1794,3 +1794,15 @@ Do not expect existing PartyType148 members to receive the reward after changing
 - Research Client gamemoderule.data associates MapNums80301/80302 with RuleNum117 and MapNum5317 with RuleNum118. This is Client rule metadata, not Server DB GameMode.
 - Added the next read-only query for live tblMapInfo, EssenCompetitionEvent_MapOption, EssenRoomKindAttr and EssenMapEvent results. Inspect the procedure body first (already supplied) and query exact MapNums/RoomKind range; no CALL or DML.
 - Next: inspect those live result sets. Exact RoomKind GameMode/Channel/PlayMode and per-RoomKind PlayerCount remain unresolved. No RoomKind migration is safe yet.
+
+## Superseding G01 frontier — deployed schema does not link MapOption to RoomKind (2026-12-31)
+
+- User executed `G01_Atelier_MapOption_RoomKind_Routine_FK_ReadOnly.sql`.
+- Routine-reference result contained only `tr_game_db.usp_getRoomKindID` (PROCEDURE; SQL_DATA_ACCESS=`NO SQL`; IS_DETERMINISTIC=`NO`). Its separately supplied deployed body selects RoomKindID/GameMode/Channel/PlayMode from `essenroomkindid`.
+- No FK rows were returned among MapOption, RoomKindInfo, PlayerCount and EssenMapNumByRoomKind. No triggers were attached to those four tables.
+- Exact DDL confirms MapOption's only PK is `fdNum`; `fdMapNum` is nullable and has no declared key. RoomKindInfo and PlayerCount each key independently on `fdRoomKindID`. EssenMapNumByRoomKind has no declared primary key or FK. All four use InnoDB.
+- Therefore no declared schema relationship or attached trigger establishes MapOption → RoomKindInfo/PlayerCount. Do not interpret MapOption fdNum as RoomKindID and do not copy its GameMode/Min/Max fields.
+- Added next SELECT-only catalog scan: `database/diagnostics/G01_Atelier_RoomKind_Authoritative_Source_Catalog_ReadOnly.sql`. It discovers candidate tables/columns, routines, views and triggers across the DB, including triggers on other tables whose action references the target objects.
+- **Current next user action:** run the catalog SQL and return all six result sets. Keep DB migration and empty-room QuickJoin fail-closed until authoritative target RoomKind and PlayerCount values are established.
+- No DB write, production C# change, Release build or live Client test was performed.
+- Detailed result and diagnostic boundary: `reports/R188607/G01_Atelier_DB_Source_Catalog_2026-12-31.md`.

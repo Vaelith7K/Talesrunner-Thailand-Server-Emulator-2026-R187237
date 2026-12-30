@@ -197,3 +197,17 @@ The next read-only DB investigation should establish whether any deployed stored
 - triggers on the same tables.
 
 If no explicit relationship is found, keep MapOption as map-level Client config and search a different authoritative Server resource/DB mapping for RoomKindInfo and PlayerCount. No DB migration is safe yet.
+
+
+## 11. Deployed DDL / relationship evidence returned 2026-12-31
+
+The user returned the full CREATE TABLE definitions from live MariaDB 10.4.28:
+
+- `EssenCompetitionEvent_MapOption`: InnoDB; `fdNum` is the sole primary key. `fdMapNum`, `fdGameMode`, `fdSteppingMode`, `fdItemMode`, `fdMinUserCount`, and `fdMaxUserCount` are nullable. No declared FK is present.
+- `essenroomkindid`: InnoDB; `fdRoomKindID` is the primary key; `fdGameMode` and `fdChannel` are NOT NULL; `fdPlayMode` is nullable.
+- `EssenCompetitionEvent_PlayerCount`: InnoDB; `fdRoomKindID` is the primary key; `fdMin`, `fdMax`, and `fdUse` are NOT NULL.
+- `EssenMapNumByRoomKind`: InnoDB; `fdRoomKindID` and `fdMapNum` are NOT NULL; no primary key or FK appears in the returned DDL.
+
+The user also returned no FK rows among these four tables, no triggers attached to them, and only one routine-reference match: `usp_getRoomKindID`. These facts establish that MapOption `fdNum` is not a declared RoomKind key and no direct DB constraint links its rows to RoomKindInfo or PlayerCount. They do not exclude an indirect mapping through another table/view/routine or a trigger attached elsewhere; see `reports/R188607/G01_Atelier_DB_Source_Catalog_2026-12-31.md`.
+
+Do not copy MapOption GameMode/Min/Max into Server RoomKind or PlayerCount. No production DB change or C# change is justified by this DDL.

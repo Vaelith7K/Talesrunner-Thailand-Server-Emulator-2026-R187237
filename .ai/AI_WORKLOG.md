@@ -6585,3 +6585,16 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Updated runtime report `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md` with exact controls and provenance.
 - Added read-only `database/diagnostics/G01_Atelier_MapOption_RoomKind_Routine_FK_ReadOnly.sql` to inspect routines, foreign keys, triggers and table DDL for any explicit MapOption↔RoomKind/PlayerCount relation. Routine metadata access caveat is documented.
 - Updated active queue and continuity frontier. Next: user returns this new diagnostic's result sets; then determine whether MapOption has any explicit Server-side mapping. No DB writes, production source edits, Release build or live Client test occurred.
+
+
+### 2026-12-31 — Atelier MapOption / RoomKind FK and DDL diagnostic returned
+
+- User executed `database/diagnostics/G01_Atelier_MapOption_RoomKind_Routine_FK_ReadOnly.sql` against MariaDB 10.4.28 / `tr_game_db`.
+- The routine filter returned only `usp_getRoomKindID` (PROCEDURE; SQL_DATA_ACCESS=`NO SQL`; IS_DETERMINISTIC=`NO`). The previously supplied deployed body selects RoomKindID/GameMode/Channel/PlayMode from `essenroomkindid`.
+- No declared foreign-key rows were returned among MapOption, RoomKindInfo, PlayerCount and EssenMapNumByRoomKind. No triggers were attached to those four tables.
+- Full DDL confirms MapOption's PK is `fdNum`, not `fdMapNum` or RoomKindID; `essenroomkindid` and PlayerCount each use their own `fdRoomKindID` PK; EssenMapNumByRoomKind has no declared PK/FK. All four are InnoDB.
+- This closes the explicit schema FK / attached-trigger path. It does not rule out a mapping through another table, view, routine, or a trigger attached to another table.
+- Added SELECT-only `database/diagnostics/G01_Atelier_RoomKind_Authoritative_Source_Catalog_ReadOnly.sql` to scan candidate DB objects and cross-object trigger action bodies. Added focused report `reports/R188607/G01_Atelier_DB_Source_Catalog_2026-12-31.md`.
+- Updated the MapInfo runtime report and separate parameter report with the exact DDL/relationship evidence. Updated active next task and continuity.
+- Next: user runs catalog diagnostic and returns every result set; no RoomKind/PlayerCount/MapInfo migration until direct source evidence is identified.
+- No DB writes, production C# changes, Release build, or live Client test were performed.
