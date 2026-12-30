@@ -57,7 +57,7 @@ Wire-width confirmation:
 - `AgentServer/AgentServer.Holders/LoginTrafficActor.cs` blob: `c9ef71bdbad33436493dba96d9c9fd87f1ccad8c`
 - `AgentServer/LocalCommons.Utilities/Utility.cs` blob: `1b9994d78fa1ab9889366c76169a26f1e47f11a3`
 - `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` blob: `72baf3793eeb60ab2081f0cf73f8970483d88a76`
-- `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` blob: `4ebeed236aa5e50deb6ce76fd9cf919e90e8af92`
+- `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` blob: `ee7bcbb01fa6927fdc499ecb7c7e3cb0eae0ab8b`.
 
 ## 2. Exact UI time parameters
 
@@ -137,7 +137,7 @@ The schedule display does not itself authorize entering an event, joining a Part
 - Client dispatcher/wrapper/parser and native ScheduleInfo compare logic statically disassembled.
 - Server direct raw381 serializer corrected to have exactly three leading Int32 values and no result/status prefix.
 - R188607-only login sender and one-second closing-minute broadcast actor are committed.
-- GitHub source readback assertions passed 29/29 after adding the Quartz startup-order guard.
+- Current-HEAD GitHub source readback assertions passed **43/43**. These include exact raw381 serializer order, writer sizes (WriteOP/short=2, byte=1, Int32=4, Int64=8), TRAnsi UInt16 prefix, little-endian NetPacket, 43-byte payload calculation, schedule sender, actor/startup order, profile isolation, project inclusion, manual workflow inclusion and resource parameter-report links.
 - The committed Node acceptance script has not been run as a local Node process.
 - No AgentServer Release build, service restart, DB update, time-simulation, outgoing raw381 capture, or live Client boundary test has been performed.
 
