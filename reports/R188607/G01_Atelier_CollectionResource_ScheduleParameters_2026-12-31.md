@@ -188,7 +188,9 @@ The blocked branch of this method contains no send/dispatch of an Event Channel 
 - It resolves the control named by the row string at +`0x50` using `0x1416D6C70`, then invokes that returned object's virtual method at vtable offset +`0x08` with the Boolean.
 - RTTI/vtable cross-check: the vtables for `CGUIControl` (VA `0x141F60B78`), `CGUIImageCtrl` (VA `0x141F62230`), `CGUIButton` (VA `0x141F60410`) and `CGUIImageButton` (VA `0x141F61F88`) all have the same slot +`0x08` target, VA `0x140E6B520`. This makes the slot a common base-control method, not a collection-specific method.
 - Method `0x140E6B520` receives the Boolean in DL and toggles bit `0x02` in the GUI control flags DWORD at object +`0x18`. When the control flag bit `0x100` is set it returns without changing that bit; otherwise it sets or clears bit `0x02` according to the passed Boolean, writes the updated flags and also clears bit `0x04`.
-- Thus the date gate definitely updates a common GUI-control state flag on the control resolved by `DisableImg`. The semantic/UI rendering meaning of flag bit `0x02` (for example, whether it hides, disables, or otherwise suppresses the image control) has not been independently named from the binary, so do not claim a specific visual effect.
+- The same Client binary contains a separate visibility query helper at VA `0x1416D9170`. It follows the control parent pointer at +`0x80` recursively; if a parent reports visible it returns true, otherwise it returns the current control's byte at +`0x5C`. The helper does not consult flags DWORD bit `0x02`.
+- Generic child traversal/update helper `0x1416D8720` separately checks flags DWORD at +`0x18`: it requires bit `0x40`, requires bit `0x02`, and rejects bit `0x01` before invoking a child vtable method at +`0xD8`. This proves bit `0x02` participates in a child traversal/update eligibility path, but it does not name the flag's visual semantic.
+- Therefore the date gate definitely updates a common GUI-control flag on the control resolved by `DisableImg`; it is **not proven to be the direct visibility flag**, because the observed visibility query uses byte +`0x5C`. Do not claim the date gate hides or disables the image until a renderer/input path identifies bit `0x02`'s meaning.
 
 **DisMent — blocked-selection message parameter**
 - Only the out-of-range path shown in `0x1401FF210` passes the row string at +`0x88` into helper `0x1400CA740`.
@@ -214,7 +216,7 @@ These resource fields do not write raw381's singleton ScheduleInfo manager offse
 - `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`
 
 Remaining proof:
-1. Identify the exact method semantics of the returned `DisableImg` control vtable slot +`0x08`.
+1. Identify the visual/input semantics of GUI flags bit0x02 at control +`0x18`; the common setter and separate visibility query have been recovered, but bit0x02 is not the direct visibility byte.
 2. Trace `DisMent` through the last message manager layer to the final user-visible UI element, if required.
 3. Confirm the runtime `ClientScheduleOpen_Test` value in the user's deployed Client config; the binary proves the nonzero override but not the live setting.
 4. Verify whether Server data/claims are separately guarded by a corresponding authoritative date check. The native UI gate alone does not prove Server authorization.
@@ -224,7 +226,7 @@ Remaining proof:
 
 - Static Client disassembly and Research resource source inspection only.
 - No source code, Server packet, DB, event activation flag or parameter value was modified for these CollectionType date windows.
-- No committed Node test, Release build, Server restart or live R188607 Client verification was performed.
+- No Node acceptance test execution, Release build, Server restart or live R188607 Client verification was performed. A committed source-level acceptance guard exists and is included in the manual workflow.
 
 
 ## 10. Server-side date-gate and request-path cross-check
@@ -300,3 +302,11 @@ The guard checks:
 - My Atelier individual reward inner6 expects inner7 EVENT_REWARD_ACK and remains capture-only (no DB write, ACK or SendAsync).
 
 The test was committed and added to the manual workflow. It has not yet been executed as a local Node process or by GitHub Actions. No Release build, DB test/write, service restart or live Client test was performed during this resource/date-gate investigation.
+
+
+## 13. Visibility-query cross-check for DisableImg control state
+
+- Client visibility helper VA `0x1416D9170` recursively follows parent pointer `+0x80`. It returns true when a parent returns visible; when no visible parent is found, it returns the local byte at control `+0x5C`.
+- Common setter VA `0x140E6B520` invoked by the DisableImg control slot `+0x08` changes DWORD bit `0x02` at `+0x18`, not the visibility byte at `+0x5C`.
+- Generic child traversal/update VA `0x1416D8720` tests flags `+0x18` bits `0x40`, `0x02`, and `0x01` before invoking child slot `+0xD8`. This establishes a lifecycle/update gate for bit0x02 but not a named visual meaning.
+- Current proof: `DisableImg` receives date-derived common control flags; the explicit recursive visibility query uses another field. The precise render/input effect of flags bit0x02 remains unresolved. Do not equate it with visibility/hide.
