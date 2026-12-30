@@ -137,3 +137,21 @@ Further static cross-reference of the callback vtable clarifies that the generic
 - The Atelier binary TeamJoinBase contains ImageButton JoinTeam at offset 1004 in the 1,664-byte descriptor, followed by visual ImageDown/Normal/Over/Disable/Focus properties. The inspected bytes do not contain an embedded callback/action name. No descriptor-level pointer to vtable 0x141F068E0 was established.
 
 This further weakens the hypothesis that 0x1412E15E0 sends the Atelier PartyJoin. The raw220 sender/body is known globally; no direct caller in the currently inspected set is proven to belong to 2025 Atelier.
+
+
+## 10. R188607 non-consuming request-body instrumentation (Server code change)
+
+Commit: e70059f38a3273624931dd922da4494a5ffdd649
+
+File changed: AgentServer/AgentServer.Packet/CompetitionEventHandle.cs. Inside Handle_PartyJoin, immediately after the active EventType and profile check, an R188607-only diagnostic now records:
+
+- PacketReader.Offset at handler entry;
+- PacketReader.Remaining;
+- up to the first 16 request bytes as hex;
+- the first WORD interpreted as little-endian when at least two bytes are available.
+
+This reads PacketReader.Buffer directly. It does not call reader.Read..., does not advance Offset, does not change packet routing, does not set PartyType/SubPartyType, does not call a different procedure, and does not mutate DB/inventory/player state. All other ClientProfiles skip this new diagnostic block.
+
+The log label explicitly says non-consuming and the WORD is logged as a raw hex value only; it is not named PartyType because the Atelier callback and WORD semantics remain unproven. This diagnostic is designed to capture the next Client attempt without changing the current behavior.
+
+Validation boundary: GitHub combined status for this commit returned no status entries and GitHub Actions listed no push workflow runs. The available execution environment did not have dotnet on PATH and could not resolve github.com for a local clone. Therefore no local compile, unit test, integration test or live Client test was run. The source diff was checked statically; build remains pending.
