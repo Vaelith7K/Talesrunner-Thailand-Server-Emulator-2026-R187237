@@ -29,6 +29,9 @@ jobs:
       - name: Validate R188607 Atelier ScheduleInfo raw381 direct parser and daily/closing windows
         run: node tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js
 
+      - name: Validate R188607 Atelier Collection client date-gate and Server read/claim boundary
+        run: node tools/tests/r188607_atelier_collection_schedule_server_boundary_acceptance.js
+
       - name: Validate R188607 Event Channel raw request capture
         run: node tools/tests/r188607_event_channel_capture_acceptance.js
 
