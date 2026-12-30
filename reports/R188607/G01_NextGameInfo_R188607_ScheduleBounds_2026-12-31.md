@@ -39,7 +39,7 @@ Parser `0x140762200` reads directly from the raw381 body:
 7. UInt16-length-prefixed string at +0x18.
 8. Int32 at +0x38.
 9. UInt16-length-prefixed string at +0x40.
-10. One-byte boolean at +0x50.
+10. One-byte boolean stored at +0x70.
 11. Nested structure at +0x60.
 
 Those two Int64 values are written to the same manager offsets read by the native Atelier `ScheduleInfo` renderer:
