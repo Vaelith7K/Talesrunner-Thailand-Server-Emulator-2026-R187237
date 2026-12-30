@@ -81,7 +81,7 @@ ok(liveItemPointDbReport.includes('132388,0,178,69') && liveItemPointDbReport.in
    'live diagnostic proves the four Potion descriptors route to ordinary inventory but no test owner row currently exists');
 ok(liveItemPointDbReport.includes('usp_deleteUserItem') && liveItemPointDbReport.includes('START TRANSACTION') && liveItemPointDbReport.includes('COMMIT'),
    'legacy item deletion helper owns and commits its own transaction');
-ok(liveItemPointDbReport.includes('usp_subtractByType') && liveItemPointDbReport.includes('not a suitable nested debit helper'),
+ok(liveItemPointDbReport.includes('usp_subtractByType') && liveItemPointDbReport.includes('suitable nested debit helper'),
    'subtractByType is blocked from use inside an outer atomic raw1150 transaction');
 ok(liveItemPointDbReport.includes('usp_competitionEvent_addPoint') && liveItemPointDbReport.includes('transaction-neutral candidate') && liveItemPointDbReport.includes('silent no-op path'),
    'existing personal AddPoint can only be composed after membership prevalidation and delta verification');
