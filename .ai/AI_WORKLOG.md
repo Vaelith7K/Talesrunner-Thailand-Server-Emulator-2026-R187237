@@ -6696,3 +6696,16 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Status is now operator-applied and DB-readback verified; not yet service/runtime or live Client verified.
 - Next test is restart of AgentServer and RoomServer, then Atelier Join_1 (RoomKind392 / Map5314) room creation/entry only. Collect AgentServer + RoomServer log lines and Client outcome.
 - Do not Ready/start/GoalIn: all seven Atelier tblMapInfo rows remain absent, and no PlayerCount or EssenMapNumByRoomKind rows were added. Keep rollback ledger until the controlled test is accepted or rolled back.
+
+
+### 2026-12-31 — Atelier map-card disablement and partial Event GUI diagnosis
+
+- Reviewed the user's screenshot: Atelier page loads, while all ten Join cards appear grey/Preparing.
+- Confirmed Research Client roominfo lists Join_1..Join_10 → RoomKinds392–400/402 and MapNums; binary SelectModeDlg GUI contains Join_1..Join_10 and DisJoin_* controls. Layout resources exist.
+- Inspected user Library packet capture `intercept.txt`, line624: Client sends PlayerCount List Request raw1122/logical455; Server replies ACK raw481/logical1624 with 430-byte body and count35. Decoded records include historical Event Channel RoomKinds369–374 and381–387, but none of Atelier392–400/402.
+- Inspected active AgentServer RoomHolder: `RoomKindPlayerNum` is loaded only from `EssenCompetitionEvent_PlayerCount WHERE fdUse=1`. Active serializer `CompetitionEvent_RoomKindPlayerNum` sends exactly that dictionary; source comment explicitly warns that filtering the list leaves event tabs with no enterable modes.
+- User's live DB has no PlayerCount rows for Atelier. The recent RoomKindInfo Apply test changed only `essenroomkindid`. Concluded missing enabled PlayerCount allowlist is the high-confidence map-card disablement cause. Exact Client per-control Join/DisJoin branch is not yet disassembled.
+- Separated three dependencies: RoomKindInfo (applied, restart needed), PlayerCount (missing, controls allowlist and Min/Max behavior), MapInfo (all seven absent, later gameplay/GoalIn risk). MapOption is not a PlayerCount substitute.
+- Partial GUI feature gap is separate: EventChannelRenewalR188607Handle consumes seven raw requests without ACK until payload contracts are proven (726,799,1070,1227,1579,1797,1811). No attribution to a specific screenshot panel without new capture logs. Kept raw1811 Event User Point distinct from raw1463 Channel Info Request.
+- Added focused PlayerCount UI eligibility report and read-only PlayerCount schema preflight.
+- No PlayerCount DML, handler/ACK change, service restart, build or current-session live Client test occurred.
