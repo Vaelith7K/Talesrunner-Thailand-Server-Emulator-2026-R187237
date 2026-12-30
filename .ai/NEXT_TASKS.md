@@ -993,3 +993,6 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Membership table can store personal score by user/PartyType. Existing resource evidence suggests PartyType148 candidate, but this SQL alone does not prove it is the sole correct membership key. No PartyType149/team/subparty seed.
 - Full details: `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md` (commit `7f59b8ea1a2718f7ebf7e9bd280c766985efa56d`).
 - **Next:** inspect Client raw220 PartyJoin callsite/handler and separately trace RoomKind392–402 from R188607 resources + server loader. Determine whether this event actually invokes PartyJoin or uses a dedicated single-Party membership path. Do not change DB or enable raw1150 consumption until membership path is proven.
+
+
+- Further raw220 lead closure: helper `0x1405CE050` maps kind12 to value 0xDC, but the direct callers serialize outer opcodes 0x0409, 0x0536, 0x00E7 and 0x01AB. This is an inner code/field, not proof of top-level raw220. Updated focused trace §6.
