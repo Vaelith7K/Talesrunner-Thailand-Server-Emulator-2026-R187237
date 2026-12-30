@@ -24,7 +24,7 @@ namespace AgentServer.Packet.Send
 		public SEASON_CHANNEL_SCHEDULE_ACK(byte last, bool useR188607WireLayout)
 		{
 			ns.WriteOP(Opcodes.eServer_SEASON_CHANNEL_SCHEDULE_ACK);
-			// debug_trgame 0x77CC00: count + (i32 id + str + str + str).
+			// Legacy layout: count + (i32 id + str + str + str). R188607 has its own Client-proven row order.
 			// Wire dates are always Gregorian (2026…). GameDate converts BE→CE if DB/OS gave 2569.
 			string kinds = ServerSettingHolder.ServerSettings.competitionEventUsingRoomKind;
 			if (string.IsNullOrEmpty(kinds))
