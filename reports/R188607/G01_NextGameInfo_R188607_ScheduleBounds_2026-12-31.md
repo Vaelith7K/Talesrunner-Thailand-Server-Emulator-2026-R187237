@@ -18,27 +18,24 @@ Server profile mapping:
 
 Main Client dispatcher:
 - raw381 dispatch case at VA `0x1406E3E6B`.
-- It calls parser VA `0x14079D9D0`.
+- It calls wrapper VA `0x14079D9D0`.
 
-Outer parser `0x14079D9D0` reads, in order:
-1. Int32 result.
-2. UInt16 status/reserved field.
-3. UInt8 status/reserved field.
-4. UInt8 status/reserved field.
+Wrapper `0x14079D9D0` does **not** read a result/status header. It:
+1. Adds `0x9700` to the Client singleton object.
+2. Calls parser VA `0x140762200` directly with the original packet reader and the destination at singleton +`0x9700`.
+3. After the parser returns, passes the parsed structure at +`0x9700` to the event-listener callback through vtable offset `+0x2150`.
 
-If result is nonzero, it takes the error callback path and does **not** parse the schedule structure. In particular, it does not write the two schedule timestamps.
+The apparent status parser beginning at VA `0x14079DA40` is the *next dispatcher case*, not the raw381 case. The earlier status-preamble interpretation was incorrect and has been corrected in both serializer and test.
 
-If result is zero, it calls parser `0x140762200` with the destination at the Client singleton object +`0x9700`.
+### Direct raw381 schedule structure
 
-### Successful schedule structure
-
-Parser `0x140762200` reads:
+Parser `0x140762200` reads directly from the raw381 body:
 1. Int32 header field at destination +0x00.
 2. Int32 header field at +0x04.
 3. Int32 record count.
-4. For every record: Int32, Int32, byte, byte, byte.
-5. Int64 timestamp at +0x08.
-6. Int64 timestamp at +0x10.
+4. For each record when count is nonzero: Int32, Int32, byte, byte, byte (**11 bytes per record**).
+5. Int64 start timestamp at destination +0x08.
+6. Int64 end timestamp at destination +0x10.
 7. UInt16-length-prefixed string at +0x18.
 8. Int32 at +0x38.
 9. UInt16-length-prefixed string at +0x40.
@@ -64,9 +61,9 @@ This connects raw381's successful parser state directly to the Atelier ScheduleI
 
 ## 3. Confirmed server-side gap before this change
 
-Existing file `AgentServer/AgentServer.Packet.Send/CompetitionEvent_NextGameInfo.cs` had a one-argument serializer whose first body field was Int32 `1`. That result value makes the R188607 Client take the failure branch. Its following body also did not match the Client success parser's typed field widths/order.
+Existing file `AgentServer/AgentServer.Packet.Send/CompetitionEvent_NextGameInfo.cs` had a one-argument serializer whose first body field was Int32 `1`, followed by Int32 `8` and Int32 `56`. Under the direct raw381 parser these are header field 1, header field 2, and record count — **not** a result/status code. A record count of 56 makes the Client consume 56 records before reaching the two schedule timestamps, which does not match the short legacy body and cannot populate the intended bounds correctly.
 
-The complete `LoginTrafficManager.LoginProcess` source had no call to this serializer. The relevant G01 `CompetitionEventHandle` and EventChannelRenewal handlers also had no NextGameInfo push. The class existed, but the R188607 login path was not populating the two timestamps read by ScheduleInfo.
+The complete `LoginTrafficManager.LoginProcess` source originally had no R188607 NextGameInfo push. The R188607 path therefore did not populate the two timestamps consumed by ScheduleInfo.
 
 ## 4. Implementation committed — R188607-only
 
@@ -75,9 +72,7 @@ The complete `LoginTrafficManager.LoginProcess` source had no call to this seria
 Added an overload to the existing compiled source file:
 `AgentServer/AgentServer.Packet.Send/CompetitionEvent_NextGameInfo.cs`
 
-The new overload accepts explicit `scheduleStart` and `scheduleEnd` DateTime values and emits:
-- Int32 result = 0;
-- UInt16/byte/byte status fields = 0;
+The R188607 overload accepts explicit `scheduleStart` and `scheduleEnd` DateTime values and emits the exact direct-parser body, with **no result/status preamble**:
 - two zero header Int32 values;
 - zero top-level record count;
 - start and end as Int64 values using `Utility.ConvertToTimestamp`;
@@ -85,7 +80,7 @@ The new overload accepts explicit `scheduleStart` and `scheduleEnd` DateTime val
 - zero Int32 and false byte;
 - zero nested-list count.
 
-The body order and field widths match the R188607 parser's success path. Empty lists are deliberately used because this correction's proven consumer is the two schedule-bound QWORDs; no unverified competition rows or rewards are fabricated.
+The body order and field widths match the R188607 direct parser. The three leading Int32 values are header1, header2 and rowCount; no result/status field exists for this opcode. Empty lists are deliberately used because this correction's proven consumer is the two schedule-bound QWORDs; no unverified competition rows or rewards are fabricated.
 
 The original one-argument constructor is unchanged, preserving its previous legacy layout. The new overload is called only inside the R188607 login profile guard.
 
@@ -113,7 +108,11 @@ The following are **not** changed:
 - raw2117 Season Channel row-list serialization fix;
 - raw350 `CHANNEL_INFO_ACK`.
 
-The separate reported closed-period string `04:59 - 05:00` is **not yet verified/implemented** by this change. The recovered native ScheduleInfo updater proves the placeholder and four-part range formatter, but its additional close-state path/data source has not yet been correlated. Do not claim that closed-period display is complete.
+The native ScheduleInfo state machine and closing-minute transition are now traced and implemented:
+- During `04:59`, the helper sends bounds `04:59:00.000–05:00:00.000`, which the Client formats as `04:59 ~ 05:00`.
+- A one-second Quartz actor broadcasts that closing interval once per local date to already logged-in R188607 clients.
+- Users logging in during the closing minute receive the same closing bounds from the login path.
+- The behavior is time-driven and is **not** gated by a separately proven event activation DB flag. That remains an explicit configuration boundary.
 
 ## 6. Regression test added
 
@@ -121,7 +120,7 @@ Added:
 `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js`
 
 The source-level guard checks:
-- R188607 success status and field sequence;
+- direct raw381 field sequence with no result/status preamble;
 - Int64 timestamp writer calls;
 - both empty strings and zero-count branches;
 - unchanged old constructor;
@@ -147,15 +146,14 @@ The source-level guard checks:
 2. Restart AgentServer.
 3. Login with R188607 and inspect `R188607_NEXT_GAMEINFO` log.
 4. Capture outgoing raw381. Decode:
-   - result=0;
-   - status bytes;
-   - zero header/count fields;
-   - start/end Int64 timestamps;
-   - empty strings and zero nested count.
+   - two header Int32 zeros;
+   - row count Int32 zero;
+   - start/end Int64 timestamps at offsets +0x08/+0x10 in the parsed structure;
+   - empty length-prefixed strings and zero nested-list count.
 5. Open Atelier and verify:
    - before 04:00: `--:--`;
    - during 04:00–04:59: `04:00 ~ 04:59`.
-6. Separately test and trace the reported closed-period `04:59 - 05:00` state before marking it complete.
+6. Keep a Client logged in across 04:59 and verify the Quartz actor broadcasts exactly one Closing raw381 update that day; verify the Client displays `04:59 ~ 05:00` and returns to `--:--` after 05:00.
 
 Do not mark the fix build-verified or Client-verified until those tests are actually observed.
 
