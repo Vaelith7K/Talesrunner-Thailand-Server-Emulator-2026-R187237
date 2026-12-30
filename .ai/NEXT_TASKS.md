@@ -1300,3 +1300,18 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - [x] Confirmed PlayMode2 auto-readies entrants; PlayMode3 does not.
 - [x] Confirmed missing MapInfo does not block setMapNum construction but can crash GoalIn due unchecked TryGetValue dereference.
 - [ ] Do not use these semantics to assign Atelier values. The historical comparison SQL must first show exact provisioned controls; Atelier's own tuple remains unproven.
+
+
+## G01 Atelier — nine historical Event Channel comparison results returned (2026-12-31)
+
+- [x] Result 1 confirms historical Event Channel RoomKinds use GameMode54/Channel61 consistently across 2022–2025; recent 2024–2025 seasons use PlayMode3, while older rows prove PlayMode can vary.
+- [x] Confirmed Client fdRoomMode is not Server fdGameMode: Spring2025 values305–310 and Summer2025 values318–323 coexist with Server GameMode54.
+- [x] Result 2 confirms PlayerCount is RoomKind-specific: Spring2025 369–374 are 1/8/1; Summer2025 381–386 vary from 4/8 to 12/12; no Atelier rows.
+- [x] Result 3 confirms no Atelier EssenMapNumByRoomKind rows; historical map pools can be one-to-many.
+- [x] Result 4 confirms all seven Atelier tblMapInfo records are missing: 5314, 5315, 80301, 80302, 5316, 5317, 5318.
+- [x] Result 5 finds MapOption only for 5314 and 5315. fdNum is not RoomKindID, MapOption GameMode is not Server GameMode, and MapOption Min/Max is not PlayerCount (Map5308 mismatch proves this).
+- [x] Result 6 has only Spring2025 RoomKindAttr data, no Atelier rows. Results7–9: no EssenMapEvent, no relevant MapBoard records, no Assault limits.
+- [ ] Run `database/diagnostics/G01_Atelier_RoomKindInfo_Schema_Preflight_ReadOnly.sql` and return all three results so a reversible RoomKindInfo-only test can be drafted against exact column/default/constraint rules.
+- [ ] Do not create PlayerCount values from MapOption or historical common values; no Atelier Min/Max/Use evidence exists.
+- [ ] Resolve exact MapInfo metadata for the seven Atelier maps before any race-start/goal test; missing MapInfo remains a goal-in null risk.
+- Evidence: `reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md` and `reports/R188607/G01_Atelier_Server_RoomProvisioning_Parameters_2026-12-31.md`. No DB mutation, C# change, build, startup or live Client test occurred.
