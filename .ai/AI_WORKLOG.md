@@ -6369,3 +6369,10 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Extended database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql to include EssenCompetitionEvent_JoinRatioReward in schema/index metadata and to query EventType34 / PartyTypes148 and149. The expected result is zero rows for the proposed personal bucket.
 - Extended the committed ItemPoint/RoomKind acceptance harness to assert both the insert-only seed and the read-only seed diagnostic expose the independent JoinRatioReward stop condition.
 - Updated the G01 implementation report, active task queue and continuity pointer. No DB query, SQL seed, PartyJoin, Node script, build or Client test was executed.
+
+
+### 2026-12-30 — EventType34 seed guarded against historical PartyType148 memberships
+
+- The confirmed UserCompetitionEventPartyInfo schema has no fdEventType column. Once EssenCompetitionEventInfo PartyType148 is bound to EventType34, every existing user row with PartyType148 would resolve as an EventType34 membership regardless of its historical origin.
+- Hardened the insert-only seed with a pre-INSERT aggregate count of all PartyType148 membership rows; expected zero. A nonzero count is a hard operator stop requiring provenance review. Added the same aggregate-only check to the read-only seed-contract diagnostic.
+- Extended the acceptance harness, focused report, active task queue and continuity pointer. No user rows were rewritten or deleted. No SQL was run, no DML/COMMIT occurred, no PartyJoin/ItemPoint test, Node test, Release build or live Client test was performed.
