@@ -12,7 +12,7 @@
 --   * fdGroup=0 selects the personal fdAccPoint branch in pointReward.
 --   * fdRewardGroupID=0 deliberately grants no main-party Join reward.
 --   * AfterProcess also reads EssenCompetitionEvent_JoinRatioReward independently;
---     the EventType34/PartyType148 query below must return no rows before COMMIT.
+--     the EventType34/PartyTypes148/149 query below must return no rows before COMMIT.
 --   * fdMemberCountLimitExp=0 disables the legacy EXP gate for member-count updates.
 --
 -- IMPORTANT:
