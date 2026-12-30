@@ -954,3 +954,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - User-supplied routine output shows `usp_giveItemByUserNum` resolves the descriptor tuple `(fdCharacter,fdPosition,fdItemKind)` and inserts/increments ordinary `tblAvatarUser`. Its own START TRANSACTION/COMMIT means it is a separate grant operation, never a nested raw1150 debit helper.
 - Known tuples: 132388→(0,178,69), 132394→(0,178,70), 132400→(0,178,71), 132406→(0,178,72).
 - Extended the cleanup READ-ONLY diagnostic to retrieve exact `information_schema.PARAMETERS` metadata for grant/delete/AddPoint routines. No test Potion was granted. Do not draft/run a grant until exact signature, `fdCanStack` and a dedicated test user are confirmed.
+
+## Superseding G01 update — EventType32 reference and Atelier RoomKind gap (2026-12-30)
+
+- User supplied the follow-up SQL results. Legacy EventType32 -> Main PartyType140 exists; Essen subparties 141/142 are Team A/B and GameData maps those legacy subparties. This is a reference shape only: the user's explicit Atelier requirement remains personal EventType34 points, not team aggregation.
+- Legacy point/reward rows in the supplied result cover EventTypes 7 and 19–22; they do not establish EventType34 reward levels/items. Do not copy them into Atelier.
+- `usp_getRoomKindID` selects RoomKindID, GameMode, Channel, PlayMode from `essenroomkindid`. PlayerCount schema has PK fdRoomKindID and fdMin/fdMax/fdUse, but actual rows for Atelier RoomKinds392–402 were not supplied.
+- Added `database/diagnostics/G01_Atelier_RoomKind_PlayerCount_PartyJoin_ReadOnly.sql` and report `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md`.
+- **Next:** execute that read-only SQL and return RoomKind392–402 rows, PlayerCount392–402 rows, and SHOW CREATE bodies for PartyJoin + AfterProcess. Then map raw220 Client request fields to the routine and determine the smallest R188607-only single-party membership path. Do not seed 148/149, subparties, rewards or room caps from guesses. raw1150 remains capture-only.
