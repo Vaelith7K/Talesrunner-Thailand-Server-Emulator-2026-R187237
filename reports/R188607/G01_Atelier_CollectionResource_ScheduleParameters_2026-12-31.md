@@ -269,3 +269,10 @@ The active R188607 Server paths were read back on the same working branch. This 
 - `ItemCollectionR188607Handle.cs`: `ce76aa441880b0cc595cb191f2918334fe5384ee`.
 
 No DB data, Server code, resource schedule value or Client config was changed in this parameter investigation.
+
+
+## 11. ClientScheduleOpen_Test setting-source search
+
+- Searched the complete Research repo main tree for Client-side script XML files (28 files under script/*.xml) at Research HEAD b3d8e191e06aadc5932c1b74cd3066180571bceb.
+- Inspected all 28 files; no literal ClientScheduleOpen_Test entry was present. In particular, clientsettinggame.xml, clientsettingnetwork.xml, clientsettingui.xml, clientsettingchannel.xml, clientsettingfilegroup.xml and configuration.xml contain no matching line.
+- This search establishes only that the key is not present in those committed Research XML assets. It does not establish the deployed Client runtime value, since the setting may be populated from another configuration source or default path. The getter callsite 0x14007F050 and the nonzero bypass remain proven; runtime value remains unknown.
