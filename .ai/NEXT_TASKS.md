@@ -1,3 +1,26 @@
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (PlayerCount controlled test prepared)
+
+User returned full PlayerCount schema and historical rows. Target IDs392–400/402 absent. The table has PK fdRoomKindID and NOT NULL fdMin/fdMax/fdUse; no triggers. All ten Atelier Client room entries use TeamMode0 (Single). Spring2025 seasonal RoomKinds369–374 all used enabled 1/8/1, while Summer2025 values vary. The **1/8/1 values are a reversible controlled-test candidate, not a recovered Atelier production contract**.
+
+Prepared:
+- database/diagnostics/G01_Atelier_PlayerCount_Apply_Test.sql — inserts all ten or zero; checks no existing target rows, no triggers and ten exact RoomKindInfo rows 54/61/3; creates a separate rollback ledger.
+- database/diagnostics/G01_Atelier_PlayerCount_Rollback_Test.sql — removes only unchanged 1/8/1 rows marked by the ledger; preserves the ledger for verification.
+
+### Next operator action
+Back up DB/table, run Apply in Navicat and return gate + inserted_rows + ledger count + target readback.
+If all ten read back as 1/8/1:
+1. Restart AgentServer and RoomServer to reload PlayerCount caches.
+2. Capture PlayerCount ACK: it must contain RoomKinds392–400/402 with Min1/Max8.
+3. Reopen Atelier and check all ten cards become selectable; test Join_1 room creation/entry only.
+4. Do not Ready/start/GoalIn: all seven Atelier tblMapInfo rows remain absent.
+Keep the rollback ledger until accepted or rolled back.
+
+Partial Event GUI remains a separate follow-up: seven EventChannelRenewal requests are currently capture-only/no-ACK; attribute missing panels via logs and implement ACKs only from exact payload evidence.
+
+Detailed report: reports/R188607/G01_Atelier_PlayerCount_UI_Eligibility_Parameters_2026-12-31.md.
+
+---
+
 ## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier map controls disabled: PlayerCount allowlist gap)
 
 **Screenshot diagnosis:** the Atelier page and SelectModeDlg controls are present; all ten Join cards appear grey/Preparing. The high-confidence cause is missing enabled `EssenCompetitionEvent_PlayerCount` rows for RoomKinds392–400/402. AgentServer builds `RoomKindPlayerNum` from `fdUse=1` rows and the PlayerCount ACK serializes only that list. User's old packet capture `intercept.txt` line624 shows the Client requests raw1122/logical455 and receives raw481/logical1624 with 35 RoomKind records, none Atelier. Server source comment says an incomplete list leaves event tabs with no enterable modes. Exact per-control Client state branch remains to be disassembled.
