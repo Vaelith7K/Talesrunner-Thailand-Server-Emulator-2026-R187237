@@ -6296,3 +6296,9 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Correction: VA `0x140D51AA2` loads literal `RandomJoin_{}`; previous claim that it was SelectJoin is withdrawn. A bounded string scan found no literal `SelectJoin`. Generic mapper `0x1405CE050` returns 220 for internal kind12, but two direct callers are not proven G01 Atelier actions; treat as lead only.
 - Captures protocol_dump.tsv (7,506 rows) and protocol_dump(1).tsv (322 rows) cover login/prelogin only and contain no raw207/220; loopback pcap is ACK-only. No claim of absence from all sessions.
 - Added `reports/R188607/G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md`, corrected the Feature Request Matrix stale address claim, and updated the crosswalk/continuity/active queue. No production C# or DB changes, no build/live Client test.
+
+
+### 2026-12-30 — Generic 0xDC kind-code mapping resolved as non-raw220 field
+
+- Traced both direct callsites of `0x1405CE050`. It returns 0xDC for kind12, but callers feed this as a field/code into separate protocol builders: `0x14070BB30` writes outer 0x0409; caller `0x1405CECDC` routes to builders writing outer 0x0536, 0x00E7 and 0x01AB. This does not identify a top-level raw220 PartyJoin request.
+- Updated exact Client trace §6, Feature Request Matrix, G01 follow-up, NEXT_TASKS and AI continuity. Raw220 request sender/body remains unproven; no code/DB change, build or client test.
