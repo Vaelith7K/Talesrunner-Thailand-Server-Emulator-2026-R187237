@@ -112,23 +112,13 @@ No RoomKind DB values were guessed or seeded.
 
 ## 6. Static source checks and validation boundary
 
-A source-text acceptance sweep was executed against the latest GitHub branch files and passed **27/27 assertions**, covering:
-- raw1150 packet length and value validation;
-- four ItemPoint IDs and point amounts;
-- cached + database EventType34 guards;
-- exact one-row PartyType148 membership check;
-- inventory locking/debit and legacy Collection cleanup;
-- AddPoint execution on the same MySqlTransaction;
-- exact personal score delta validation;
-- transaction helper success before raw ACK;
-- raw1303 serializer field order and status4;
-- pre-dispatch raw request interception and no fake legacy opcode mapping;
-- R188607-only RoomKind map filtering and all ten resource pairs;
-- no empty-room creation when RoomKind metadata is missing.
+The first implementation baseline received an in-session source-text acceptance sweep of **27/27 assertions** for the committed Server changes. The committed local test file was subsequently extended to cover the two DB seed stop conditions added during this follow-up:
+- no EventType34/PartyType148 JoinRatioReward rows;
+- no pre-existing PartyType148 membership rows, because UserCompetitionEventPartyInfo has no EventType column.
 
-The committed Node test is `tools/tests/r188607_atelier_server_adapter_acceptance.js`. The 23/23 run was an in-session static check against fetched GitHub source, not an execution of that local Node test file.
+After the seed/diagnostic hardening, a separate **15/15 GitHub readback checks** passed. These checks verified that the correct files were saved at their intended paths and that the transaction, ACK, RoomKind map, seed preflight/postflight, read-only diagnostic, and continuity stop conditions are present in the current branch. This was a source/readback check, not execution of the committed Node test.
 
-No .NET Release build, MariaDB DML test, AgentServer startup, packet capture or live Client test was executed. Do not mark ItemPoint client-verified yet.
+The committed Node test is `tools/tests/r188607_atelier_server_adapter_acceptance.js`; it has **not** been executed. No .NET Release build, MariaDB diagnostic/DML, AgentServer startup, PartyJoin execution, packet capture, or live Client test was performed. Do not mark ItemPoint client-verified yet.
 
 ## 7. Next action
 
