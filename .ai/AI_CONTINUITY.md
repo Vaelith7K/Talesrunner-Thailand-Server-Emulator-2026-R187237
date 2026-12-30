@@ -2029,3 +2029,11 @@ User must back up DB first and run Apply in Navicat. On successful 10-row readba
 - Atelier `2025_atelier_lobby.gui` has `ScheduleInfo` default `00:00 ~ 00:00`; parser dispatches the row vector to the event-listener callback. This strongly links schedule ACK data to the visible ScheduleInfo candidate, but the last callback-to-control setter edge remains unproven.
 - Detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md`.
 - Next proof: build, restart, capture raw2117 and verify row decoding; check ScheduleInfo against expected 04:00–04:59. If unchanged despite correct ACK decoding, finish the callback-to-control trace. Separately confirm current DB `competitionEventUsingRoomKind` includes 392–400/402; this serializer change does not alter that setting.
+
+
+## G01 next proof boundary — native Atelier ScheduleInfo data source
+
+- Identified native renderer `0x140170140`: it looks up `ScheduleInfo` (key `0x141CD9C98`), can display `--:--` (literal at `0x141CD9C90`), or formats `{0:02}:{1:02} ~ {2:02}:{3:02}` (literal at `0x141CD9C70`) and sets the StaticText through vtable slot `+0x30`.
+- Renderer reads two 64-bit values from singleton `0x14003B050` offsets `+0x9708` and `+0x9710`, then uses Client clock state to derive the formatted values.
+- The setter is now confirmed, but where those state values are populated is still unresolved. The raw2117 parser row vector has not yet been proven to write those values.
+- Next: trace writes/initialization for singleton offsets +0x9708/+0x9710 and follow raw2117's callback wrapper VA `0x141636910`. Do not guess a Schedule ACK field mapping or modify raw350.
