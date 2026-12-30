@@ -573,29 +573,31 @@ namespace AgentServer.Packet
 			int mapnum = reader.ReadLEInt32();
 			reader.ReadLEInt32();
 			IEnumerable<NormalRoom> source = Rooms.RoomList.Values.Where((NormalRoom rm) => rm.RoomKindID == roomkindid && rm.PlayerCount < rm.SlotCount && !rm.isPlaying && !rm.HasPassword && !rm.hasAfreecaTV);
-			if (RoomHolder.RoomKindInfos.TryGetValue(roomkindid, out var value))
+			bool hasRoomKindInfo = RoomHolder.RoomKindInfos.TryGetValue(roomkindid, out var value);
+			if (hasRoomKindInfo && (value.Channel == 46 || value.Channel == 47))
 			{
-				if (value.Channel == 46 || value.Channel == 47)
+				int num = currentAccount.PartyType & 1;
+				if (RoomHolder.RoomKindPlayerNum.TryGetValue(roomkindid, out var value2))
 				{
-					int num = currentAccount.PartyType & 1;
-					if (RoomHolder.RoomKindPlayerNum.TryGetValue(roomkindid, out var value2))
+					int teammaxcount = value2.MaxUser / 2;
+					switch (num)
 					{
-						int teammaxcount = value2.MaxUser / 2;
-						switch (num)
-						{
-						case 1:
-							source = Rooms.RoomList.Values.Where((NormalRoom rm) => rm.RoomKindID == roomkindid && rm.RedTeamCount < teammaxcount && !rm.isPlaying && !rm.HasPassword && !rm.hasAfreecaTV);
-							break;
-						case 0:
-							source = Rooms.RoomList.Values.Where((NormalRoom rm) => rm.RoomKindID == roomkindid && rm.BlueTeamCount < teammaxcount && !rm.isPlaying && !rm.HasPassword && !rm.hasAfreecaTV);
-							break;
-						}
+					case 1:
+						source = Rooms.RoomList.Values.Where((NormalRoom rm) => rm.RoomKindID == roomkindid && rm.RedTeamCount < teammaxcount && !rm.isPlaying && !rm.HasPassword && !rm.hasAfreecaTV);
+						break;
+					case 0:
+						source = Rooms.RoomList.Values.Where((NormalRoom rm) => rm.RoomKindID == roomkindid && rm.BlueTeamCount < teammaxcount && !rm.isPlaying && !rm.HasPassword && !rm.hasAfreecaTV);
+						break;
 					}
 				}
-				if (mapnum > 0)
-				{
-					source = source.Where((NormalRoom w) => w.MapNum == mapnum);
-				}
+			}
+			// R188607 Atelier Join_1..Join_10 sends its MapNum in raw207. Preserve
+			// that exact map constraint even when old DBs have no RoomKindInfo row yet.
+			// Other profiles keep the legacy behavior; team-parity filtering still
+			// requires explicit Server Channel metadata above.
+			if (mapnum > 0 && (hasRoomKindInfo || IsR188607AtelierRoomKind(Client, roomkindid)))
+			{
+				source = source.Where((NormalRoom w) => w.MapNum == mapnum);
 			}
 			if (source.Count() == 0)
 			{
@@ -615,6 +617,43 @@ namespace AgentServer.Packet
 		private const int ParkRoomKindId = 74;
 		// EventChannel / summer (eRoomKind_SUMMER_CHANNEL_2025_*): channel 61.
 		private const int EventChannelId = 61;
+
+		private static bool IsR188607AtelierRoomKind(ClientConnection client, int roomkindid)
+		{
+			if (client == null || client.Profile == null ||
+				!string.Equals(client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				return false;
+			}
+
+			return (roomkindid >= 392 && roomkindid <= 400) || roomkindid == 402;
+		}
+
+		private static bool TryGetR188607AtelierMapNum(ClientConnection client, int roomkindid, out int mapNum)
+		{
+			mapNum = 0;
+			if (!IsR188607AtelierRoomKind(client, roomkindid))
+			{
+				return false;
+			}
+
+			// Directly crosswalked from the R188607 2025 Atelier
+			// script/eventchannel/winter2025/atelier_roominfo.txt resource.
+			switch (roomkindid)
+			{
+				case 392: mapNum = 5314; return true;
+				case 393: mapNum = 5315; return true;
+				case 394: mapNum = 80301; return true;
+				case 395: mapNum = 80302; return true;
+				case 396: mapNum = 5316; return true;
+				case 397: mapNum = 5317; return true;
+				case 398: mapNum = 5314; return true;
+				case 399: mapNum = 5314; return true;
+			case 400: mapNum = 5314; return true;
+				case 402: mapNum = 5318; return true;
+				default: return false;
+			}
+		}
 
 		private static bool TryCreateRoomForQuickJoin(ClientConnection Client, int roomkindid, byte last)
 		{
@@ -645,7 +684,9 @@ namespace AgentServer.Packet
 			string roomName = isPark ? "Park" : ("Event " + roomkindid);
 			if (!isPark)
 			{
-				mapNum = ResolveEventMapNum(roomkindid, mapNum);
+				mapNum = TryGetR188607AtelierMapNum(Client, roomkindid, out int atelierMapNum)
+					? atelierMapNum
+					: ResolveEventMapNum(roomkindid, mapNum);
 			}
 			RoomSettings roomsetting = new RoomSettings
 			{
