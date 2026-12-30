@@ -6972,3 +6972,33 @@ It records proven Daily bounds 04:00:00.000–04:59:59.999 and Closing bounds 04
 5. Live test CollectionType175 and 187 immediately before Start, exactly at Start, inside, exactly at End and immediately after End. No live test has occurred.
 
 Detailed report: reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md.
+
+
+## G01 AUTHORITATIVE FRONTIER — Atelier Collection tab date gate and Server request cross-check (2026-12-31)
+
+- Client binary SHA256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4, ImageBase 0x140000000.
+- Research resource values: CollectionType175 / Group21 Start 2025-12-09 00:00:00, End 2027-06-11 05:00:00 (blob b4175e65528d38bb091671dc4defe2776e642a3e); CollectionType187 / Group23 Start 2023-06-01 00:00:00, End 2027-09-13 06:00:00 (blob 38c3aac03da4566b097f218723e800dfdb4e3031).
+- Client native parser 0x140201050 writes TabData fields: Index +0x28; TabBtnName +0x30; DisableImg +0x50; Schedule_Start QWORD +0x70; Schedule_End QWORD +0x78; CollectionType +0x80; DisMent +0x88. The collection object vtable slot +0xF8 points to this parser; MultiUI slot +0x100 points to 0x1402019A0.
+- Correct VAs for resource keys (older §8 values were off by 0xC00): ClientScheduleOpen_Test 0x141CE49C8; CTREventChannelCollection 0x141CE4A28; CTREventChannelCollection_MultiUI 0x141CE4A70; DisMent 0x141CE4A98; Schedule_End 0x141CE4AE8; Schedule_Start 0x141CE4AF8; DisableImg 0x141CE4B08; TabBtnName 0x141CE4B18.
+- Date parser helper 0x14012BC20 -> conversion helper 0x141939F00. It converts SYSTEMTIME to FILETIME, subtracts FILETIME epoch 0x1428E36D8, scales to ms, then subtracts Client global timezone offset 0x1428E36B4. Initial binary offset=25,200,000 ms (UTC+07:00); runtime override is unknown. Client current adjusted time from 0x140ECD820.
+- Tab gate 0x1401FF210 (collection vtable +0xC0) looks up row by Index then enforces strict condition now>Start && now<End. Exact equality at Start or End is closed. Setting ClientScheduleOpen_Test read through 0x14007F050 bypasses this gate when nonzero; deployed value unknown.
+- Successful gate selects CollectionType and calls refresh method 0x1401FFB30 (vtable +0xD8). Out-of-range path routes DisMent through helper 0x1400CA740 then returns without selecting tab.
+- TabBtnName is resolved by generic control resolver 0x1416D6C70 and updated as selected state through 0x1416D4610 (byte flag +0x1FF; related control transition +0x168).
+- DisableImg is separately resolved through the same resolver and receives date-derived Boolean via common control vtable slot +0x08. CGUIControl/CGUIImageCtrl/UIButton/UIImageButton vtables all map slot+0x08 to 0x140E6B520. That method toggles control flags bit0x02 at object +0x18 (guarded by bit0x100) and clears bit0x04 when it updates. Visual meaning of bit0x02 is not proven; do not call it hide/disable yet.
+- DisMent goes through message manager 0x14136D640 / formatter 0x140029EA0 / forwarder 0x14136D6B0. Final display surface not traced; supplied resource values are empty.
+
+### Server cross-check (proven source, no DB execution)
+- ClientConnection.cs intercepts raw2169/inner2/Group21 and calls AtelierCategoryGroup21R188607Handle. This handler maps Group21 -> CollectionType175, counts distinct owned fdID from essenitem_collectionrenewal_itemlist joined to tblavataruser, filtered by fdType=175 and fdUse=1; it sends inner5 status0/count. It has no schedule/date/activation check.
+- ClientConnection.cs also intercepts raw2169/inner2/Group23 and calls MyAtelierGroup23R188607Handle. It maps Group23 -> CollectionType187, uses the same count query with fdType=187 and fdUse=1; it has no schedule/date/activation check.
+- Raw2169/inner6 My Atelier reward calls ItemCollectionR188607Handle, which is capture-only: logs request, returns handled, no DB write and no ACK because inner7 EVENT_REWARD_ACK transaction/data source is unproven. Therefore no claim authorization/date-gate conclusion is possible for rewards.
+- Precise conclusion: Client UI tab selection enforces strict date bounds; two implemented Server read handlers do not duplicate that gate. This does not prove other server detail/reward paths or security behavior. Individual reward claim path remains unimplemented/capture-only.
+- Source blobs at inspection: ClientConnection.cs c8eeb900b4e4a663d8b8d68f35564376fa188f60; AtelierCategoryGroup21R188607Handle.cs af425191ab522c1ac5748d5b38faff974915ecb6; MyAtelierGroup23R188607Handle.cs 282b2617bc79d95c17c0c84ad93e56c379be02ad; ItemCollectionR188607Handle.cs ce76aa441880b0cc595cb191f2918334fe5384ee.
+
+Detailed parameter report: reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md. Its §§9–10 contain exact VAs, field offsets, strict boundary semantics, consumer wiring and Server handler findings.
+
+### Remaining G01 proof boundary / next work
+1. Determine runtime ClientScheduleOpen_Test value from actual deployed Client config; Research clientsettinggame/network/ui XML files do not define it.
+2. Identify visual meaning of GUI control flag bit0x02 at 0x140E6B520 via a specific renderer/interaction path before calling DisableImg visibly hidden/disabled.
+3. Trace DisMent to its final visible UI surface only if needed.
+4. Establish whether server has another authoritative date gate for Collection detail or reward operations. Current Group21/Group23 handlers only answer counts; My Atelier claim is capture-only.
+5. Boundary-test both CollectionTypes immediately before start, exactly at start, inside, exactly at end, immediately after end. No DB, build, runtime or live Client test occurred in this investigation.
