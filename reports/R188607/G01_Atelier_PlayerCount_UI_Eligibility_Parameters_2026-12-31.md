@@ -60,3 +60,43 @@ Do not fill PlayerCount from MapOption:
 These prove per-RoomKind variation, not Atelier values. The capture's 35-row list is historical and not a target seed.
 
 **Operational conclusion:** Missing PlayerCount rows are the high-confidence cause of missing enterable Atelier mode entries. The exact client control-state branch is not yet independently disassembled, but Server source explicitly notes that an incomplete PlayerCount list leaves event tabs with no enterable modes. Exact fdMin/fdMax/fdUse for all Atelier RoomKinds remain unknown until an authoritative source is found.
+
+
+## 10. Cross-season TeamMode comparison and PlayerCount test candidate (2026-12-31)
+
+### Exact Client TeamMode comparison
+
+The Client resource enum comment defines TeamMode 0=Single and TeamMode 2=DefaultTeam.
+
+| Season / RoomKinds | Client TeamMode | Live Server PlayerCount values | What it supports |
+|---|---|---|---|
+| Spring2025 369–374 | Mixed: 369,370,373,374 Single; 371,372 DefaultTeam | All six = 1/8/1 | Enabled seasonal EventChannel precedent for Min1/Max8 |
+| Summer2025 381–384 | Single | 381=4/8; 382–384=8/8 | Single modes do not have one universal minimum across all seasons |
+| Summer2025 385–386 | DefaultTeam | 385=12/12; 386=8/8 | Team-mode values can be higher, but do not establish Atelier |
+| Winter2025 Atelier 392–400,402 | All ten = Single | No rows | Target values remain unknown |
+
+Atelier is a personal-score event, not team scoring, and all ten Client rows use TeamMode0. Spring2025 has a 1/8/1 precedent across both Single and team-marked seasonal rows. Summer2025 proves PlayerCount may vary by RoomKind. Therefore, TeamMode0 does not deterministically imply Min1 or Max8.
+
+### Controlled UI-eligibility test candidate
+
+Candidate for all ten Atelier IDs: **fdMin=1, fdMax=8, fdUse=1**.
+
+Reason:
+- fdUse=1 is required for AgentServer and RoomServer to load the row into RoomKindPlayerNum.
+- Min1/Max8 is an actual enabled 2025 Spring EventChannel configuration for all six RoomKinds in that seasonal group.
+- Max8 is consistent with the normal eight-player RoomKind54 default and observed seasonal event caps. It does not copy MapOption values.
+- Min1 permits the controlled test to avoid a multi-player start threshold if a start test is eventually appropriate; the current test is limited to card selection, room creation and entry.
+- Do not Ready/start/GoalIn yet: all seven Atelier tblMapInfo rows are still absent, and the RoomServer goal path can dereference missing MapInfo.
+
+This is a **reversible test candidate**, not a direct Atelier production value. If it restores lobby selection/entry, verify ACK membership and only then plan gameplay testing after MapInfo is independently sourced.
+
+### Runtime effect of the candidate
+- PlayerCount list ACK includes each target RoomKind with Min1 and Max8.
+- NormalRoom applies MaxUser=8 to room capacity and uses MinUser=1 in the generic RoomKindPlayerNum start check.
+- Both AgentServer and RoomServer must restart after the DB write because each loads PlayerCount into a startup cache.
+
+### Prepared controlled-test files
+- database/diagnostics/G01_Atelier_PlayerCount_Apply_Test.sql
+- database/diagnostics/G01_Atelier_PlayerCount_Rollback_Test.sql
+
+Apply is all-or-none and checks no existing target PlayerCount rows, no attached triggers and all ten RoomKindInfo rows still exactly 54/61/3. It creates a dedicated rollback ledger. Rollback removes only rows that still match the exact test tuple and retains the ledger for inspection; the operator manually drops the ledger only after verifying a complete rollback.
