@@ -1,3 +1,17 @@
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier RoomKindInfo test applied)
+
+**Live DB result returned by user:** guarded Apply gate was open (0 existing target rows, 0 triggers); all ten rows 392–400 and402 were inserted; rollback ledger contains ten rows; SELECT readback confirms GameMode54 / Channel61 / PlayMode3 for all ten. Name columns are blank/NULL. Status is operator-applied and DB-readback verified, not yet service/runtime or live Client verified.
+
+### Next immediate test
+1. Restart AgentServer and RoomServer to reload the startup RoomKindInfo caches.
+2. Test only Atelier Join_1 (RoomKind392 / Map5314): confirm AgentServer QuickJoin creation log, RoomServer room creation/entry, and that Client enters the room.
+3. Do not Ready/start/GoalIn. All seven Atelier tblMapInfo rows are absent; PlayerCount and EssenMapNumByRoomKind are not populated.
+4. Keep the rollback ledger until the controlled test is accepted or rolled back. Do not run rollback now.
+
+Detailed result: `reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md` and `reports/R188607/G01_Atelier_Server_RoomProvisioning_Parameters_2026-12-31.md`.
+
+---
+
 # ACTIVE NEXT TASKS — R188607
 
 ## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Control MapInfo comparison complete)
