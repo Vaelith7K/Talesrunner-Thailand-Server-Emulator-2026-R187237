@@ -1993,3 +1993,17 @@ Created:
 - database/diagnostics/G01_Atelier_PlayerCount_Rollback_Test.sql (deletes only unchanged 1/8/1 batch rows and preserves the ledger for verification).
 
 User must back up DB first and run Apply in Navicat. On successful 10-row readback, restart AgentServer and RoomServer, then test Client PlayerCount ACK membership, grey card activation and Join_1 room entry. Do not Ready/start/GoalIn: all seven Atelier MapInfo rows remain absent. No DB write/restart/build/client retest was performed.
+
+
+## 2026-12-31 — Atelier PlayerCount controlled test applied and readback verified
+
+- User executed `database/diagnostics/G01_Atelier_PlayerCount_Apply_Test.sql` in Navicat.
+- Apply gate: existing target rows=0, triggers=0, inserted_rows=10, rollback_ledger_rows=10.
+- User's postflight and ledger results both contain RoomKinds392–400 and402 with fdMin=1, fdMax=8, fdUse=1.
+- This is a **controlled UI-eligibility test value**, not recovered production Atelier configuration. It was selected as a reversible candidate based on Spring2025 EventChannel precedent; Summer2025 shows per-RoomKind variation.
+- Both RoomKindInfo (54/61/3) and PlayerCount (1/8/1) test batches are now operator-applied and DB-readback verified. Both AgentServer and RoomServer must restart to reload their startup caches.
+- Next: restart both services, open Atelier, verify PlayerCount ACK includes all ten IDs and cards are enabled; then test Join_1 (RoomKind392 / Map5314) room creation/entry only.
+- Do not Ready/start/GoalIn. Seven Atelier tblMapInfo rows remain absent, so GoalIn can dereference missing MapInfo. No race start/finish validation.
+- Keep both rollback ledgers until UI/entry test is accepted or values are deliberately rolled back. Do not run rollback now.
+- Partial Event GUI remains a separate issue: inspect EventChannelRenewal request logs and implement only ACKs with proven payload contracts.
+- No service restart, runtime test, build or live Client retest has yet been reported.
