@@ -47,7 +47,7 @@ FROM DUAL
 WHERE NOT EXISTS (
     SELECT 1
     FROM EssenCompetitionEventInfo
-    WHERE fdEventType = 34 AND fdPartyType = 148
+    WHERE fdEventType = 34 OR fdPartyType IN (148,149)
 );
 
 -- One and only one server-side PartyJoin candidate; point aggregate remains zero.
@@ -59,7 +59,7 @@ FROM DUAL
 WHERE NOT EXISTS (
     SELECT 1
     FROM GameDataCompetitionEventInfo
-    WHERE fdEventType = 34 AND fdPartyType = 148
+    WHERE fdEventType = 34 OR fdPartyType IN (148,149)
 );
 
 -- Postflight. Expected: exactly one row in each query, PartyType=148,
