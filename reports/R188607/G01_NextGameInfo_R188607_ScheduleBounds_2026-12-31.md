@@ -158,3 +158,51 @@ The source-level guard checks:
 6. Separately test and trace the reported closed-period `04:59 - 05:00` state before marking it complete.
 
 Do not mark the fix build-verified or Client-verified until those tests are actually observed.
+
+
+## 9. Follow-up: native ScheduleInfo interval state machine and closing-minute update
+
+The complete relevant branch of Client updater VA `0x140170140` was disassembled.
+
+1. It first sets the `ScheduleInfo` control to the placeholder `--:--`.
+2. It compares the Client's adjusted current timestamp (`rsi`) to the schedule bounds read from manager +0x9708/+0x9710 (`r12` = start, `r15` = end).
+3. If current time is before start, it sets state `1` at scenario object +0x250 and leaves the placeholder unchanged.
+4. If current time is within the interval (start inclusive, end inclusive), it sets state `2`, converts both bounds to hour/minute parts, formats `HH:mm ~ HH:mm`, and calls the ScheduleInfo text setter.
+5. If current time is after end, it sets state `0` and leaves the placeholder `--:--`.
+
+The compare conditions are exact:
+- start: `cmp rsi,r12; jge` enters the active-format path at equality;
+- end: `cmp rsi,r15; jg` exits only when current time is strictly greater than end.
+
+This proves the user's three display states can be driven by two successive raw381 bounds:
+- Before daily opening: send 04:00–04:59:59.999; because now < start, display stays `--:--`.
+- Daily active period: within 04:00–04:59:59.999, display `04:00 ~ 04:59`.
+- Closing minute: send a new interval 04:59–05:00; during that minute, display `04:59 ~ 05:00`.
+- After the close interval: current time > 05:00, so the Client returns to `--:--`.
+
+### Closing-minute sender implementation
+
+`LoginTrafficManager.SendR188607ScheduleInfo` now chooses:
+- `Daily`: 04:00:00.000 through 04:59:59.999; if login is after the daily interval, it sends the next day's bounds (leaving the Client placeholder visible until the next interval).
+- `Closing`: 04:59:00.000 through 05:00:00.000 for logins occurring during 04:59.
+
+The login path calls this shared sender immediately after existing Party/Event state setup.
+
+A separate `R188607ScheduleInfoActor` was added in the already-compiled `LoginTrafficActor.cs` source file. `LoginTrafficManager.Init` starts its one-second Quartz job unconditionally, independently of `Conf.useLoginTrafficManager`. During 04:59, it broadcasts the Closing bounds once per local date to currently logged-in R188607 accounts only. It records the number of selected clients in `R188607_NEXT_GAMEINFO` logs. The job has a unique Quartz name `R188607ScheduleInfoDailyClose`.
+
+This makes the close transition work for both users already logged in before 04:59 and users who log in during the closing minute.
+
+### Verification boundary
+
+- Updated source/test readback assertions passed **31/31** across serializer, login helper, actor, project inclusion, timestamp helper and raw381 mapping.
+- The committed Node acceptance script was not run as a local process.
+- No Release build, server startup, time-boundary simulation, AgentServer restart, raw381 capture, or live R188607 Client test has occurred.
+- The exact event activation DB flag has not been made a condition of the 04:59 broadcast; the behavior here follows the user's stated daily UI phases. If the closing minute should be suppressed on a disabled event date, that requires a proven event-state input and must be added separately.
+
+## 10. Next validation
+
+1. Build AgentServer Release.
+2. Test login at 03:59: confirm raw381 carries the next 04:00–04:59:59.999 interval and GUI shows `--:--`.
+3. Test during 04:00–04:58: confirm GUI shows `04:00 ~ 04:59`.
+4. Keep a Client logged in across 04:59; confirm the actor logs exactly one daily broadcast and raw381 now carries 04:59–05:00.
+5. Confirm GUI changes to `04:59 ~ 05:00`, then returns to `--:--` after 05:00.
