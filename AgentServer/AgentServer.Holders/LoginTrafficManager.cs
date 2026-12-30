@@ -167,6 +167,24 @@ namespace AgentServer.Holders
 			Client.SendAsync(new LoginUserInfo(currentAccount, logininfo, last));
 			// Already on Animal Village team: store party on client before EventChannel click.
 			CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client, last);
+			if (traceR188607Type47)
+			{
+				// The R188607 ScheduleInfo renderer reads the two bounds populated
+				// by COMPETITION_EVENT_NEXT_GAMEINFO_ACK. Send the next daily window:
+				// 04:00 through the final millisecond of 04:59 (displayed as 04:59).
+				DateTime scheduleNow = GameDate.NowGregorian();
+				DateTime scheduleStart = scheduleNow.Date.AddHours(4);
+				DateTime scheduleEnd = scheduleStart.AddMinutes(59).AddSeconds(59).AddMilliseconds(999);
+				if (scheduleNow >= scheduleEnd)
+				{
+					scheduleStart = scheduleStart.AddDays(1);
+					scheduleEnd = scheduleEnd.AddDays(1);
+				}
+				Client.SendAsync(new CompetitionEvent_NextGameInfo(last, scheduleStart, scheduleEnd));
+				Log.Information(
+					"R188607_NEXT_GAMEINFO userNum={UserNum} start={Start:yyyy-MM-dd HH:mm:ss.fff} end={End:yyyy-MM-dd HH:mm:ss.fff} ack=raw381",
+					currentAccount.UserNum, scheduleStart, scheduleEnd);
+			}
 			// Do not send opcode 5. Empty ADD_HACKING_TOOL_HASH_ACK still hits Recv HackingTool
 			// and loads HackAlarmPopup (pink 1024_abusereport). EnableAgentHashCheck stays false.
 			Client.SendAsync(new NP_Byte(DBInit.SmartChannelModeInfo));
