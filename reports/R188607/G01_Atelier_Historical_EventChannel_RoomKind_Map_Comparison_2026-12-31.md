@@ -250,3 +250,58 @@ No DB write was executed by this work session. The apply/rollback SQL is committ
 4. Return the restart result and relevant AgentServer/RoomServer log lines, plus whether the Client entered the room. If it fails, preserve the current test rows and diagnose the exact first failed callsite before changing more DB tables.
 
 The rollback ledger remains intentionally in place until the controlled test is accepted or rolled back. Do not run the rollback script now.
+
+
+## 2026-12-31 — Screenshot diagnosis: Atelier map buttons disabled by missing PlayerCount allowlist
+
+### User-visible symptom
+The user supplied a live R188607 screenshot of the Atelier mode-selection page. The ten map/mode cards are present in the layout but display grey/disabled artwork and the Thai status label "กำลังเตรียม" (Preparing). The page itself opens; the immediate issue is that the map entries do not appear selectable.
+
+### Client resource: controls are present
+Research main:
+- `script/eventchannel/winter2025/atelier_roominfo.txt`, blob `e4de55a02815115cf80631a8c03d3fd855dd3290`: Join_1..Join_10 define RoomKinds392–400/402 and MapNums5314,5315,80301,80302,5316,5317,5314,5314,5314,5318.
+- `gui3/2025_atelier/lobby/2025_atelier_selectmodedlg.gui`, blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`, 19,644 bytes: binary GUI descriptor contains controls named Join_1..Join_10, DisJoin_* counterparts, InfoBtn*, JoinBtn and RandomInfoBtn. The GUI descriptor is present; this is not evidence of a missing resource file. The control-name extraction alone does not prove the final state-switching branch.
+- `eventchannelgameroomui.data` entry8, blob `59292289933525e04f2045dc4351014e89d68094`: TeamIndex1=148 and SingleTeamCountRoomKind392–400; RoomKind402 is not in that count subset.
+
+### Client capture: PlayerCount list is requested and returned
+User Library file `intercept.txt`, line 624, records:
+- C→S `eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_REQ`: raw1122, logical455.
+- Immediately following S→C `eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_ACK`: raw481, logical1624, total packet 430 bytes, decoded count 35.
+- The ACK payload is a count followed by 35 three-Int32 records (RoomKindID, MinUser, MaxUser) and a trailing zero, consistent with the active Server serializer.
+- Decoding all 35 records shows historical enabled RoomKinds, including Spring2025 369–374 and Summer2025 381–387, but **none** of Atelier RoomKinds392–400/402.
+
+This is a prior capture, not a new capture of the screenshot session. It demonstrates that the Client sends the PlayerCount-list request and receives the allowlist/capacity rows as a distinct protocol exchange. Capture line: Files Library `intercept.txt` line 624.
+
+### Active Server source: exact reason target entries are omitted
+- `AgentServer/AgentServer.Holders/RoomHolder.cs`, blob `e4bfd19c6875dfbee096a67801cfe3415982de3d`: `LoadRoomKindInfo()` independently loads `RoomKindPlayerNum` only from `EssenCompetitionEvent_PlayerCount WHERE fdUse=1`, mapping fdRoomKindID/fdMin/fdMax.
+- `AgentServer/AgentServer.Packet.Send/CompetitionEvent_RoomKindPlaye.cs`, blob `5246dad8de787e4a3c0809056fc118e37ef9045f`: `CompetitionEvent_RoomKindPlayerNum` serializes exactly the current `RoomHolder.RoomKindPlayerNum` dictionary as count + (RoomKindID, MinUser, MaxUser) rows + trailing zero. Its source comment explicitly records that filtering this list reduced it from 35 to 17 and left event tabs with no enterable modes.
+- `CompetitionEventHandle.cs` sends this response in PartyUserInfo/PartyJoin/login-related flows and in `Handle_GetRoomKindPlayerNum`.
+- User's live DB results: `EssenCompetitionEvent_PlayerCount` has **no rows for RoomKinds392–400/402**. The successful RoomKindInfo Apply test modified only `essenroomkindid`, not PlayerCount.
+
+### Diagnosis and evidence level
+**High-confidence root cause for the grey/non-selectable Atelier map entries:** the Server's PlayerCount allowlist currently has no enabled entries for the ten Atelier RoomKinds, so the PlayerCount ACK cannot advertise those modes. This exactly matches the screenshot's disabled/Preparing state and the active Server source comment that an incomplete list removes enterable event modes. The Client's exact per-control DisJoin/Join branch has not yet been independently disassembled; the protocol/list dependency and the target-row omission are established.
+
+This is separate from:
+- **RoomKindInfo:** the ten rows were inserted and DB-readback verified, but AgentServer and RoomServer must restart to reload startup caches. RoomKindInfo enables room metadata/QuickJoin; it does not populate the PlayerCount list.
+- **MapInfo:** all seven Atelier tblMapInfo rows remain missing. This is a separate map-rule/gameplay/GoalIn risk, not the current best-supported explanation for the lobby entries being disabled.
+- **MapOption:** 5314/5315 have two partial MapOption rows, but MapOption Min/Max is not the PlayerCount contract (the historical Map5308 comparison already showed a mismatch). Do not copy MapOption values into PlayerCount.
+- **EssenMapNumByRoomKind:** missing Atelier crosswalk is not the initial room-creation blocker while `useMapNumByRoomKindIDCheck=false`; AgentServer has the direct Atelier resource map crosswalk.
+
+### Other partial Event GUI surfaces — independent no-ACK gap
+The active `EventChannelRenewalR188607Handle`, blob `cb33a24b109ba225f143930a8bbcf0c91ffefb0f`, deliberately captures and consumes these R188607 raw requests without sending their expected ACK because payload/serializer contracts remain pending:
+- raw726 → ACK2036 (Use Event Period Point)
+- raw799 → ACK1007 (Schedule Reward Get User Info)
+- raw1070 → ACK450 (Use Day Period Point)
+- raw1227 → ACK1237 (Get Team Luckybag)
+- raw1579 → ACK927 (Schedule Reward Receive Reward)
+- raw1797 → ACK748 (Get Team Luckybag Material)
+- raw1811 → ACK1277 (Event Channel Get User Point)
+
+These can leave the corresponding renewal/event panels without server data. The screenshot does not identify which missing panels correspond to which request, so do not attribute an individual visual gap without observing the emitted capture log. Note opcode distinction: Client raw1463 is `eServer_CHANNEL_INFO_REQ` → logical1811, while Client raw1811 is `eServer_EVENT_CHANNEL_GET_USER_POINT_REQ` → logical3006; the active capture handler checks the raw wire value before logical dispatch. Do not conflate those requests.
+
+### Next action — PlayerCount schema preflight, then an evidence-backed test
+Created read-only diagnostic `database/diagnostics/G01_Atelier_PlayerCount_Schema_Preflight_ReadOnly.sql`. Return all result sets, especially SHOW CREATE TABLE, indexes, triggers and rows 285–402. The exact per-RoomKind fdMin/fdMax/fdUse values remain unknown and must not be guessed from MapOption or copied as one common value.
+
+After exact PlayerCount values are proven, prepare a guarded all-or-none PlayerCount test with a rollback ledger. Keep the existing RoomKindInfo rollback ledger untouched until runtime validation. Restart AgentServer and RoomServer after both metadata tables are ready. Do not Ready/start/GoalIn; MapInfo remains absent.
+
+No PlayerCount DML, ACK body change, EventChannelRenewal handler change, service restart, build or live-client retest occurred in this investigation.
