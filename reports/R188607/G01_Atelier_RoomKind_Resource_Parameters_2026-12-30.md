@@ -1,0 +1,94 @@
+# G01 — 2025 Atelier RoomKind resource parameters (2026-12-30)
+
+## Scope and provenance
+
+Target Client: **R188607**. These are static Client resource values, not database rows and not proof that the server currently loads them. Research repository: `Vaelith7K/TalesRunner-R188607-Server-Research`, branch `main`, revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+
+| Resource | Blob SHA | Purpose |
+|---|---|---|
+| `script/eventchannel/winter2025/atelier_roominfo.txt` | `e4de55a02815115cf80631a8c03d3fd855dd3290` | Lobby Join button → Map/RoomKind/mode tuple |
+| `script/eventchannel/eventchannelgameroomui.data` | `59292289933525e04f2045dc4351014e89d68094` | Atelier game-room GUI, TeamIndex1 and SingleTeamCountRoomKind |
+| `script/eventchannel/winter2025/atelier_roomentryinfo.txt` | `d39c934612dd45ac2c8918f40706b5a4f50ffdfa` | Client-side Join_2 entry condition |
+| `gui3/2025_atelier/lobby/2025_atelier_teamjoinbase.gui` | `491789b8ebf60f50457639aa53eb5fa67c0d9d5c` | Binary GUI descriptor; has ImageButton named JoinTeam |
+
+This report keeps raw resource values separate from interpretation. It does not authorize database or code changes by itself.
+
+## Atelier Join button → RoomKind/Map crosswalk
+
+The file header defines the ten fields as: fdType, button name, MapNum, RoomKind, SubFrameNum, QuickJoinItemMode, ItemMode, RoomMode, TeamMode, Stepping. Its comments define TeamMode 0 as Single and ItemMode 3 as NotCheck. QuickJoinItemMode value 0 is not documented in this file's comment and remains an unknown/sentinel value.
+
+| Button | MapNum | RoomKind | SubFrameNum | QuickJoinItemMode | ItemMode | RoomMode | TeamMode | Stepping |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Join_1 | 5314 | 392 | 1 | 0 | 3 | 392 | 0 | 1 |
+| Join_2 | 5315 | 393 | 1 | 0 | 3 | 393 | 0 | 1 |
+| Join_3 | 80301 | 394 | 1 | 0 | 3 | 394 | 0 | 1 |
+| Join_4 | 80302 | 395 | 1 | 0 | 3 | 395 | 1 | 1 |
+| Join_5 | 5316 | 396 | 1 | 0 | 3 | 396 | 0 | 1 |
+| Join_6 | 5317 | 397 | 1 | 0 | 3 | 397 | 0 | 1 |
+| Join_7 | 5314 | 398 | 1 | 0 | 3 | 398 | 0 | 1 |
+| Join_8 | 5314 | 399 | 1 | 0 | 3 | 399 | 0 | 1 |
+| Join_9 | 5314 | 400 | 1 | 0 | 3 | 400 | 0 | 1 |
+| Join_10 | 5318 | 402 | 1 | 0 | 3 | 402 | 0 | 1 |
+
+**Correction:** the exact source row for Join_4 is TeamMode **0**, not 1. The table above mirrors the raw file; verify any copied transcription against the resource before using it.
+
+The source contains RoomKind 402 as Join_10. It does not contain RoomKind 401 in this Atelier room list. This only establishes this resource's configured buttons; it does not establish global absence of 401 from other Client resources.
+
+## GameRoomUI entry-8 parameters
+
+Entry `"8"` in `eventchannelgameroomui.data` sets:
+
+- `GuiFileName` and `GuiFileNameTeam`: `gui3/2025_Atelier/gameroom/gameroom_2025_Atelier.gui`
+- `RoomTitle`: `เทลส์อาเตลิเยร์`
+- `TeamIndex1`: `148`
+- `SingleTeamCountRoomKind`: `392,393,394,395,396,397,398,399,400`
+
+**Important discrepancy:** RoomKind 402 is present in the Join_10 row above but is omitted from `SingleTeamCountRoomKind`. Do not silently add 402 to the count-list or drop Join_10. Treat lobby join availability and the count-widget subset as distinct resource contracts until the relevant Client consumer proves otherwise.
+
+The Client resource confirms TeamIndex1=148. Existing Type47 Client gate evidence accepts PartyType 148/149, but this file does not assign both values to database teams or prove that both are needed for this personal-score Atelier event.
+
+## Client-side entry condition
+
+`atelier_roomentryinfo.txt` contains the single row:
+
+```
+Join_2,1,0,0
+```
+
+Its Korean header comment defines condition type 1 as running-distance limit and condition mode 0 as allowing entry at/above the configured threshold. The stored threshold is 0. This is a Client-side button check only; the source itself says cross-check with the Server if necessary. Do not infer a server-side enforcement rule from this file.
+
+## Binary GUI descriptor evidence
+
+`2025_atelier_teamjoinbase.gui` is a binary `TRGUIDescFile`, not UTF-8 text. A base64 read and string extraction exposed a named `ImageButton` control `JoinTeam`. This proves the resource contains that control name; it does **not** prove which action callback it registers or that it sends raw220. The other inspected `2025_atelier_teamjoinstart.gui` contains navigation controls and page text, not a demonstrated PartyJoin packet builder.
+
+## Server ownership and current DB dependency
+
+Active emulator source (branch `work/r187237-room-inner-opcode-compat`):
+
+- `AgentServer/AgentServer.Holders/RoomHolder.cs`, blob `e4bfd19c6875dfbee096a67801cfe3415982de3d`: `LoadRoomKindInfo()` fills `RoomKindInfos` from `usp_getRoomKindID` (RoomKindID, GameMode, Channel, PlayMode). It separately loads `RoomKindPlayerNum` from enabled rows in `EssenCompetitionEvent_PlayerCount` (fdRoomKindID, fdMin, fdMax, fdUse).
+- `AgentServer/AgentServer.Packet/GameRoomHandle.cs`, blob `8009e17cf46a08e5e6747ef91cdc8a4a34085035`: QuickJoin uses these lookups. It only applies Red/Blue parity balancing for Channel 46/47. Empty-room auto-create requires a loaded RoomKindInfo and then either Channel 61 or RoomKindID >= 310 with a PlayerCount entry. Map fallback is 1 except hard-coded RoomKind381→5308; otherwise it queries `EssenMapNumByRoomKind`.
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`, blob `c8eeb900b4e4a663d8b8d68f35564376fa188f60`: logical QuickJoin routes to `Handle_RandomEnterRoom`; logical Competition PartyJoin routes separately to `CompetitionEventHandle.Handle_PartyJoin`.
+- `AgentServer/AgentServer.Packet.Send/CompetitionEvent_RoomKindPlaye.cs`, blob `5246dad8de787e4a3c0809056fc118e37ef9045f`: the PlayerCount ACK serializes the enabled `RoomKindPlayerNum` dictionary as RoomKindID/Min/Max rows.
+
+User-supplied live DB output found no `essenroomkindid` or `essencompetitionevent_playercount` rows for 392–402. Therefore the current server cannot resolve those RoomKinds through its existing DB-backed loader, and its empty-room auto-create/PlayerCount response path has no configured data for them. The missing rows are a demonstrated DB integration gap, but their GameMode/Channel/PlayMode/min/max values are **not** known. Do not insert guessed values.
+
+## Raw207 versus raw220 — separate routes
+
+- R188607 opcode table blob `72baf3793eeb60ab2081f0cf73f8970483d88a76`: raw207 → logical `eServer_QUICK_JOIN_REQ` (63); raw220 → logical `eServer_COMPETITION_EVENT_PARTY_JOIN_REQ` (1706).
+- Current ClientConnection dispatch sends QuickJoin to `GameRoomHandle.Handle_RandomEnterRoom`, but sends Competition PartyJoin to `CompetitionEventHandle.Handle_PartyJoin`.
+- The Type47 GUI `RandomJoin` callsite is already traced to raw207. `SelectJoin` is only traced to generic action registration; no raw220 Client builder/body has been proven. Keep this boundary open.
+
+## Implementation status and required proof
+
+**Confirmed:** ten configured RoomKind/Map rows; TeamMode value and ItemMode value as commented; TeamIndex1=148; SingleTeamCountRoomKind list 392–400; RoomKind402 discrepancy; DB-backed Server loader; QuickJoin channel/capacity gating and dispatch separation.
+
+**Not confirmed:** DB GameMode/Channel/PlayMode values; PlayerCount Min/Max/Use; map-table DB rows; precise semantics of QuickJoinItemMode=0 and RoomMode values; whether Join_10 participates in the count widget; raw220 request bytes and the SelectJoin final callback; whether Atelier should use Channel61 or another channel.
+
+No production code, database rows, stored procedures, player-cap values, PartyType or reward rows were changed. No build or live Client test was run.
+
+## Next steps
+
+1. Execute `database/diagnostics/G01_Atelier_RoomKind_Data_Contract_ReadOnly.sql` and return all result sets. In particular, inspect 381–402 as a reference range but do not copy older Channel or cap values into Atelier.
+2. Confirm `EssenMapNumByRoomKind` values for 392–402 against the Client MapNum crosswalk.
+3. Continue only the R188607 Type47 `SelectJoin` callback trace to the actual wire builder. Do not treat JoinTeam control-name discovery as packet evidence.
+4. Keep EventType34 score personal. Do not introduce parity/team scoring, PartyType149 seeds, Team A/B SubParty rows, rewards, or raw1150 mutation until the actual Client and DB contract are proven.
