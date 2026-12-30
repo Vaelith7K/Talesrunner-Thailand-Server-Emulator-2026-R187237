@@ -1883,3 +1883,14 @@ Updated SQL commit: 29610c12daf5ebe43046d3ef867a78e665fc2f5e. Run the current 19
 - Detailed report: reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md.
 - Next: user runs the nine-result historical comparison SQL and returns all results. Review actual provisioned Server rows for historical Event Channel RoomKinds/maps to determine if any exact analogue exists for Atelier. Keep RoomKind creation, PlayerCount and MapInfo DML blocked until proven.
 - No DB mutation, production source change, build, startup or live Client test in this checkpoint.
+
+
+### 2026-12-31 — Server semantics of historical Event Channel fields
+
+Additional source detail added to reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md:
+- TryCreateRoomForQuickJoin requires RoomKindInfo, then treats Channel61 as Event by itself; alternatively RoomKindID>=310 needs enabled PlayerCount.
+- RoomServer GameMode54 takes the default 8-slot/is8Player branch. An enabled PlayerCount row overrides max slots with fdMax and the corresponding MinUser is enforced by CheckReadyPlayerNum.
+- PlayMode2 auto-readies entrants; PlayMode3 does not.
+- Therefore missing PlayerCount rows do not themselves imply a room cannot be made when Channel61 is known, but default capacity/start semantics differ. Atelier still has no proven Channel/PlayMode/GameMode tuple.
+- Missing tblMapInfo does not block setMapNum construction, but the goal-in path dereferences GoalInLimitTime without checking TryGetValue. No playable test should be attempted until MapInfo is populated with proven values.
+Sources: AgentServer GameRoomHandle blob 240fe586a3b9ed3185d6a7a6ccfcb8c1770ad5c54; RoomServer NormalRoom blob a3e46e629477affc297413d4b7042ef5e3fdfeda; AgentServer RoomHolder blob e4bfd19c6875dfbee096a67801cfe3415982de3d.
