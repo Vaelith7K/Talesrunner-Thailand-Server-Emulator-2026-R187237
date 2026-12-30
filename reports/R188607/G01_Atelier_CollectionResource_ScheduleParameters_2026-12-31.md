@@ -188,6 +188,8 @@ The blocked branch of this method contains no send/dispatch of an Event Channel 
 - It resolves the control named by the row string at +`0x50` using `0x1416D6C70`, then invokes that returned object's virtual method at vtable offset +`0x08` with the Boolean.
 - RTTI/vtable cross-check: the vtables for `CGUIControl` (VA `0x141F60B78`), `CGUIImageCtrl` (VA `0x141F62230`), `CGUIButton` (VA `0x141F60410`) and `CGUIImageButton` (VA `0x141F61F88`) all have the same slot +`0x08` target, VA `0x140E6B520`. This makes the slot a common base-control method, not a collection-specific method.
 - Method `0x140E6B520` receives the Boolean in DL and toggles bit `0x02` in the GUI control flags DWORD at object +`0x18`. When the control flag bit `0x100` is set it returns without changing that bit; otherwise it sets or clears bit `0x02` according to the passed Boolean, writes the updated flags and also clears bit `0x04`.
+- Visibility helper `0x1416D9170` follows the control parent pointer at +`0x80` recursively. If a parent returns visible it returns true; when no visible parent is found it returns the local byte at control +`0x5C`. This query does not read flags DWORD bit `0x02`, so bit0x02 is not proven to be the direct visibility value.
+- Generic child traversal/update helper `0x1416D8720` separately checks flags DWORD at +`0x18`: bit `0x40` must be set, bit `0x02` must be set, and bit `0x01` must be clear before it invokes a child vtable method at +`0xD8`. This shows bit0x02 participates in an update/traversal eligibility path, but its exact rendering or interaction meaning is still unnamed.
 - The same Client binary contains a separate visibility query helper at VA `0x1416D9170`. It follows the control parent pointer at +`0x80` recursively; if a parent reports visible it returns true, otherwise it returns the current control's byte at +`0x5C`. The helper does not consult flags DWORD bit `0x02`.
 - Generic child traversal/update helper `0x1416D8720` separately checks flags DWORD at +`0x18`: it requires bit `0x40`, requires bit `0x02`, and rejects bit `0x01` before invoking a child vtable method at +`0xD8`. This proves bit `0x02` participates in a child traversal/update eligibility path, but it does not name the flag's visual semantic.
 - Therefore the date gate definitely updates a common GUI-control flag on the control resolved by `DisableImg`; it is **not proven to be the direct visibility flag**, because the observed visibility query uses byte +`0x5C`. Do not claim the date gate hides or disables the image until a renderer/input path identifies bit `0x02`'s meaning.
@@ -226,7 +228,7 @@ Remaining proof:
 
 - Static Client disassembly and Research resource source inspection only.
 - No source code, Server packet, DB, event activation flag or parameter value was modified for these CollectionType date windows.
-- No Node acceptance test execution, Release build, Server restart or live R188607 Client verification was performed. A committed source-level acceptance guard exists and is included in the manual workflow.
+- Committed Node acceptance guards exist and are included in the manual workflow; neither Node guard has been executed in this session. No Release build, Server restart or live R188607 Client verification was performed.
 
 
 ## 10. Server-side date-gate and request-path cross-check
@@ -310,3 +312,14 @@ The test was committed and added to the manual workflow. It has not yet been exe
 - Common setter VA `0x140E6B520` invoked by the DisableImg control slot `+0x08` changes DWORD bit `0x02` at `+0x18`, not the visibility byte at `+0x5C`.
 - Generic child traversal/update VA `0x1416D8720` tests flags `+0x18` bits `0x40`, `0x02`, and `0x01` before invoking child slot `+0xD8`. This establishes a lifecycle/update gate for bit0x02 but not a named visual meaning.
 - Current proof: `DisableImg` receives date-derived common control flags; the explicit recursive visibility query uses another field. The precise render/input effect of flags bit0x02 remains unresolved. Do not equate it with visibility/hide.
+
+
+## 14. Separate GUI visibility query — direct disassembly follow-up
+
+The SHA-verified R188607 Client was re-opened from `/mnt/data/files/trgame_unpacked(1)_2.exe` and the following functions were disassembled:
+
+- `0x1416D9170`: recursive parent-visibility helper. It follows QWORD parent at object +`0x80`; if parent returns nonzero it returns true; otherwise it returns the object's local byte at +`0x5C`.
+- `0x1416D8720`: generic child traversal/update method. It iterates the child list at +`0x88`..+`0x98`; for a child, it checks flags DWORD at +`0x18` for bit `0x40` set, bit `0x02` set, and bit `0x01` clear before invoking that child's virtual method +`0xD8`.
+- `0x140E6B520`: DisableImg slot setter toggles bit `0x02` in the same flags DWORD +`0x18`, with bit `0x100` as a no-update guard, then clears bit `0x04` after a successful update.
+
+This adds an important negative proof: the explicit recursive visibility query reads +`0x5C`; it is not the bit changed by the DisableImg setter. The current evidence supports describing bit0x02 only as a control flag that participates in a generic child update traversal. A more specific label (hidden, disabled, blocked, or animation-suppressed) requires identifying the downstream +`0xD8` child method/renderer and is still open.
