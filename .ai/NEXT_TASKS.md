@@ -1113,3 +1113,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - **Next:** controlled test account → invoke Atelier PartyJoin once → inspect `UserCompetitionEventPartyInfo` for PartyType148 / SubPartyType0 and baseline personal fdPoint/fdAccPoint → only then test raw1150 with owned ItemNum132400 → verify inventory -1, both personal counters +10,000, and raw1303 status4.
 - Do not claim PartyJoin/ItemPoint runtime success yet. No direct DB connection, Server startup, Node execution, Release build, or Client test was performed by the assistant.
 - Detailed record: `reports/R188607/G01_Atelier_EventType34_Seed_Commit_Verification_2026-12-30.md`.
+
+### G01 post-PartyJoin verification script added (2026-12-30)
+
+- Added read-only `database/diagnostics/G01_Atelier_EventType34_PartyJoin_PostJoin_ReadOnly.sql`. Set `@userNum` to the controlled test account after the Client PartyJoin action; it reports all event-resolved memberships, focused EventType34/PartyType148/SubPartyType0 count, and personal fdPoint/fdAccPoint baseline.
+- Updated `tools/tests/r188607_atelier_server_adapter_acceptance.js` to assert the diagnostic covers EventType34, PartyType148, SubPartyType, and both personal counters.
+- **Next user-side runtime step:** trigger the Atelier PartyJoin action once on the controlled test account, then run the new read-only diagnostic with that account's UserNum and return all three result sets. Do not test raw1150 until membership is exactly one PartyType148/SubPartyType0 row.
+- The SQL diagnostic and acceptance source are committed, but the Node acceptance script has not been executed; no runtime/build/client result is claimed.
