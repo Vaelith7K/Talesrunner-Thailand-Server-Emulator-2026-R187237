@@ -97,3 +97,33 @@ No production code, database rows, stored procedures, player-cap values, PartyTy
 The binary descriptor `gui3/2025_atelier/lobby/2025_atelier_selectmodedlg.gui` (Research main blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`, 19,644 bytes) is a `TRGUIDescFile` titled `2025_Atelier_SelectModeDlg`. Printable control-name extraction shows ten distinct ImageButton names: `Join_1`, `Join_2`, `Join_3`, `Join_4`, `Join_5`, `Join_6`, `Join_7`, `Join_8`, `Join_9`, and `Join_10`, plus corresponding `DisJoin_*` and `InfoBtn*` controls, a global `JoinBtn`, and `RandomInfoBtn` controls. This independently cross-checks that Join_10 is present in the current Atelier selection-dialog descriptor, not only in the text crosswalk.
 
 This is control-name evidence only. The binary descriptor does not expose a proven callback name or outgoing opcode through the string extraction used here. Do not infer that this `JoinBtn` sends raw207, raw220, or that it is the Type47 TeamJoin `SelectJoin` action. Keep map-room selection, random room entry, and team registration as separate pending call paths.
+
+
+## DB snapshot returned by user — 2026-12-31
+
+The latest Navicat result sets establish:
+
+- essenroomkindid has columns fdRoomKind, fdRoomKindName, fdRoomKindID (PK), fdGameMode, fdChannel, fdPlayMode.
+- essencompetitionevent_playercount has fdRoomKindID (PK), fdMin, fdMax, fdUse.
+- EssenMapNumByRoomKind has fdRoomKindID and fdMapNum.
+- In the queried range381–402, only rows381–387 exist. Atelier RoomKinds392–400 and 402 have no rows in either essenroomkindid or PlayerCount.
+- Comparison values: 381–386 are GameMode54 / Channel61 / PlayMode3; 387 is GameMode9 / Channel59 / PlayMode2.
+- PlayerCount values 381..387 are respectively 4/8, 8/8, 8/8, 8/8, 12/12, 8/8, 4/8; every row has fdUse=1.
+- EssenMapNumByRoomKind exists but returns no Atelier rows.
+- Active settings: competitionEventOn=true, useCompetitionEvent=34.
+- Deployed usp_getRoomKindID directly selects RoomKindID, GameMode, Channel, PlayMode from essenroomkindid.
+
+These are DB gap findings, not a seed contract. The 381–386 Event Channel rows are comparison data only; do not copy GameMode54/Channel61/PlayMode3 or their caps onto Atelier without an authoritative source.
+
+## Client Resource / Server DB distinction
+
+Research script/eventchannel/winter2025/atelier_roominfo.txt establishes RoomKinds392–400 and402, their MapNums, TeamMode0 (Single), ItemMode3 and Client fdRoomMode values. eventchannelgameroomui.data entry8 establishes TeamIndex1=148 and SingleTeamCountRoomKind392–400, with 402 omitted. Client fdRoomMode is not Server DB GameMode: Summer2025 resource fdRoomMode318–323 while its database RoomKinds381–386 use GameMode54. Therefore no DB GameMode/Channel/PlayMode values are proven for Atelier.
+
+## Server runtime consequences
+
+- AgentServer and RoomServer RoomHolder loaders consume usp_getRoomKindID for GameMode/Channel/PlayMode and enabled PlayerCount rows for min/max.
+- NormalRoom.setGameMode() uses GameMode to pick default slot/capacity behavior, applies PlayerCount.MaxUser override when present, and sets entrants ready automatically when PlayMode==2. PlayerCount.MinUser participates in start validation.
+- AgentServer TryCreateRoomForQuickJoin() requires RoomKindInfo and classifies Event room creation when Channel==61 OR the RoomKindID is >=310 and has an enabled PlayerCount entry. Thus neither Channel nor PlayerCount can be guessed.
+- RoomServer MapKind lookup uses EssenMapNumByRoomKind; when mapping is absent, existing source logs but continues room creation. This table gap is not the primary blocker; AgentServer has the direct R188607 Atelier MapNum crosswalk.
+
+Next query is database/diagnostics/G01_Atelier_RoomKind_MapInfo_Contract_ReadOnly.sql, which inspects the map-info and room-kind-attribute procedures before any procedure call and returns relevant map-table metadata.
