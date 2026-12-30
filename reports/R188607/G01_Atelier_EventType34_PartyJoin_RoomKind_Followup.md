@@ -195,3 +195,10 @@ Do not change the Server to read or use the WORD until Atelier caller ownership/
 Committed e70059f38a3273624931dd922da4494a5ffdd649 changes only AgentServer/AgentServer.Packet/CompetitionEventHandle.cs. Within Handle_PartyJoin, R188607 now logs PacketReader offset, remaining bytes, up to 16 body bytes as hex, and the first little-endian WORD when available. The diagnostic reads Buffer directly and does not advance PacketReader, consume fields, alter the PartyJoin procedure arguments or mutate state. Other profiles do not enter the block. The WORD remains an opaque value.
 
 No build/test claim: the commit has no GitHub status checks or push workflow run; no dotnet SDK was available in the local environment and github.com could not be resolved for a clone. Static source inspection only. Await next R188607 client capture to establish whether the offset starts at body and what value arrives. Keep production semantics unchanged until the Atelier callback is linked.
+
+
+## Ninth follow-up — exact Atelier raw220 trigger resolved (2026-12-30)
+
+The dedicated report G01_Atelier_TeamJoinStart_Close_Raw220_Trigger_2026-12-30.md resolves the exact trigger. Scenario class CCTREventChannelScenarioWinter2025::_endText creates a one-shot lambda (0x140171260) and stores it in the TeamJoinStart controller's callable wrapper at +0x58 (erased target pointer +0x90). The controller GUI handler 0x14030E5D0 matches the Close control, invokes the callable via target vtable+0x10, then calls cleanup. The lambda emits raw220 with WORD 0 through 0x14070D860. Prev/Next only paginate.
+
+Correction: the earlier statement that +0x90 was a different Close callback was wrong. +0x90 is the type-erased lambda target for the callable wrapper at +0x58; Close is precisely what invokes the _endText lambda. Thus Atelier's TeamJoinStart Close control is now a proven Atelier raw220 sender path. WORD 0 semantics remain unknown; do not treat it as PartyType148, Angel128 or Devil127. The separate TypeSelectDlg/TeamSelectDlg path must still be traced.
