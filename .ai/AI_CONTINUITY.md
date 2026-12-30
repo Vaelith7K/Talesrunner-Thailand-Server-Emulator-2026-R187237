@@ -2037,3 +2037,16 @@ User must back up DB first and run Apply in Navicat. On successful 10-row readba
 - Renderer reads two 64-bit values from singleton `0x14003B050` offsets `+0x9708` and `+0x9710`, then uses Client clock state to derive the formatted values.
 - The setter is now confirmed, but where those state values are populated is still unresolved. The raw2117 parser row vector has not yet been proven to write those values.
 - Next: trace writes/initialization for singleton offsets +0x9708/+0x9710 and follow raw2117's callback wrapper VA `0x141636910`. Do not guess a Schedule ACK field mapping or modify raw350.
+
+
+## CURRENT G01 FRONTIER — 2026-12-31 (NextGameInfo is the direct ScheduleInfo bounds source)
+
+- R188607 raw381 / logical546 Client parser 0x14079D9D0 reads result first; result=0 enters success parser 0x140762200. Nonzero result bypasses timestamp writes.
+- Success parser writes Int64 timestamps to singleton +0x9708/+0x9710. These are the exact values consumed by Atelier ScheduleInfo renderer 0x140170140. Thus raw381, not raw317 SmartChannelSchedule and not raw2117 SeasonChannelSchedule row list, is the direct source of the time bounds.
+- Server had an existing `CompetitionEvent_NextGameInfo` packet class but no R188607 LoginProcess send. Its old constructor begins with result=1 and is not a valid success payload for this parser.
+- Added a second constructor that emits parser-aligned success body with empty ancillary lists and supplied timestamps; old constructor left unchanged. LoginProcess pushes it only under R188607 profile guard after SendAlreadyJoinedAtLogin.
+- Time window now encoded as 04:00:00.000–04:59:59.999 local; after today's end it rolls forward one day. `Utility.ConvertToTimestamp` produces local-epoch milliseconds and normalizes the Gregorian year.
+- New source guard: `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js`. GitHub readback assertions passed 25/25; actual Node execution/build/live Client test remain pending.
+- Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+- **Still pending:** Release build; live raw381 body and GUI validation; the separate close-state `04:59 - 05:00` behavior has not been implemented or proven.
+
