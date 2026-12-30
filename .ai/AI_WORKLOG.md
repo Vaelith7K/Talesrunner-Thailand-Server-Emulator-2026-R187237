@@ -6855,3 +6855,19 @@ Run Release build, then test the four boundaries: before 04:00, 04:00–04:58, 0
 - Verified the existing AgentServer.csproj explicitly compiles `AgentServer.Holders\LoginTrafficActor.cs`; no project item is needed.
 - Expanded the acceptance test to assert the actor's namespace. After correction, GitHub readback assertions passed 31/31.
 - The C# project has still not been compiled; this is source-level structural validation only.
+
+
+## AUTHORITATIVE CORRECTION — R188607 raw381 has NO result/status preamble (verified against supplied Client EXE)
+
+- Re-materialized the exact R188607 executable `trgame_unpacked(1).exe` from Library and rechecked SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Dispatcher raw381 case VA `0x1406E3E6B` calls wrapper `0x14079D9D0`. The wrapper does `lea rcx,[singleton+0x9700]`, calls parser `0x140762200` directly with the packet reader, then invokes listener vtable offset `+0x2150` with the parsed structure. There is **no** result/status header on this path.
+- The parser at `0x140762200` consumes: Int32 header1, Int32 header2, Int32 recordCount; if count>0 each record is Int32 + Int32 + byte + byte + byte (= **11 bytes**); then Int64 start at destination +0x08, Int64 end at +0x10, length-prefixed string +0x18, Int32 +0x38, length-prefixed string +0x40, byte +0x50, nested parser +0x60. Nested parser `0x140761820` reads an Int32 count and accepts zero.
+- The function `0x14079DA40` that starts by reading Int32/UInt16/byte/byte belongs to the **next dispatcher case**, not raw381. Prior notes describing it as raw381's result/status parser were incorrect and are superseded by this correction.
+- Corrected `CompetitionEvent_NextGameInfo.cs`: removed the erroneous 8-byte result/status preamble. The R188607 body now begins exactly with three Int32 values (header1=0, header2=0, count=0), followed by the two timestamps and remaining fields. The legacy one-argument constructor is unchanged.
+- Updated `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` to require the direct-parser field order, exactly three Int32 values before the timestamps, and no short/byte status preamble.
+- Native ScheduleInfo updater `0x140170140` reads the same singleton +0x9708/+0x9710 bounds. It accepts equality at start and end; it returns to placeholder only when current time is strictly greater than end. Therefore the already-implemented Daily (04:00:00.000–04:59:59.999) and Closing (04:59:00.000–05:00:00.000) intervals remain aligned with the recovered Client comparisons.
+- Current R188607 closing-minute implementation remains in scope: login helper selects Daily or Closing, and one-second Quartz actor broadcasts Closing once per local date to already logged-in R188607 clients. This broadcast is not yet gated by a proven DB event activation flag.
+
+**Verification limits:** source-level readback only. Do not claim Node execution, C# Release build, server restart, actual raw381 capture or live Client verification. Exact correction is recorded in `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+
+**Next action:** verify current branch readback, then do the Release build and controlled boundary tests at 03:59, 04:00, 04:58, 04:59, exactly 05:00, and just after 05:00. For packet validation, decode three leading Int32 values (not status bytes), then both Int64 timestamp bounds.
