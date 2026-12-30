@@ -45,21 +45,16 @@ Observed parameter values:
 - Schedule_End: `2027-09-13 06:00:00`
 - DisMent: empty string
 
-## 3. Date/time format and semantic boundary
+## 3. Date/time format and semantic boundary — superseded by §9 native trace
 
-What is directly established:
-- Both resources carry strings in the visible format `yyyy-MM-dd HH:mm:ss`.
-- The two windows have different start and end values and belong to different CollectionType IDs.
-- The resources are Client-side EventChannel/Winter2025 Atelier data, not values read from the Server DB in the inspected source.
+The resource rows use `yyyy-MM-dd HH:mm:ss`. The Client parser, timezone conversion and strict comparison operators are now traced in §9:
+- values become Client-local millisecond timestamps on the Client's UTC+07:00 offset domain in the supplied binary;
+- tab access is enabled only when `now > Schedule_Start && now < Schedule_End`;
+- equality at either endpoint is outside the allowed interval;
+- `ClientScheduleOpen_Test` is a nonzero override that bypasses the date-bound restriction;
+- the gate changes UI tab/disabled-control state and routes `DisMent` through the message helper; no Server-side date enforcement is proven by this path.
 
-What remains unknown:
-- The timezone/clock domain used when these strings are parsed and compared.
-- Whether the end comparison is inclusive, exclusive or normalized to a day boundary.
-- Whether `Schedule_Start/End` directly disables the named tab or feeds a broader feature-state object.
-- Whether an out-of-range state affects only UI visibility, also suppresses Client requests, or is rechecked by the Server.
-- Whether the empty `DisMent` field is a sentinel or simply an empty disabled-message value.
-
-Do not silently interpret the time values as Thailand local time, UTC, or inclusive/exclusive bounds until the relevant Client parser/comparison is traced.
+The old unknowns listed in this section are therefore resolved to the extent described in §9. What the Boolean setter at the object vtable slot +0x08 does visually (visibility, enabled state, or another control state) remains unproven; see §9.5.
 
 ## 4. Relationship to the Atelier ScheduleInfo raw381 window
 
@@ -107,17 +102,127 @@ Do not change the literal values until these semantics and the user's desired te
 This is a Client-resource parameter report. The separate ScheduleInfo daily/closing parameter report is `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`.
 
 
-## 8. Native Client metadata candidate
+## 8. Earlier metadata-string candidate — superseded by §9
 
-The SHA-verified Client binary contains the following adjacent strings in its resource/type metadata region:
-- `ClientScheduleOpen_Test` at VA `0x141CE3DC8`.
-- `CTREventChannelCollection` at VA `0x141CE3E28`.
-- `CTREventChannelCollection_MultiUI` at VA `0x141CE3E70`.
-- `Schedule_End` at VA `0x141CE3EE8`.
-- `Schedule_Start` at VA `0x141CE3EF8`.
-- `DisableImg` at VA `0x141CE3F08`.
-- `TabBtnName` at VA `0x141CE3F18`.
+The initial string-VA notes in this section used raw file offsets as though they were RVAs and therefore were low by `0xC00`. They are preserved here as history only and must not be used as live addresses.
 
-The proximity is consistent with a Client-side collection panel/resource schema and a schedule-open-test candidate. However, no function/callsite has yet been proven to invoke `ClientScheduleOpen_Test`, parse those date strings or use their comparison result. Treat this as a **candidate metadata label**, not confirmation of a callable native function or end-boundary semantics.
+The corrected actual VAs in the SHA-verified Client binary are:
+- `ClientScheduleOpen_Test`: `0x141CE49C8`
+- `CTREventChannelCollection`: `0x141CE4A28`
+- `CTREventChannelCollection_MultiUI`: `0x141CE4A70`
+- `DisMent`: `0x141CE4A98`
+- `Schedule_End`: `0x141CE4AE8`
+- `Schedule_Start`: `0x141CE4AF8`
+- `DisableImg`: `0x141CE4B08`
+- `TabBtnName`: `0x141CE4B18`
 
-Next exact target: trace the constructor/loader for `CTREventChannelCollection` and its multi-UI type; identify where `TabData` row members `Schedule_Start`, `Schedule_End`, and `DisableImg` are deserialized and where `ClientScheduleOpen_Test` is dispatched. The two CollectionType date windows remain Client-resource-only evidence until this path is complete.
+Section §9 supersedes the former candidate-only conclusion: the native row parser, date conversion helper, strict comparison and GUI-control consumers are now traced. The actual unresolved details are listed there.
+
+
+## 9. Native Client resource loader and date-gate consumer — confirmed from binary
+
+### 9.1 Correct executable and address basis
+
+- Client: `trgame_unpacked(1).exe`, size 50,590,720 bytes, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, ImageBase `0x140000000`.
+- The strings are in the mapped `.rdata` section. Correct VAs in §8 were recomputed using the section's VMA/raw-file mapping; do not use the old addresses that treated file offsets as RVAs.
+
+### 9.2 Parser and row layout
+
+Native row parser: VA `0x140201050`.
+
+It deserializes a collection TabData row from the script/resource JSON-like node. The following property names are looked up and stored:
+- `Index` → row field at object/node offset +`0x28` (integer).
+- `TabBtnName` → string at +`0x30`.
+- `DisableImg` → string at +`0x50`.
+- `Schedule_Start` → parsed timestamp QWORD at +`0x70`.
+- `Schedule_End` → parsed timestamp QWORD at +`0x78`.
+- `CollectionType` → integer at +`0x80`.
+- `DisMent` → string at +`0x88`.
+
+Date property callsites:
+- `Schedule_Start` property lookup at `0x140201560`; parse helper `0x14012BC20` called at `0x14020158B`; result stored at row +`0x70`.
+- `Schedule_End` property lookup at `0x1402015D5`; parse helper `0x14012BC20` called at `0x140201600`; result stored at row +`0x78`.
+- `DisableImg` property lookup around `0x1402014FD`.
+- `TabBtnName` property lookup around `0x1402014C0`.
+- `CollectionType` is stored at +`0x80`; `DisMent` at +`0x88`.
+
+The native collection object's vtable is at VA `0x141CD9F70`; its +`0xF8` slot points to parser `0x140201050`. The alternate MultiUI parser slot +`0x100` points to `0x1402019A0`. The main collection construction path calls the parser through the type object's virtual slot; this is not just a set of unused adjacent metadata labels.
+
+### 9.3 Date parser, units and Client clock domain
+
+- Parse helper: VA `0x14012BC20`.
+- It forwards the date string and the Client's global timezone offset at VA `0x1428E36B4` to conversion helper `0x141939F00`.
+- `0x141939F00` validates and converts the date/time fields, calls `SystemTimeToFileTime`, subtracts the Windows FILETIME epoch base at global VA `0x1428E36D8`, converts 100-nanosecond ticks to milliseconds, then subtracts the supplied timezone offset.
+- The Client binary's initial global timezone offset at VA `0x1428E36B4` is `25,200,000 ms` = 7 hours (UTC+07:00). A runtime override of this global has not been observed; treat UTC+7 as the binary's initial value, not proof of the deployed runtime after every configuration stage.
+- Parsed values are stored as Unix-epoch millisecond QWORDs. The gate's current timestamp comes from Client clock helper `0x140ECD820`, which returns the adjusted Client clock value used in the comparisons.
+- Therefore these two resource date windows are compared in the Client's UTC+07:00-adjusted millisecond domain in this binary. This is independent from raw381's ScheduleInfo interval fields, even though both happen to use timestamp QWORDs.
+
+### 9.4 Strict tab-access gate and ClientScheduleOpen_Test override
+
+Native gate method: VA `0x1401FF210` (collection vtable slot +`0xC0`).
+
+It:
+1. Receives the target tab Index and finds the matching TabData row in the collection's map at object +`0x2720`.
+2. Gets the current Client adjusted time from `0x140ECD820`.
+3. Reads the `ClientScheduleOpen_Test` setting through the Client setting helper at `0x14007F050`.
+4. Compares current time with the selected row:
+   - `now <= Start` takes the out-of-window branch.
+   - Otherwise it checks `now < End`.
+   - Thus the ordinary enabled condition is **`now > Start && now < End`**.
+   - Exact equality at either endpoint is outside the allowed interval.
+5. When within range, or when the override is nonzero, it invokes the collection object's vtable +`0xD8` refresh method (`0x1401FFB30`), updates current Index at object +`0x2740`, selection state at +`0x2744`, and current CollectionType at +`0x2748`.
+6. If out of range and the override is zero, it routes the row's `DisMent` string through the message/notification helper path and returns without selecting the tab.
+
+`ClientScheduleOpen_Test` is an actual setting key used by this native gate, not merely a type label. A nonzero value bypasses the date restriction. The setting getter is called with a zero fallback argument at the observed callsites; the effective runtime setting value is not known and must not be assumed to be enabled or disabled.
+
+The blocked branch of this method contains no send/dispatch of an Event Channel packet. This proves the local tab-selection action is blocked and a message helper is called; it does **not** prove a universal Server-side authorization rule or that every other Client path suppresses the corresponding Server request.
+
+### 9.5 TabBtnName, DisableImg and DisMent are separate consumers
+
+**TabBtnName — selected-state control**
+- The gate's successful selection path later traverses the TabData collection and resolves the control named by the row's string at +`0x30` via name resolver `0x1416D6C70`.
+- It compares the row Index at +`0x28` with current Index at collection object +`0x2740` and passes the resulting Boolean to helper `0x1416D4610`.
+- This proves `TabBtnName` identifies the tab control whose selected state is updated. It is not the disabled-state image or a schedule field.
+
+**DisableImg — date-dependent disabled-state control**
+- Refresh method: VA `0x1401FFB30` (collection vtable slot +`0xD8`).
+- For each row it repeats the strict time check against +`0x70`/+ `0x78`, and checks `ClientScheduleOpen_Test`.
+- It sets a Boolean to 1 when the row is outside its interval and the test override is zero; otherwise it sets the Boolean to 0.
+- It resolves the control named by the row string at +`0x50` using `0x1416D6C70`, then invokes that returned object's virtual method at vtable offset +`0x08` with the Boolean.
+- The fact that the Boolean is passed is proven. The exact semantic of that object's slot +`0x08` (visibility, enabled state, or another GUI control-state setter) has not yet been identified. Do not claim a particular visual effect beyond a date-dependent Boolean state update to the `DisableImg`-named control.
+
+**DisMent — blocked-selection message parameter**
+- Only the out-of-range path shown in `0x1401FF210` passes the row string at +`0x88` into helper `0x1400CA740`.
+- That helper obtains the message/notification manager through `0x14136D640`, formats the row-provided value through `0x140029EA0`, and forwards the formatted content into `0x14136D6B0`.
+- A nearby format string is `{:X}_{}`. The path is a message/notification dispatch helper. The final presentation surface (popup, toast, inline warning, etc.) has not been followed to its final UI control, so do not label it as a specific popup.
+- In both supplied CollectionType175/187 resource rows, `DisMent` is empty.
+
+### 9.6 Resource-window behavior at supplied values
+
+At the supplied binary and resource revisions:
+
+| CollectionType | Schedule_Start | Schedule_End | Access rule |
+|---|---|---|---|
+| 175 | 2025-12-09 00:00:00 | 2027-06-11 05:00:00 | now strictly greater than start and strictly less than end |
+| 187 | 2023-06-01 00:00:00 | 2027-09-13 06:00:00 | now strictly greater than start and strictly less than end |
+
+These windows are read from the Client resource and enforced by the Client UI tab-selection logic. No Server DB table/procedure or Server gate has been proved for these two fields in this pass. No Server/DB values were changed.
+
+### 9.7 Relationship to raw381 ScheduleInfo and remaining work
+
+These resource fields do not write raw381's singleton ScheduleInfo manager offsets +`0x9708/+0x9710`. Their parser writes each TabData row's own +`0x70/+0x78` fields, which are read by collection tab methods +`0xC0` and +`0xD8`. The independent raw381 ScheduleInfo window remains documented in:
+- `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`
+- `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`
+
+Remaining proof:
+1. Identify the exact method semantics of the returned `DisableImg` control vtable slot +`0x08`.
+2. Trace `DisMent` through the last message manager layer to the final user-visible UI element, if required.
+3. Confirm the runtime `ClientScheduleOpen_Test` value in the user's deployed Client config; the binary proves the nonzero override but not the live setting.
+4. Verify whether Server data/claims are separately guarded by a corresponding authoritative date check. The native UI gate alone does not prove Server authorization.
+5. Test both CollectionType175 and 187 at immediately-before, exact-start, inside-window, exact-end and immediately-after boundaries with the real Client. No such live test was performed in this session.
+
+### 9.8 Verification boundary
+
+- Static Client disassembly and Research resource source inspection only.
+- No source code, Server packet, DB, event activation flag or parameter value was modified for these CollectionType date windows.
+- No committed Node test, Release build, Server restart or live R188607 Client verification was performed.
