@@ -6622,3 +6622,14 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Immediate empty-room blocker remains missing essenroomkindid rows for RoomKinds392–400/402. PlayerCount and Atelier tblMapInfo rows remain absent. No safe GameMode/Channel/PlayMode, Min/Max/Use or map-rule values are established.
 - Updated focused report, continuity and next-task checklist. No DB writes, C# edits, build, Server startup or live Client test were performed.
 - Next: identify an authoritative source for target RoomKind metadata and PlayerCount; do not infer from Client fdRoomMode, MapOption fdNum/GameMode/Min/Max, or scoring tables. Keep create paths fail-closed.
+
+
+### 2026-12-31 — Atelier entry guards and map-support source review
+
+- Re-inspected the active Server callsites for RoomKind creation and entry. NormalRoom.EnterRoomCheck covers session/password, running-game state, competition team capacity, room capacity, kick cooldown, GM/admin presence, Assault AttackPoint, duplicate accounts and GuildMatch conditions. It does not read running-distance or EXP conditions from EssenRoomKindEntryCondition / EssenRoomKindLevelLimit / EssenRoomKindNotUseCharacter.
+- Reconfirmed RoomKindInfo is loaded only from usp_getRoomKindID, while enabled PlayerCount is queried separately. MapInfo is loaded from usp_getMapInfo; RoomServer also loads EssenMapNumByRoomKind and EssenRunlympicMap. Missing Atelier MapInfo still risks a null dereference at NormalRoom.GoalIn.
+- Inspected additional Client Research main files. The not-use-character lists, start-item list, Team League room-kind reward list, guild room-kind data, and Collection Renewal map settings contain no target Atelier RoomKinds/MapNums. The assist-item eligibility list includes 392–400, 401 and 402, but this is not a Server RoomKindInfo source; do not add 401 to Atelier.
+- The Atelier roomentryinfo resource contains only Join_2,1,0,0. Its comments identify condition kind1 as running distance, mode0 as accepting a value at/above threshold and the script as Client-side only. Unit and zero sentinel semantics remain unknown. Created the separate parameter report reports/R188607/G01_Atelier_RoomEntryCondition_Parameters_2026-12-31.md.
+- Added database/diagnostics/G01_Atelier_Entry_Guards_And_Map_Support_ReadOnly.sql with 18 SELECT-only result sets covering additional guard and map-support tables. Created reports/R188607/G01_Atelier_Entry_Guards_And_Map_Support_Source_2026-12-31.md.
+- Next: user runs all 18 result sets in Navicat. Returned auxiliary data must be checked against actual active Server consumer callsites; it cannot replace the required Server RoomKindInfo, PlayerCount or tblMapInfo fields.
+- No DB write, production C# change, build, startup or live Client test occurred.
