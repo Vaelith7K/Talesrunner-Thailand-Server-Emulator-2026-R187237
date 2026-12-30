@@ -6286,3 +6286,13 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 
 - Decoded binary Research GUI descriptor `gui3/2025_atelier/lobby/2025_atelier_selectmodedlg.gui` (blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`). It is a TRGUIDescFile titled 2025_Atelier_SelectModeDlg and contains ImageButton controls Join_1 through Join_10, DisJoin controls, InfoBtn controls, a global JoinBtn and RandomInfoBtn. This independently confirms RoomKind402/Join_10 is present in the visible map-selection dialog.
 - The descriptor extraction provides control names and image resources, not callback binding or outgoing opcode. It does not prove JoinBtn is raw207, raw220 or the Type47 SelectJoin action. Kept these paths separate; no packet schema inferred. Updated parameter report, G01 follow-up and continuity. No code/DB changes, build or live test.
+
+
+### 2026-12-30 — Hash-verified Atelier numbered Join packet trace and SelectJoin correction
+
+- Verified R188607 executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Exact dispatcher at `0x140D4F630`: prefix `Join_` at `0x140D4F76F` resolves selected row through `0x140D51ED0`, then calls common raw207 builder `0x140739F50` at `0x140D4FB31`.
+- Builder writes opcode 207 and packet body RoomKindID LE32, byte 2, resource row+0x3C byte, mapped type byte from row+0x30 (0=>4, 1=>5, 2=>6, 3=>3; default4), MapNum LE32, final LE32 return from helper `0x140D530A0` (meaning unknown). Server Handle_RandomEnterRoom reads RoomKindID, skips three bytes, then reads MapNum and trailing int32: parser positions align.
+- RandomJoin_ at `0x140D4FCEA` calls `0x140D50740` then same builder. TeamJoin_ at `0x140D4FB59` and GroupJoin_ at `0x140D4FEBB` build action/state callbacks; no direct raw207 builder call found inside either branch.
+- Correction: VA `0x140D51AA2` loads literal `RandomJoin_{}`; previous claim that it was SelectJoin is withdrawn. A bounded string scan found no literal `SelectJoin`. Generic mapper `0x1405CE050` returns 220 for internal kind12, but two direct callers are not proven G01 Atelier actions; treat as lead only.
+- Captures protocol_dump.tsv (7,506 rows) and protocol_dump(1).tsv (322 rows) cover login/prelogin only and contain no raw207/220; loopback pcap is ACK-only. No claim of absence from all sessions.
+- Added `reports/R188607/G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md`, corrected the Feature Request Matrix stale address claim, and updated the crosswalk/continuity/active queue. No production C# or DB changes, no build/live Client test.
