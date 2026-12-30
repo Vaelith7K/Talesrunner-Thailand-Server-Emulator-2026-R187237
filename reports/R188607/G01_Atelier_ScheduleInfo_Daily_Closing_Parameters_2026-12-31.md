@@ -158,3 +158,13 @@ Capture raw381 and decode the first three Int32 values, both Int64 timestamps, l
 ---
 
 This file is the detailed parameter record for the Atelier ScheduleInfo UI window. The general protocol/wire trace remains in `G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+
+
+## 9. Separate Atelier Collection resource date windows
+
+The resource audit found two additional, distinct Client-side panel schedules:
+- CollectionType175 in `script/eventchannel/winter2025/atelier_collection_category.data`: `2025-12-09 00:00:00` to `2027-06-11 05:00:00`.
+- CollectionType187 in `script/eventchannel/winter2025/atelier_myateliercollectiondata.data`: `2023-06-01 00:00:00` to `2027-09-13 06:00:00`.
+
+These are not the raw381 daily/closing values described in this report. Their parser, timezone and comparison semantics remain unproven, and no evidence shows they write the ScheduleInfo manager bounds at +0x9708/+0x9710. See the separate resource parameter report:
+`reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`.
