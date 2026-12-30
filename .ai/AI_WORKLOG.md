@@ -6847,3 +6847,11 @@ Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-1
 
 ### Next
 Run Release build, then test the four boundaries: before 04:00, 04:00–04:58, 04:59, and after 05:00. Confirm raw381 timestamps, actor log count and ScheduleInfo text at each phase.
+
+
+### Namespace compile-boundary correction
+- During the source review, caught that the new actor had initially been appended after the original namespace-closing brace.
+- Fixed it by wrapping `R188607ScheduleInfoActor` in a second `namespace AgentServer.Holders` block inside the existing file.
+- Verified the existing AgentServer.csproj explicitly compiles `AgentServer.Holders\LoginTrafficActor.cs`; no project item is needed.
+- Expanded the acceptance test to assert the actor's namespace. After correction, GitHub readback assertions passed 31/31.
+- The C# project has still not been compiled; this is source-level structural validation only.
