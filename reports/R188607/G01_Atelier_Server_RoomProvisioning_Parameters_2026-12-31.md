@@ -110,3 +110,31 @@ Source: user's Results 6–9.
 **Do not insert or copy values solely from this report.** Next, obtain the exact live `SHOW CREATE TABLE essenroomkindid` output to prepare a guarded, reversible RoomKindInfo-only test. PlayerCount and MapInfo need separate evidence. Missing MapInfo remains a goal-in safety risk; do not start or complete a race until MapInfo rules/timing are supplied and verified.
 
 No DB mutation, production source change, build, startup or live Client test occurred in this checkpoint.
+
+
+## 7. Exact live essenroomkindid schema and controlled-test candidate (2026-12-31)
+
+User supplied the exact live MariaDB DDL and column/index results:
+```sql
+CREATE TABLE `essenroomkindid` (
+  `fdRoomKind` varchar(100) DEFAULT NULL,
+  `fdRoomKindName` varchar(50) DEFAULT NULL,
+  `fdRoomKindID` int(11) NOT NULL,
+  `fdGameMode` smallint(6) NOT NULL,
+  `fdChannel` tinyint(4) NOT NULL,
+  `fdPlayMode` int(11) DEFAULT NULL,
+  PRIMARY KEY (`fdRoomKindID`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC;
+```
+Only the primary key on `fdRoomKindID` was returned. `fdRoomKind`, `fdRoomKindName`, and `fdPlayMode` permit NULL; GameMode and Channel are NOT NULL.
+
+The active AgentServer and RoomServer RoomHolder loaders map only RoomKindID/GameMode/Channel/PlayMode from `usp_getRoomKindID`. The two nullable string columns are not consumed by those loaders. The test leaves both NULL to avoid inventing an enum symbol or display name. PlayMode is explicitly 3 (not NULL).
+
+**Controlled test candidate for all ten target IDs 392–400/402:** GameMode54, Channel61, PlayMode3. The 54/61 pair is supported by every populated Event Channel Server RoomKind row returned for 2022–2025. PlayMode3 is supported by the newer 2024–2025 rows341–386. These are historical-family inferences for testing, not direct Atelier target records.
+
+Apply script: `database/diagnostics/G01_Atelier_RoomKindInfo_Apply_Test.sql`.  
+Rollback script: `database/diagnostics/G01_Atelier_RoomKindInfo_Rollback_Test.sql`.
+
+The apply script inserts all ten or zero: it refuses to insert if any target ID already exists or if a trigger is attached to `essenroomkindid`. A dedicated rollback ledger records the batch only after all ten rows insert. Rollback removes only ledger-recorded rows still matching the exact tuple and NULL names. Both AgentServer and RoomServer must restart to reload the startup caches.
+
+**Test boundary:** validate empty-room QuickJoin creation/room entry only. With no PlayerCount rows, GameMode54 uses the eight-slot default and no PlayerCount minimum gate is loaded. PlayMode3 does not auto-ready. MapOption 12/12 for map5315 is not a PlayerCount contract. All seven Atelier MapInfo rows remain missing, so do not start, finish or GoalIn a race.
