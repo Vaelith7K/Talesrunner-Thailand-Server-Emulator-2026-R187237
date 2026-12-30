@@ -246,3 +246,10 @@ The active Server branch already offers a raw-wire send seam:
 - `SendAsyncRaw` does not call the usual `ProtocolDump.Tx` hook, so a production handler must log request/result/response explicitly.
 
 No packet serializer or response send was added in this checkpoint. It remains blocked on the transaction/data checks below.
+
+
+## 16. C# transaction connection boundary
+
+The shared `MySqlCommandHelper` opens a fresh `MySqlConnection` in its constructor and exposes parameter/execute/read methods but no way to attach a caller-owned `MySqlTransaction`. Do not use one or more independent helper instances for a combined raw1150 operation: they cannot share a caller's transaction.
+
+The existing Server code already uses direct `MySqlConnection` and `MySqlCommand` for event-scoped lookups. A future handler may own one direct connection plus `MySqlTransaction`, then set that same transaction on every command and call the verified transaction-neutral `usp_competitionEvent_addPoint` using that connection. The stored procedure must remain free of `START TRANSACTION`/`COMMIT`; the C# wrapper is the sole transaction owner. Any failure to find the locked inventory/membership rows or to observe the exact before/after score deltas must roll back and withhold raw1303 status4.

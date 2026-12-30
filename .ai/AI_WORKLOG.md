@@ -6219,3 +6219,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Confirmed the request interception currently stays before shared logical dispatch, and the handler itself remains capture-only. The new 13-byte raw1303 serializer and production ACK are intentionally not added until DB atomicity and status values are closed.
 - Extended the cleanup read-only SQL with Collection table engines/keys, membership/score row keys, active event flags, EventType34 148/149 definitions and event-scoped user memberships. Updated focused reports, task board, continuity and static guard.
 - No local acceptance run, build, AgentServer startup, raw packet capture, live DB write or live Client test was performed. Next: obtain the follow-up SQL output; then implement the single outer DB transaction using only transaction-neutral calls/direct DML, preserving applicable Collection cleanup, and wire a raw1303 status4 ACK only after commit.
+
+
+### 2026-12-30 — C# DB helper transaction ownership audited
+
+- Read the full `AgentServer.Database.MySqlCommandHelper`: its constructor creates and opens a private `MySqlConnection(Conf.Connstr)`; it has no transaction-injection constructor/property and no `MySqlTransaction` usage. It cannot share one outer transaction across inventory and score commands.
+- Existing `CompetitionEventHandle` event-scoped DB queries already use direct `MySqlConnection`/`MySqlCommand`, which is the right foundation for a future raw1150 transaction owner.
+- Planned safe shape: one direct connection + one transaction; row-lock and validate membership/Inventory; direct Inventory decrement plus exact legacy Collection cleanup if present; call the transaction-neutral AddPoint stored procedure on the same connection/transaction; verify the expected fdPoint/fdAccPoint deltas; commit; then send raw1303 status4 through the raw-wire sender. Roll back and send no success response if any check fails.
+- Added the helper constraint to the reports and a source-level acceptance assertion. No production handler, serializer, SQL migration or DB data was changed. No build or test execution is claimed.

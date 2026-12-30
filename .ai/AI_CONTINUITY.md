@@ -1504,3 +1504,8 @@ The active R188607 Server receive path intercepts raw1150 before the shared logi
 `ClientConnection.SendAsync(NetPacket)` applies profile TX resolution. `SendAsyncRaw(NetPacket)` calls `EncryptPacket(payload, false)`, bypassing outer TX translation while preserving the common framing/encryption path. Thus the eventual raw1303 ACK should be a dedicated R188607 raw packet sent through `SendAsyncRaw`, not a synthetic enum value/global mapping. This seam skips normal `ProtocolDump.Tx`, so the future ItemPoint handler needs its own explicit request/result/response log.
 
 The new follow-up READ-ONLY SQL also inspects Collection table engines/keys, score membership keys, active event settings, EventType34 PartyType 148/149 definitions and event-scoped membership. No sender, serializer, handler, SQL mutation or DB write has been implemented.
+
+
+## 2026-12-30 G01 — C# transaction owner boundary
+
+The shared `MySqlCommandHelper` always creates/opens its own connection and has no transaction-injection API. It must not be used for separate pieces of an atomic raw1150 operation. The future handler should own one direct `MySqlConnection` and `MySqlTransaction`, bind all commands and the transaction-neutral AddPoint call to that same transaction, validate before/after deltas, then commit before emitting raw1303. No production code has been changed.

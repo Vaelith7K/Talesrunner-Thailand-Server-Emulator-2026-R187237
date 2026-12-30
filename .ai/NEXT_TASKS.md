@@ -922,3 +922,9 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Client raw1303 body is 3 Int32 + status byte. Status4 is required for EventType34 point pair updates. Do not add synthetic legacy enum/TX entries.
 - Extended `G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql` to inspect Collection table engines/keys, score table lock keys, active event settings, EventType34 definitions and event-scoped 148/149 membership.
 - **Next:** execute that READ-ONLY follow-up; once the relevant tables and membership are proven, prepare an atomic transaction that reproduces applicable Collection cleanup and calls transaction-neutral personal AddPoint. Keep raw1150 capture-only until one Potion owner row and runtime response are verified.
+
+
+### 2026-12-30 — Raw1150 C# transaction owner requirement
+
+- `AgentServer.Database.MySqlCommandHelper` creates/opens its own connection and does not expose a `MySqlTransaction` binding. It cannot be used to sequence the inventory debit, Collection cleanup and personal AddPoint in one caller-owned transaction.
+- The R188607 event handler already uses direct `MySqlConnection` / `MySqlCommand` for scoped DB reads. A future raw1150 handler should own one direct connection+transaction and bind every command (including `CALL usp_competitionEvent_addPoint`) to it. Keep AddPoint transaction-neutral; the wrapper owns commit/rollback and verifies the exact score deltas before sending raw1303 status4.

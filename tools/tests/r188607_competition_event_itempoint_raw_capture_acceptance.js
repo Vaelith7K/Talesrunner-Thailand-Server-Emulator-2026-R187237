@@ -16,6 +16,7 @@ const partyUserAck = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_
 const partyUserRow = read('AgentServer/AgentServer.Packet.Send/CompetitionPartyUserInfo.cs');
 const itemHandle = read('AgentServer/AgentServer.Packet/ItemHandle.cs');
 const serverOpcodes = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs');
+const mySqlCommandHelper = read('AgentServer/AgentServer.Database/MySqlCommandHelper.cs');
 
 const pairReport = read('reports/R188607/G01_Atelier_ItemPoint_Startup_Load_and_First_Runtime_Use_2026-12-30.md');
 const inventoryDiagnostic = read('database/diagnostics/G01_Atelier_ItemPoint_InventoryConsume_ReadOnly.sql');
@@ -51,6 +52,9 @@ ok(connection.includes('public bool SendAsyncRaw(NetPacket packet)') && connecti
    'Server has a raw-wire send path that bypasses the profile TX map while retaining common packet encryption/framing');
 ok(!serverOpcodes.includes('eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK'),
    'raw1303 ItemPoint ACK is not added as a synthetic legacy Opcodes enum member');
+ok(mySqlCommandHelper.includes('connection = new MySqlConnection(Conf.Connstr);') && mySqlCommandHelper.includes('connection.Open();') && !mySqlCommandHelper.includes('MySqlTransaction'),
+   'shared MySqlCommandHelper owns a fresh connection and cannot join the caller-owned raw1150 transaction');
+
 
 const route = connection.indexOf('CompetitionEventItemPointR188607Handle.Handles(wire)');
 const logicalSwitch = connection.indexOf('switch ((Opcodes)num)');

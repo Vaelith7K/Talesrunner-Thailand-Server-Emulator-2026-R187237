@@ -489,3 +489,10 @@ Source review of the active R188607 Server branch confirms:
 - Client-side raw1303 body shape is already established as three Int32 fields followed by one status byte. Status 4 is the branch that updates the active `useCompetitionEvent` pair (EventType 34), with DWORD0/DWORD1 as separate personal point/accPoint deltas and DWORD2 passed to raw542 as the one-item refresh selector. The exact echo relation between the initiating raw1150 ItemNum and DWORD2 remains unproven, though the selected Potion ItemNum is the strongest candidate.
 
 **Implementation boundary:** when DB atomicity and the response values are proven, the clean isolated sender is a dedicated R188607 packet class writing raw opcode 1303 and the 13-byte body, then calling `SendAsyncRaw`. Do not add raw1303 to the legacy enum, broad TX map or another profile's mapping. Do not connect this sender to the capture adapter yet: DB collection cleanup, active EventType-34 membership and one real inventory row still need validation.
+
+
+## 25. DB transaction implementation surface in the current Server code
+
+The shared `AgentServer.Database.MySqlCommandHelper` constructor always creates and opens its own `MySqlConnection(Conf.Connstr)`. Its API has no `MySqlTransaction` property or transaction-injection constructor. It is therefore not suitable for coordinating the Inventory decrement, optional Collection cleanup and `usp_competitionEvent_addPoint` call in one caller-owned transaction.
+
+The existing R188607 `CompetitionEventHandle` already uses direct `MySqlConnection` / `MySqlCommand` blocks for event-scoped membership lookups. A future raw1150 transaction should likewise own one connection and one `MySqlTransaction`, bind every SQL command (including the call to the transaction-neutral `usp_competitionEvent_addPoint`) to that transaction, verify both score deltas and inventory row effects, then commit before sending raw1303 status4. This is a design crosswalk only; no production method has been added.
