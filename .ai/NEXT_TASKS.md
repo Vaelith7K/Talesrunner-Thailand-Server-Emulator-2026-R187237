@@ -1,38 +1,31 @@
 # ACTIVE NEXT TASKS — R188607
 
-## AUTHORITATIVE G01 SERVER-FIRST CHECKPOINT — 2026-12-30
+## AUTHORITATIVE G01 SERVER-FIRST CHECKPOINT — 2026-12-31
 
-**Direction correction:** Stop Client reverse work on raw220 TypeSelect/TeamSelect callbacks. That queue is paused; do not spend the next session on vtables, disassembly, callback ownership or new addresses. G01 progress now means Server/DB behavior that can be built and exercised with the R188607 Client.
+**Direction:** G01 Lobby Event remains the only active implementation group. Continue with Server/DB behavior that can be built and exercised using the R188607 Client. Do not resume unrelated TypeSelect/TeamSelect reverse work unless a live packet result makes it necessary.
 
-### Completed Server changes
-- `GameRoomHandle.cs`: R188607 Atelier RoomKinds 392–400 and 402 now retain the exact resource MapNum filter when searching existing rooms even when RoomKindInfo has not loaded. Other profiles remain on the original behavior. Team parity filtering still requires actual Channel metadata.
-- Empty-room creation still fails closed without DB RoomKindInfo and enabled PlayerCount rows. Do not guess GameMode/Channel/PlayMode/min/max.
-- raw1150 ItemPoint now has an R188607-only transaction path: validates exact request body and the four resource ItemNums/point values; locks active event settings, exactly one EventType34 PartyType148 membership and the ordinary inventory row; debits exactly one item; preserves existing delete-helper attribute/Collection cleanup; calls the existing personal AddPoint procedure on the same caller-owned MySqlTransaction; verifies both personal counter deltas; commits; and only then queues raw-wire 1303 status4.
-- raw1739 and raw1224 remain capture-only. No team aggregate, PartyType149 or SubParty behavior was added.
-
-### DB compatibility seed proposed, not executed
-- New SQL: `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql`.
-- It inserts one EventType34/PartyType148 Essen definition and one matching GameData candidate; fdGroup=0 personal mode, fdRewardGroupID=0 (no fabricated join rewards), member-count EXP limit=0.
-- No PartyType149, SubParty, reward group, team aggregate or RoomKind data is seeded.
-- UserCompetitionEventPartyInfo has no fdEventType column. The read-only diagnostic and insert-only seed now require zero pre-existing PartyType148 membership rows, otherwise adding the Essen 34/148 definition could retroactively classify a prior membership as Atelier.
-- **Additional reward guard:** AfterProcess has an independent EssenCompetitionEvent_JoinRatioReward cursor. Both the read-only seed diagnostic and the insert-only seed query EventType34 + PartyType148/149 there; the result must be zero rows before COMMIT. A zero main fdRewardGroupID alone is not sufficient.
-- The seed leaves the transaction open for review; operator must inspect postflight, confirm zero JoinRatioReward rows, and COMMIT only if all values are exact. Otherwise ROLLBACK. Guarded rollback file is adjacent.
-- User's current DB still lacks EventType34 definitions/membership, so raw1150 must fail closed without consuming ItemNum132400 until this seed is reviewed/applied and PartyJoin creates the membership.
-
-### Verification boundary
-- Initial implementation baseline source-text sweep: 27/27 assertions passed before the final seed-safety follow-up.
-- Latest GitHub readback verification after the seed-safety follow-up: 15/15 path/source checks passed, including the transaction, ACK order, RoomKind mappings, reward-cursor preflight, and historical Party148 membership guard.
-- Committed Node acceptance script: `tools/tests/r188607_atelier_server_adapter_acceptance.js`; it was extended for both new DB stop conditions but local Node script execution was not performed.
-- No Release build, DB DML, AgentServer startup, raw capture or live Client test has been run. Do not call the feature client-verified.
+### Completed and user-verified
+- EventType34 / PartyType148 personal Atelier DB seed is committed.
+- RewardGroup11961 parent and detail rows are configured and committed; EventType34/PartyType148 now points to RewardGroup11961.
+- User registered a fresh account and confirmed first PartyJoin reward test **passed**: ItemNums 132340, 132338, 132379 are the intended one-each rewards.
+- Existing PartyJoin procedure and C# ACK path were retained; no handler/SP rewrite was needed for this reward fix.
+- R188607 raw1150 ItemPoint handler and raw-wire 1303 status4 ACK serializer are already committed. The handler is transaction-scoped: validates EventType34/one PartyType148 membership/item descriptor/owned item, debits one item, applies personal point via the existing procedure on the same transaction, verifies both point counters, commits, then queues ACK.
+- raw1739 and raw1224 remain capture-only. No team aggregate or PartyType149 behavior was added.
+- R188607 Atelier QuickJoin existing-room MapNum filtering is implemented for RoomKinds 392–400 and 402. Empty-room creation remains fail-closed without DB RoomKindInfo and PlayerCount rows.
 
 ### Next tasks (in this order)
-1. Run the read-only seed diagnostic first. Proceed to the insert-only 34/148 seed only if the existing PartyType148 membership count is zero and EventType34/PartyTypes148/149 JoinRatioReward results are empty. Return all seed preflight/postflight rows before COMMIT.
-2. Verify generic PartyJoin creates exactly one PartyType148 membership with SubPartyType 0; verify PartyUserInfo returns EventType34 and points=0.
-3. Test raw1150 using the already-owned ItemNum132400: inventory count -1, fdPoint +10000, fdAccPoint +10000, and raw1303 status4 queued only after commit.
-4. Obtain actual RoomKind392–402 and PlayerCount392–402 rows before enabling empty-room creation.
-5. Perform the consolidated Release build and controlled Client validation.
+1. **Run controlled raw1150 ItemPoint test** with a test account that has exactly one EventType34/PartyType148 membership and owns one of the four ItemPoint items. Prefer ItemNum132400 for the first test. Record pre-test inventory count, fdPoint and fdAccPoint; use the item once; verify inventory -1, both personal counters +10,000, and raw1303 status4 ACK/Client refresh. Do not test without an owned item and confirmed membership.
+2. If the test fails, capture AgentServer logs for raw1150, transaction failure reason and the raw1303 send outcome; do not grant duplicate score manually.
+3. Obtain actual DB rows for RoomKind392–402 and PlayerCount392–402 before enabling empty-room creation. Do not guess GameMode/Channel/PlayMode/min/max.
+4. Perform the consolidated Release build and controlled R188607 Client validation for the changed G01 paths. No Release build result is currently claimed.
+5. After ItemPoint and QuickJoin gates, return to remaining Lobby Event bootstrap/Type47/Event Channel panels and resolve only the concrete failing runtime path.
 
-Focused implementation report: `reports/R188607/G01_Atelier_Server_ItemPoint_Transaction_and_RoomKind_Implementation_2026-12-30.md`.
+### Verification boundary
+- User has explicitly reported the fresh-account first PartyJoin reward test passed. No raw packet log, screenshot or independent fresh-account DB query was supplied; preserve that evidence boundary.
+- ItemPoint handler/ACK and QuickJoin source are committed, but raw1150 live test is not yet reported as passed.
+- No Release build or full Lobby Event end-to-end pass is claimed.
+- Focused implementation report: `reports/R188607/G01_Atelier_Server_ItemPoint_Transaction_and_RoomKind_Implementation_2026-12-30.md`.
+- Reward report: `reports/R188607/G01_Atelier_First_PartyJoin_Reward_132340_132338_132379_2026-12-30.md`.
 
 ---
 
