@@ -90,3 +90,12 @@ It contains 18 SELECT result sets. It checks the four RoomKind guard candidates,
 5. Next operator action: run database/diagnostics/G01_Atelier_Entry_Guards_And_Map_Support_ReadOnly.sql in Navicat and return all 18 result sets. Keep all DB changes and empty-room create paths blocked until direct values/source paths are proven.
 
 No production source change or DB mutation was made in this checkpoint.
+
+
+## Diagnostic amendment — Server-consumed Assault limit included
+
+After the first read-back, the SQL diagnostic was extended from 18 to 19 result sets.
+
+Result 19 queries EssenAssaultModeLimitInfo for Atelier RoomKinds392–400/402. This table is a verified Server consumer: RoomServer/RoomServer.Holders/MapHolder.LoadAssaultModeLimitInfo loads fdRoomKindID/fdAttackLimit, and NormalRoom.EnterRoomCheck enforces the resulting AttackPoint threshold. This is distinct from the four general guard candidates. It can reveal an additional live entry restriction for Atelier IDs, but it does not provide RoomKindInfo GameMode/Channel/PlayMode or PlayerCount Min/Max/Use.
+
+Updated diagnostic commit: 29610c12daf5ebe43046d3ef867a78e665fc2f5e. The operator should run the current 19-result file, not the earlier 18-result revision.
