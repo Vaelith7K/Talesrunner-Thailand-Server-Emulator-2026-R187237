@@ -1029,3 +1029,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Commit e70059f38a3273624931dd922da4494a5ffdd649: R188607-only non-consuming PartyJoin body log records reader offset, remaining, first 16 bytes hex, and LE WORD. It does not move reader offset or alter join logic/state.
 - Other profiles unchanged. Do not infer PartyType from the logged WORD before the Atelier JoinTeam callback is proven.
 - Build not verified: no dotnet on PATH; GitHub hostname could not resolve for local clone; GitHub commit status/workflow response empty. No local or CI build claim.
+
+
+## G01: exact TeamJoinStart raw220 Close trigger proven; next resolve team selection
+
+- Atelier Scenario CCTREventChannelScenarioWinter2025::_endText creates lambda_1 and stores it in TeamJoinStart callable wrapper. Clicking Close invokes lambda_1 and sends raw220 with WORD 0 once per Scenario instance. Prev/Next only paginate. Detailed: G01_Atelier_TeamJoinStart_Close_Raw220_Trigger_2026-12-30.md.
+- Correction: controller+0x90 is callable target for wrapper +0x58, not an independent callback. Do not repeat earlier misclassification.
+- Next trace TypeSelectDlg (_Join.gui) and TeamSelectDlg (_Join_TeamChoicePopup.gui), particularly Angel/Devil buttons and Random/Select Join confirmation, to identify raw220 calls and WORD values. Do not interpret zero as PartyType or event reset yet.
+- Keep PartyType148 ItemPoint personal separate from faction types 127/128, and keep RoomKind raw207 flow separate from raw220 party selection.
