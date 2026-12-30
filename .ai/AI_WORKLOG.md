@@ -6353,3 +6353,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Focused report: `reports/R188607/G01_Atelier_Server_ItemPoint_Transaction_and_RoomKind_Implementation_2026-12-30.md` (commit `a0c926757627c38c40690eff3f7e4839b5048cb2`).
 - Current blocker: live DB has no EventType34/148 Essen definition, GameData candidate or user membership. The ItemPoint handler correctly refuses to consume/score until one active PartyType148 membership exists. RoomKind392–402 and player-count rows also remain absent; existing-room map filter is improved, but empty-room creation is still blocked.
 - No database write, Release build, AgentServer startup, raw capture or live Client test was performed. Next: operator reviews/applies seed; test PartyJoin→PartyUserInfo; test raw1150 against existing owned ItemNum132400; then supply actual RoomKind/PlayerCount data and run consolidated Release build/Client validation.
+
+
+### 2026-12-30 — G01 seed hardened for the independent JoinRatioReward cursor
+
+- Re-read the user-supplied live usp_competitionEvent_partyJoin_AfterProcess body. In addition to the main fdRewardGroupID and optional SubParty reward group, it executes a separate cursor over EssenCompetitionEvent_JoinRatioReward for the active EventType/PartyType and eligible fdDiffPercent, granting every returned nonzero reward group.
+- Therefore, a seed with main fdRewardGroupID=0 is not independently safe to commit unless the EventType34/PartyType148 JoinRatioReward query is also empty.
+- Updated database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql with read-only preflight and postflight result sets for fdCompetitionType=34 AND fdPartyType=148; both must return zero rows. The script still creates no JoinRatioReward or reward-group data, and still intentionally leaves the transaction open.
+- Updated tools/tests/r188607_atelier_server_adapter_acceptance.js to guard this preflight/postflight and the no-auto-COMMIT condition. Updated the focused G01 implementation report, .ai/NEXT_TASKS.md, and .ai/AI_CONTINUITY.md with the new operator stop condition.
+- Static review only. No SQL was run, no DB row was changed, no PartyJoin was executed, no Node test or Release build was run, and no live Client test was performed. Client reverse work remains paused.
