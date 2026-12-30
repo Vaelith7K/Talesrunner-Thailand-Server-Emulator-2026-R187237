@@ -88,6 +88,9 @@ ok(inventoryDiagnostic.includes('tblAvatarItemDesc') && inventoryDiagnostic.incl
 ok(personalAddPointReport.includes('EventType 34') && personalAddPointReport.includes('personal') && personalAddPointReport.includes('does not consume inventory') && personalAddPointReport.includes('must not be patched by adding 34 to a team aggregate list'),
    'EventType34 AddPoint crosswalk preserves the personal-only contract and blocks a non-atomic raw1150 shortcut');
 const liveItemPointDbReport = read('reports/R188607/G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md');
+const atelierPartyTypeReport = read('reports/R188607/G01_Atelier_2025_PartyType_TeamIndex_Crosswalk.md');
+const type47Matrix = read('reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md');
+
 const itemPointCleanupDiagnostic = read('database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql');
 const partyJoinSeedDiagnostic = read('database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql');
 ok(itemPointCleanupDiagnostic.includes('information_schema.PARAMETERS') && itemPointCleanupDiagnostic.includes('usp_giveItemByUserNum'),
@@ -145,5 +148,9 @@ ok(partyJoinSeedDiagnostic.includes('READ ONLY') && partyJoinSeedDiagnostic.incl
    'new follow-up is a read-only query of event-definition, GameData and PartyJoin routine contracts');
 ok(liveItemPointDbReport.includes('no EventType-34 PartyType definition') && liveItemPointDbReport.includes('LEAVE main_proc') && liveItemPointDbReport.includes('usp_competitionEvent_partyJoin'),
    'report records the silent AddPoint no-op and legacy PartyJoin dependency on event/GameData rows');
+ok(atelierPartyTypeReport.includes('Atelier EventType 34 points are personal points') && atelierPartyTypeReport.includes('does not establish two competing score teams') && atelierPartyTypeReport.includes('only PartyType 148'),
+   'Atelier PartyType crosswalk preserves the user-confirmed personal-score/no-competing-teams contract');
+ok(type47Matrix.includes('RandomJoin') && type47Matrix.includes('raw207') && type47Matrix.includes('Handle_RandomEnterRoom') && type47Matrix.includes('raw220') && type47Matrix.includes('Handle_PartyJoin'),
+   'Type47 RandomJoin room-entry route is guarded as separate from Competition Event membership PartyJoin');
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
 console.log('INFO: raw1150 sender body is statically [ItemNum:Int32, 1:Int32]; raw1303 status4 is required to update EventType34, but the Server response and persistent debit/transaction remain unverified.');

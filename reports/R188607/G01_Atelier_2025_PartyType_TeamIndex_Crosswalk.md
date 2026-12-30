@@ -199,3 +199,18 @@ Research `script/eventchannelrenewal/eventchanneldata.data` blob `004ac561da6927
 The user supplied current live schema/data output from MariaDB 10.4.28. The SubParty mappings returned are for main PartyTypes 61, 62, 127, 128 and 140 only; no main-party mapping for 148/149 was supplied. The supplied PartyType/counter pairs `107,108,111,115,119,123,127,128,136,140` do not include 148/149, but the exact query header was not provided, so they are recorded only as an untyped point/counter result—not as the definitive `GameDataCompetitionEventInfo` set.
 
 The live PartyJoin procedure confirms that the active EventType obtains its main PartyType candidates from `GameDataCompetitionEventInfo` and its definition rows from `EssenCompetitionEventInfo`. The user reports the EventType-34 target query finds the expected columns but no rows. Without the 148/149 subparty mapping, the shown PartyJoin routine can return SubPartyType 0; do not invent extra subparty IDs or transplant the 127/128/140 mapping.
+
+
+## 12. User correction and Client/Server room-join separation (2026-12-30)
+
+**Authoritative user correction:** Atelier EventType 34 points are personal points. This event does not have competing score teams/factions. This supersedes the earlier §1 wording that described 148/149 as a two-team index pair and any earlier inference that PartyTypes 148/149 should be treated as opposing event-score sides.
+
+Keep these three contracts distinct:
+
+1. **Type47 activation gate:** the Type47 constructor accepts Client PartyType values 148 or 149 (strict range 147 < PartyType < 150). This is a gate interval only; it does not prove the two values are score teams.
+2. **Atelier ItemPoint resource:** the four Potion mappings 132388/132394/132400/132406 are all PartyType 148. They update the individual user's EventType-34 point state. There is no PartyType-149 ItemPoint row in the checked resource. Do not create team aggregate behavior or invent a second ItemPoint mapping.
+3. **Room QuickJoin vs Competition PartyJoin:** Client RandomJoin from the Type47 GUI emits raw207 eServer_QUICK_JOIN_REQ; Server ClientConnection routes it to GameRoomHandle.Handle_RandomEnterRoom. The Competition Event PartyJoin is a separate raw220 request routed to CompetitionEventHandle.Handle_PartyJoin, which calls usp_competitionEvent_partyJoin. The raw207 request is room entry, not the event-membership PartyJoin operation.
+
+The Server's generic Handle_RandomEnterRoom checks RoomKindInfo.Channel and, only for Channel 46 or 47, uses currentAccount.PartyType & 1 to choose the Red/Blue room-capacity filter. That is a room-placement rule, not a point-aggregation rule. Its applicability to Atelier room kinds 392–402 is not yet established because RoomHolder.RoomKindInfos is loaded from live usp_getRoomKindID; the relevant channel values and EssenCompetitionEvent_PlayerCount rows still need read-only verification. Do not use this conditional room-placement code to justify EventType-34 team scores.
+
+The EventType-34 DB seed decision remains open. Live results show no EventType-34 definitions or GameData candidates for 148/149 and no SubParty mapping or membership rows. Do not add both 148 and 149 to GameDataCompetitionEventInfo: the legacy PartyJoin procedure selects the least-populated candidate and would distribute users across them. The only proven point-eligible PartyType is 148; whether the minimum compatible path is a single PartyType-148 definition/candidate or an R188607-only PartyJoin adapter must be determined from the EventType-32/PartyType-140 single-candidate reference and the Client raw220 request contract. No database mutation or production code change is authorized by this evidence alone.

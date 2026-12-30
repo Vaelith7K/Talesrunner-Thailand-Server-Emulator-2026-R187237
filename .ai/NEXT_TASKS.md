@@ -4,13 +4,22 @@ Last consolidated: 2026-12-29
 Canonical scope authority: `.ai/WORK_REGISTRY.md`
 Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`
 
+## Superseding G01 update — EventType34 seed contract complete; personal score model (2026-12-30)
+
+- The latest user result confirms no rows for EventType34/PartyTypes148/149 in EssenCompetitionEventInfo or GameDataCompetitionEventInfo; no SubParty mappings for 148/149; and no membership for the user holding ItemNum132400. The full event-type inventory contains legacy rows through EventType32, with no 34. The only one-party-type entry is EventType32 → PartyType140.
+- Schema keys are now known: EssenCompetitionEventInfo PK=fdPartyType; GameDataCompetitionEventInfo PK=(fdEventType,fdPartyType); UserCompetitionEventPartyInfo PK=(fdUserNum,fdPartyType) and has no EventType column. Exact PartyJoin, AfterProcess, PartyUserInfo and AddPoint signatures are known.
+- **User correction:** EventType34 scores are personal, with no competing scoring factions. Only PartyType148 appears in the ItemPoint table. Do not seed both 148/149 as candidates; the legacy least-member PartyJoin procedure would distribute users across them.
+- Client RandomJoin raw207 is QuickJoin-to-room and dispatches to GameRoomHandle.Handle_RandomEnterRoom; Competition PartyJoin raw220 is a separate membership request. The generic QuickJoin code uses PartyType parity only for Channel46/47 room-capacity placement. Atelier room Channel values remain unknown until checked against usp_getRoomKindID.
+- **Next:** run the new READ-ONLY single-party reference diagnostic for EventType32/PartyType140 plus usp_getRoomKindID definition and PlayerCount rows for room kinds392–402. Then decide whether the old PartyJoin can safely serve a single PartyType148 candidate or requires an R188607-only adapter. Do not mutate the DB or implement score/team aggregates until the raw220 Client body and reference row settings are understood. Keep raw1150 capture-only.
+ 
+
 ## Latest G01 frontier — EventType-34 membership/PartyJoin DB gap (2026-12-30)
 
 - The user executed `G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. Current inventory now has one owned ItemPoint Potion: `tblAvatarUser`, ItemNum 132400, count 1. All four descriptors (132388/132394/132400/132406) are `fdCharacter=0`, `fdPosition=178`, `fdCanStack=1`, `fdNotDeleteWhenExpired=0`.
 - No matching `EssenItemCollectionDesc` or `UserItemCollectionElements` rows exist for the four ItemNums. Their current debit path needs no Collection point/element cleanup. Relevant Collection, inventory, membership and event-definition tables are InnoDB.
 - Settings: `competitionEventOn=true`, `useCompetitionEvent=34`. Yet there are no `EssenCompetitionEventInfo` definitions for EventType34/PartyTypes148 or 149, and no linked UserCompetitionEventPartyInfo membership rows.
 - This blocks `usp_competitionEvent_addPoint`: its event-scoped membership lookup can `LEAVE main_proc` silently. Do not treat a successful CALL/no SQL exception as a point award.
-- Live `usp_competitionEvent_partyJoin` also selects the join PartyType from `GameDataCompetitionEventInfo` for the requested EventType, then delegates to AfterProcess which reads `EssenCompetitionEventInfo` and inserts UserCompetitionEventPartyInfo. Full GameData/subparty seed state has not yet been queried.
+- Live `usp_competitionEvent_partyJoin` also selects the join PartyType from `GameDataCompetitionEventInfo` for the requested EventType, then delegates to AfterProcess which reads `EssenCompetitionEventInfo` and inserts UserCompetitionEventPartyInfo. The latest seed diagnostic confirms no EventType34 rows in GameDataCompetitionEventInfo, no SubParty map for 148/149, and no owner membership.
 - Routine signatures now confirmed: `usp_giveItemByUserNum(usernum,pcharacter,position,itemkind,pGiveCount,OUT ret)`; `usp_deleteUserItem(usernum,itemdescnum,Count,deleteAll,OUT retval)`; `usp_competitionEvent_addPoint(userNum,point BIGINT)`. No grant is needed for the current snapshot and no grant was executed.
 - **Next:** run the new READ-ONLY `G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql` to inspect full schema/indexes and existing 34/148/149 rows across Essen and GameData main/subparty tables, including membership rows for the existing Potion owner. Then decide the narrow R188607-only membership/PartyJoin compatibility path. Keep raw1150 capture-only; do not create speculative team totals, rewards, rows or ACK semantics.
 

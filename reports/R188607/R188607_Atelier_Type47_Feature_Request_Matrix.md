@@ -302,3 +302,17 @@ The earlier accepted interval is now traced to the actual 2025 Atelier Type47 in
 - The Server `competitionEvent_partyJoin` handler currently does not parse PacketReader fields and instead relies on the stored-procedure result and configured `useCompetitionEvent`. This suggests server-side assignment but does not prove the Client's 220 request is empty.
 - Next: find opcode-220 Client builder or runtime receive body; trace SelectJoin's registered action consumer; resolve PartyType provenance for the same login session. Do not copy QuickJoin packet schema into PartyJoin or seed DB on guesswork.
 
+
+
+## 2026-12-30 — Personal Atelier score contract; room QuickJoin is separate from Competition PartyJoin
+
+**User correction:** EventType 34 Atelier points are individual player points. There are no competing score teams/factions; do not implement team-point aggregation for this event.
+
+The similarly named Client TeamJoin surface has two different protocol concepts that must not be merged:
+
+- Its RandomJoin action is statically traced to raw207 eServer_QUICK_JOIN_REQ (builder 0x140739F50). Server ClientConnection dispatches that opcode to GameRoomHandle.Handle_RandomEnterRoom, which reads the RoomKindID and room/map selectors and attempts to enter a matching room.
+- Competition Event PartyJoin is raw220 eServer_COMPETITION_EVENT_PARTY_JOIN_REQ and is dispatched separately to CompetitionEventHandle.Handle_PartyJoin. The existing handler calls usp_competitionEvent_partyJoin using the active useCompetitionEvent setting. The raw207 RandomJoin payload is not evidence for the raw220 payload or membership assignment.
+
+The current generic Server Handle_RandomEnterRoom has a conditional room-side balancing branch: when the resolved RoomKindInfo.Channel is 46 or 47, it uses Account.PartyType & 1 to filter Red/Blue room capacity (via EssenCompetitionEvent_PlayerCount.MaxUser / 2). This is room placement/matchmaking behavior; it does not update or aggregate Atelier scores. Whether the condition applies to Atelier room kinds 392–402 is not proven from the current SQL output: RoomHolder.LoadRoomKindInfo loads Channel values from usp_getRoomKindID, while PlayerCount limits come from rows with EssenCompetitionEvent_PlayerCount.fdUse=1. Query those exact values before describing a live Atelier room-side assignment.
+
+Latest DB result: EventType 34 / PartyTypes 148/149 have no Essen definitions or GameData candidate rows, no SubParty mappings and no owner membership. Only PartyType 148 appears in the ItemPoint resource. Do not seed both 148 and 149 as two PartyJoin candidates because the legacy procedure balances assignments between candidate rows. Do not call PartyType 148/149 competing score teams. The next safe comparison is the existing single-candidate EventType 32 / PartyType 140 definition and its corresponding GameData/SubParty/reward rows, plus the Server room-channel routine contract. No DB writes, build or live Client test are claimed.

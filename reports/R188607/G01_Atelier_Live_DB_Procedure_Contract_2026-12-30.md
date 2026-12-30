@@ -294,3 +294,38 @@ Therefore, the legacy Join routine requires more than a UserCompetitionEventPart
 This does not turn PartyTypes 148/149 into teams. The user's correction remains authoritative: Atelier points are individual player points; no team aggregate is required. The only proven ItemPoint resource mapping currently targets PartyType 148. PartyType 149's role remains unresolved.
 
 No database write, test-stock grant, PartyJoin execution, raw1150 persistence change, production ACK, build, test run, AgentServer startup or live Client test was performed.
+
+
+## 19. Follow-up seed-contract result — all EventType-34 PartyJoin rows absent (2026-12-30)
+
+The user supplied the complete READ-ONLY follow-up result for MariaDB 10.4.28 / tr_game_db:
+
+- EssenCompetitionEventInfo has a primary key on fdPartyType alone; fdEventType is not part of that primary key. Required non-null fields include fdName and fdRewardGroupID. Its other listed fields include personal/group mode fdGroup, initial point/member counts, limits, and reward/reset flags.
+- GameDataCompetitionEventInfo has a composite primary key (fdEventType,fdPartyType) plus a non-unique PartyType index. This is the candidate set selected by the legacy PartyJoin procedure.
+- EssenCompetitionEventSubParty has a composite primary key (fdMainPartyType,fdSubPartyType); GameDataCompetitionEventSubParty is keyed by fdSubPartyType.
+- UserCompetitionEventPartyInfo has a composite primary key (fdUserNum,fdPartyType); it has no fdEventType column. Event scope is recovered through the Essen definition join.
+- No rows were returned for EventType 34 / PartyTypes 148 or 149 in EssenCompetitionEventInfo or GameDataCompetitionEventInfo. No SubParty mapping rows were returned for 148/149, and no membership rows were returned for the user who owns ItemNum 132400.
+- The user's full EssenCompetitionEventInfo event-type inventory lists legacy EventTypes 0–32 (with gaps) and no 34. The only one-PartyType EventType in that list is EventType 32 → PartyType 140; this is now the best available comparison candidate, not a specification for Atelier.
+- Exact signatures are confirmed: usp_competitionEvent_addPoint(userNum INT, point BIGINT); usp_competitionEvent_partyJoin(userNum INT, eventType SMALLINT); usp_competitionEvent_partyJoin_AfterProcess(userNum INT, joinPartyType SMALLINT, subPartyType SMALLINT, diffPercent INT); usp_competitionEvent_partyUserInfo(userNum INT).
+- Active settings remain competitionEventOn=true, useCompetitionEvent=34.
+
+### Design consequence
+
+The legacy PartyJoin procedure chooses the least-populated row from GameDataCompetitionEventInfo for the active EventType, then invokes AfterProcess to read the matching EssenCompetitionEventInfo row and insert UserCompetitionEventPartyInfo. Adding both PartyTypes 148 and 149 as GameData candidates would deliberately distribute members between the two rows; that is not justified for a user-confirmed personal-score event and would also place users into PartyType 149 even though the only proven ItemPoint mappings target 148. Do not seed two candidate rows as a supposed two-team setup.
+
+The evidence presently favors testing a single PartyType-148 candidate as the smallest old-procedure compatibility shape, but it is not yet authorized for DB mutation: required values such as fdName, fdRewardGroupID, fdGroup, and PartyJoin reward behavior must be compared with the existing EventType-32 / PartyType-140 single-candidate row first. Also inspect the raw220 Client request body; raw207 TeamJoin RandomJoin is a separate QuickJoin-to-room packet.
+
+The Client Type47 gate accepts 148 and 149, but the gate interval alone does not require the Server to assign both. PartyType149's exact role remains unresolved. No team score aggregate will be implemented. No DB rows or procedures were changed; no PartyJoin/QuickJoin was executed by this session.
+
+## 20. Room QuickJoin is not Event membership or score aggregation
+
+Static Server source review of AgentServer/AgentServer.Network.Connection/ClientConnection.cs and AgentServer/AgentServer.Packet/GameRoomHandle.cs confirms:
+
+- Raw logical eServer_QUICK_JOIN_REQ and eServer_QUICK_JOIN_EX_REQ dispatch to GameRoomHandle.Handle_RandomEnterRoom.
+- That handler reads a RoomKindID, three one-byte fields, a MapNum Int32 and a further Int32. If the loaded RoomKindInfo.Channel is 46 or 47, it calculates Account.PartyType & 1 and uses the parity to select RedTeamCount or BlueTeamCount capacity filtering when a RoomKindPlayerNum entry exists.
+- RoomHolder.LoadRoomKindInfo populates RoomKindInfo.Channel from usp_getRoomKindID; RoomKindPlayerNum is populated from EssenCompetitionEvent_PlayerCount where fdUse=1. The live Channel values for Atelier room kinds 392–402 have not been supplied, so the Channel46/47 branch is conditional and not yet proven to run for those kinds.
+- Competition Event PartyJoin raw220 dispatches to CompetitionEventHandle.Handle_PartyJoin, which calls usp_competitionEvent_partyJoin. It is a separate membership path; do not substitute raw207 schema for raw220.
+
+This generic room-side filter is not a team-score update. EventType34 AddPoint updates the personal UserCompetitionEventPartyInfo row; do not add any EventType34 party/team aggregate.
+
+Next read-only comparison: inspect EventType32/PartyType140's full Essen/GameData rows, optional subparty and Join/PointReward references; inspect the definition of usp_getRoomKindID and EssenCompetitionEvent_PlayerCount rows for 392–402. This will refine, not bypass, the Client-derived personal-score rule.
