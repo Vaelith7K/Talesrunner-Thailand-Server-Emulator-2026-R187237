@@ -14,13 +14,6 @@ const group21 = read('AgentServer/AgentServer.Packet/AtelierCategoryGroup21R1886
 const group23 = read('AgentServer/AgentServer.Packet/MyAtelierGroup23R188607Handle.cs');
 const claim = read('AgentServer/AgentServer.Packet/ItemCollectionR188607Handle.cs');
 
-function handlerBody(source, methodName, nextMethodName) {
-  const start = source.indexOf(methodName);
-  const end = source.indexOf(nextMethodName, start);
-  if (start < 0 || end <= start) throw new Error('Cannot isolate handler: ' + methodName);
-  return source.slice(start, end);
-}
-
 ok(group21.includes('private const int CollectionGroup = 21;') &&
    group21.includes('private const int CollectionType = 175;'),
    'Group21 maps explicitly to fdType/CollectionType175');
