@@ -31,12 +31,13 @@
 - RoomServer MapRoomKind loader reads EssenMapNumByRoomKind; when useMapNumByRoomKindIDCheck is true and no mapping exists, current source logs the mismatch but continues room creation. This empty mapping is not the primary RoomKindInfo blocker. AgentServer already has the R188607 Atelier MapNum crosswalk.
 
 ### Next tasks (in this order)
-1. Run database/diagnostics/G01_Atelier_RoomKind_MapInfo_Contract_ReadOnly.sql to inspect usp_getMapInfo, usp_getRoomKindAttr, map-related table columns, and the active map-check setting. Do not CALL any procedure based only on its name; review its body first.
-2. Use the returned usp_getMapInfo definition to query the exact map-info rows for MapNums 5314, 5315, 80301, 80302, 5316, 5317, 5318. Confirm the maps exist and their server-side PlayMode/RuleType contract.
-3. Find an authoritative source for RoomKind GameMode/Channel/PlayMode and PlayerCount Min/Max/Use for Atelier. Do not copy 381–386 or invent limits.
-4. Only after exact values are supported, prepare an insert-only guarded DB migration for RoomKinds392–400 and 402; include preflight/postflight and manual COMMIT. No PartyType/reward changes.
-5. Test empty-room QuickJoin for a known Join_ entry, then verify actual room creation and map assignment.
-6. Perform the consolidated Release build and continue remaining Lobby Event / Event Channel gates.
+1. Run database/diagnostics/G01_Atelier_MapInfo_MapOption_RoomKindAttr_ReadOnly.sql. It queries tblMapInfo, EssenCompetitionEvent_MapOption, EssenRoomKindAttr and EssenMapEvent for the exact Atelier map and RoomKind ranges.
+2. Inspect the live tblMapInfo results for MapNums5314, 5315, 80301, 80302, 5316, 5317 and5318. Confirm each map exists and its Server PlayMode/RuleType contract.
+3. Compare live EssenCompetitionEvent_MapOption rows with the Research file. Treat fdGameMode/fdMin/fdMax there as map-level option fields; do not copy them into essenroomkindid or EssenCompetitionEvent_PlayerCount without a proven mapping.
+4. Use EssenRoomKindAttr and EssenMapEvent only if returned rows establish a direct RoomKind contract. Exact RoomKind GameMode/Channel/PlayMode and PlayerCount Min/Max/Use remain unproven.
+5. Only after authoritative values are supported, prepare an insert-only guarded migration for RoomKinds392–400 and402. Include preflight/postflight and manual COMMIT. No PartyType/reward changes.
+6. Test empty-room QuickJoin for a known Join_ entry, verify actual room creation and map assignment, then perform the consolidated Release build.
+7. Continue remaining Lobby Event / Event Channel gates.
 
 ### Verification boundary
 - The resource and DB row gaps are confirmed; exact target GameMode/Channel/PlayMode and Min/Max remain unresolved.
