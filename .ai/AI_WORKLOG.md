@@ -6438,3 +6438,14 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Updated `tools/tests/r188607_atelier_server_adapter_acceptance.js` to statically assert the new diagnostic contract (commit `45c4e6f8f6928dc73edc505a26307f908a2cd9f1`). No Node execution was available/performed.
 - Next: controlled R188607 Client PartyJoin once, then user runs the new read-only diagnostic for that test UserNum and returns all three result sets. Only continue to raw1150 after exactly one PartyType148/SubPartyType0 membership is confirmed.
 - No direct DB access, PartyJoin runtime, ItemPoint runtime, Server startup, Release build, or live Client test was performed by the assistant.
+
+### 2026-12-30 — Atelier first PartyJoin reward item contract traced
+
+- User clarified that ItemNums **132340, 132338 and 132379** must be granted immediately when pressing PartyJoin for the first time, not after a match or point threshold.
+- Inspected active-branch `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs`. First successful PartyJoin calls `usp_competitionEvent_partyJoin(userNum,eventType)`, consumes its first result set as `rewardType`, `rewardItem`, `rewardCount`, converts each row to `ExchangeItemInfo`, and sends it in `CompetitionEvent_PartyJoinOK`.
+- The already-joined path intentionally bypasses PartyJoinOK and sends PartyUserInfo/RoomKind/schedule ACKs only. The source comment explains that even an empty JoinOK can reopen the Client first-join reward UI. Preserve this idempotency/UI behavior.
+- The current EventType34/PartyType148 seed sets `fdRewardGroupID=0`, which suppresses the main PartyJoin reward list. This is the immediate configuration reason the join can succeed without the requested reward list; it does not identify the correct reward group.
+- Added strictly read-only `database/diagnostics/G01_Atelier_FirstPartyJoin_RewardItem_Crosswalk_ReadOnly.sql` (commit 0019bdb6d34028d17cc56248dce9942efdb0ea0d). It discovers reward schema/columns/indexes, deployed PartyJoin/AfterProcess procedure bodies, routine references to the three ItemNums, item descriptor metadata and current EventType34 configuration.
+- Added focused report `reports/R188607/G01_Atelier_First_PartyJoin_Reward_132340_132338_132379_2026-12-30.md` (commit 67936ecaad3ee83293bd8636a1f9d0aef818be9a).
+- No C# or DB reward config was changed. No SQL was executed, no DB connection was made, no build or live-client reward test was performed.
+- Next: user runs the read-only crosswalk diagnostic and returns all result sets, especially both deployed PartyJoin procedure definitions and reward-table metadata. Map all three ItemNums to exact rewardType/rewardItem/rewardCount rows and prove DB-side grant/idempotency before changing the seed's RewardGroupID. Do not add a direct C# inventory grant or guess a group ID.
