@@ -1665,3 +1665,10 @@ This satisfies the observed preflight conditions for operator review of the exis
 ### G01 seed guard completeness correction — 2026-12-30
 
 Following the returned read-only diagnostic results, the write-capable seed was tightened to match the diagnostic's scope: it now queries both EssenCompetitionEventSubParty and GameDataCompetitionEventSubParty in preflight and postflight, and JoinRatioReward predicates include PartyTypes148 and149 in both phases. The acceptance script now checks these conditions. No seed values changed; still one personal 34/148 bucket only, no 149/subparty/reward/team rows, and no automatic COMMIT. No SQL, Node test, build, Server startup or Client test was executed.
+
+
+### 2026-12-30 — Atelier EventType34 seed postflight returned
+
+User returned all 12 seed result sets. Preflight was empty for Essen/GameData definitions, EventType34 JoinRatioReward PartyTypes148/149, both SubParty tables, and PartyType148 membership (count 0). Postflight showed exactly one Essen row (34,148,'2025 Atelier', rewardGroup0, point0, memberCount0, limitExp0, fdGroup0), one GameData row (34,148,point0,memberCount0), no SubParty rows in either table, PartyType148 membership count0, and no EventType34 JoinRatioReward for PartyTypes148/149. All expected seed assertions therefore match.
+
+Critical boundary: transaction COMMIT/ROLLBACK status was not included in the user's result. The seed intentionally has COMMIT commented out. Do not assume persistence. Ask whether COMMIT was issued. If committed, verify rows from a fresh connection; if rolled back, rerun and inspect before committing. Only then run PartyJoin EventType34 and verify PartyType148/SubPartyType0, followed by raw1150 ItemNum132400 and verify inventory -1, personal fdPoint/fdAccPoint +10,000, and raw1303 status4. Report: reports/R188607/G01_Atelier_EventType34_Seed_Postflight_Results_2026-12-30.md.
