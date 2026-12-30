@@ -20,7 +20,8 @@
 --   2. Review the SELECT result sets below.
 --   3. Execute COMMIT only if exactly one EventType34/PartyType148 definition
 --      and one GameData candidate exist with fdGroup=0 and reward group 0,
---      no 148 SubParty row exists, and the JoinRatioReward query returns zero rows.
+--      no prior UserCompetitionEventPartyInfo PartyType148 membership exists,
+--      no 148 SubParty row exists, and JoinRatioReward returns zero rows.
 --      Otherwise execute ROLLBACK.
 --   4. This file intentionally does NOT COMMIT automatically.
 --   5. It does not create PartyType149, any SubParty, reward rows, or room caps.
@@ -46,6 +47,13 @@ SELECT fdCompetitionType, fdPartyType, fdDiffPercent, fdRewardGroupID
 FROM EssenCompetitionEvent_JoinRatioReward
 WHERE fdCompetitionType = 34 AND fdPartyType = 148
 ORDER BY fdDiffPercent, fdRewardGroupID;
+
+-- The user membership table has no EventType column. If any PartyType148 rows
+-- predate this Essen definition, adding 34/148 would reclassify them as Atelier.
+-- Expected before seed: ZERO rows. Any existing row requires manual review/rollback.
+SELECT COUNT(*) AS existingParty148MembershipRowsBeforeSeed
+FROM UserCompetitionEventPartyInfo
+WHERE fdPartyType = 148;
 
 -- Minimum single personal-bucket definition. No Join reward is configured.
 INSERT INTO EssenCompetitionEventInfo
