@@ -1120,3 +1120,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Updated `tools/tests/r188607_atelier_server_adapter_acceptance.js` to assert the diagnostic covers EventType34, PartyType148, SubPartyType, and both personal counters.
 - **Next user-side runtime step:** trigger the Atelier PartyJoin action once on the controlled test account, then run the new read-only diagnostic with that account's UserNum and return all three result sets. Do not test raw1150 until membership is exactly one PartyType148/SubPartyType0 row.
 - The SQL diagnostic and acceptance source are committed, but the Node acceptance script has not been executed; no runtime/build/client result is claimed.
+
+## G01 — Atelier first PartyJoin reward items (2026-12-30)
+
+- User requirement: grant ItemNums **132340, 132338, 132379** immediately on the first successful PartyJoin action.
+- Proven source path: `CompetitionEventHandle.Handle_PartyJoin` → `usp_competitionEvent_partyJoin(userNum,eventType)` first result set (`rewardType`, `rewardItem`, `rewardCount`) → `ExchangeItemInfo` list → `CompetitionEvent_PartyJoinOK`.
+- Existing-member path must remain unchanged: it skips PartyJoinOK because even an empty JoinOK can reopen the first-join reward UI. Do not resend JoinOK to existing members.
+- Current EventType34/PartyType148 seed has `fdRewardGroupID=0`, so the main PartyJoin reward list is disabled. Do not guess a nonzero group or direct-grant items in C#.
+- **Next:** run `database/diagnostics/G01_Atelier_FirstPartyJoin_RewardItem_Crosswalk_ReadOnly.sql` and return every result set. Inspect deployed PartyJoin/AfterProcess procedure bodies, reward group schema and indexes, and exact mapping of all three ItemNums to rewardType/rewardItem/rewardCount. Confirm whether the procedure's DB path grants inventory or only returns the reward payload before changing DB config.
+- Report: `reports/R188607/G01_Atelier_First_PartyJoin_Reward_132340_132338_132379_2026-12-30.md`. No C#/DB reward change, SQL execution, build or live reward test is claimed.
