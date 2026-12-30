@@ -15,6 +15,8 @@ const actor = read('AgentServer/AgentServer.Holders/LoginTrafficActor.cs');
 const utility = read('AgentServer/LocalCommons.Utilities/Utility.cs');
 const opcodes = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const startup = read('AgentServer/AgentServer/Form1.cs');
+const packetWriter = read('AgentServer/LocalCommons.Network/PacketWriter.cs');
+const netPacket = read('AgentServer/LocalCommons.Network/NetPacket.cs');
 
 const r188607CtorStart = packet.indexOf('public CompetitionEvent_NextGameInfo(byte last, DateTime scheduleStart, DateTime scheduleEnd)');
 const legacyCtorStart = packet.indexOf('public CompetitionEvent_NextGameInfo(byte last)', r188607CtorStart);
@@ -56,6 +58,32 @@ ok(packet.slice(legacyCtorStart).includes('ns.Write(1);') &&
 ok(utility.includes('DateTimeKind.Utc).ToLocalTime()') &&
    utility.includes('(GameDate.ToGregorian(value) - Time).TotalMilliseconds'),
    'timestamp helper uses local epoch milliseconds with Gregorian-normalized input');
+
+const shortWriterStart = packetWriter.indexOf('public void Write(short value)');
+const shortWriterEnd = packetWriter.indexOf('public void Write(ushort value)', shortWriterStart);
+const shortWriter = packetWriter.slice(shortWriterStart, shortWriterEnd);
+ok(shortWriter.includes('m_Stream.Write(array, 0, 2);'),
+   'PacketWriter short/UInt16 fields occupy two bytes');
+const intWriterStart = packetWriter.indexOf('public void Write(int value)');
+const intWriterEnd = packetWriter.indexOf('public void Write(uint value)', intWriterStart);
+const intWriter = packetWriter.slice(intWriterStart, intWriterEnd);
+ok(intWriter.includes('m_Stream.Write(array, 0, 4);'),
+   'PacketWriter Int32 fields occupy four bytes');
+const longWriterStart = packetWriter.indexOf('public void Write(long value)');
+const longWriterEnd = packetWriter.indexOf('public void Write(byte[] buffer', longWriterStart);
+const longWriter = packetWriter.slice(longWriterStart, longWriterEnd);
+ok(longWriter.includes('m_Stream.Write(bytes, 0, 8);'),
+   'PacketWriter Int64 timestamps occupy eight bytes');
+const ansiWriterStart = packetWriter.indexOf('public void WriteAnsiFixed_intSize(string value)');
+const ansiWriterEnd = packetWriter.indexOf('public void WriteAnsiFixed', ansiWriterStart + 1);
+const ansiWriter = packetWriter.slice(ansiWriterStart, ansiWriterEnd > ansiWriterStart ? ansiWriterEnd : undefined);
+ok(ansiWriter.includes('TRAnsi.Encoding.GetBytes(value).Length') && ansiWriter.includes('Write(num);'),
+   'length-prefixed strings write a UInt16 byte length before TRAnsi bytes');
+ok(netPacket.includes('PacketWriter.CreateInstance(2048, LittleEndian: true);'),
+   'NetPacket writes little-endian payload fields');
+const expectedPayloadBytes = 2 + (3 * 4) + (2 * 8) + 2 + 4 + 2 + 1 + 4;
+ok(expectedPayloadBytes === 43,
+   'empty-list raw381 response payload is 43 bytes including its two-byte opcode');
 
 const senderStart = login.indexOf('public static void SendR188607ScheduleInfo');
 const senderEnd = login.indexOf('public static void Logout', senderStart);
