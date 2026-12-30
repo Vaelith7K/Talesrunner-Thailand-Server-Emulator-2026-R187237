@@ -1,30 +1,28 @@
 # ACTIVE NEXT TASKS — R188607
 
-## AUTHORITATIVE G01 SERVER-FIRST CHECKPOINT — 2026-12-31
+## AUTHORITATIVE G01 SERVER-FIRST CHECKPOINT — 2026-12-31 (supersedes older task bullets below)
 
-**Direction:** G01 Lobby Event remains the only active implementation group. Continue with Server/DB behavior that can be built and exercised using the R188607 Client. Do not resume unrelated TypeSelect/TeamSelect reverse work unless a live packet result makes it necessary.
+**Direction:** G01 Lobby Event remains the only active implementation group. Continue with Server/DB behavior that can be exercised against the R188607 Client. Do not reopen completed Atelier reward or ItemPoint work without new contradictory evidence.
 
 ### Completed and user-verified
 - EventType34 / PartyType148 personal Atelier DB seed is committed.
-- RewardGroup11961 parent and detail rows are configured and committed; EventType34/PartyType148 now points to RewardGroup11961.
-- User registered a fresh account and confirmed first PartyJoin reward test **passed**: ItemNums 132340, 132338, 132379 are the intended one-each rewards.
-- Existing PartyJoin procedure and C# ACK path were retained; no handler/SP rewrite was needed for this reward fix.
-- R188607 raw1150 ItemPoint handler and raw-wire 1303 status4 ACK serializer are already committed. The handler is transaction-scoped: validates EventType34/one PartyType148 membership/item descriptor/owned item, debits one item, applies personal point via the existing procedure on the same transaction, verifies both point counters, commits, then queues ACK.
-- raw1739 and raw1224 remain capture-only. No team aggregate or PartyType149 behavior was added.
+- RewardGroup11961 parent and detail rows are committed and attached to EventType34/PartyType148. Fresh-account first PartyJoin reward test passed.
+- R188607 raw1150 ItemPoint live test passed: user used ItemNum132400 ten times; Client/user-observed personal score increased by 100,000. The attached AgentServer log contains exactly ten matching raw1150 transaction-committed records, each with `ackQueued=true`, raw ACK1303 and status4. Same session logs PartyUserInfo PartyType148/SubPartyType0.
+- Existing R188607 raw1150 transaction handler and raw-wire ACK serializer are used; no DB/SP/C# changes were needed during the live test.
 - R188607 Atelier QuickJoin existing-room MapNum filtering is implemented for RoomKinds 392–400 and 402. Empty-room creation remains fail-closed without DB RoomKindInfo and PlayerCount rows.
 
 ### Next tasks (in this order)
-1. **Run controlled raw1150 ItemPoint test** with a test account that has exactly one EventType34/PartyType148 membership and owns one of the four ItemPoint items. Prefer ItemNum132400 for the first test. Record pre-test inventory count, fdPoint and fdAccPoint; use the item once; verify inventory -1, both personal counters +10,000, and raw1303 status4 ACK/Client refresh. Do not test without an owned item and confirmed membership.
-2. If the test fails, capture AgentServer logs for raw1150, transaction failure reason and the raw1303 send outcome; do not grant duplicate score manually.
-3. Obtain actual DB rows for RoomKind392–402 and PlayerCount392–402 before enabling empty-room creation. Do not guess GameMode/Channel/PlayMode/min/max.
-4. Perform the consolidated Release build and controlled R188607 Client validation for the changed G01 paths. No Release build result is currently claimed.
-5. After ItemPoint and QuickJoin gates, return to remaining Lobby Event bootstrap/Type47/Event Channel panels and resolve only the concrete failing runtime path.
+1. Obtain actual DB rows for RoomKind392–402 from `essenroomkindid` and `EssenCompetitionEvent_PlayerCount`; also inspect the deployed `usp_getRoomKindID` body if not already returned in this latest DB snapshot. Do not guess GameMode/Channel/PlayMode/min/max/use values.
+2. Once actual rows are known, implement only the minimum R188607-specific RoomKind loader/compatibility needed; keep empty-room creation fail-closed until all required values and PlayerCount gates are verified.
+3. Perform the consolidated Release build and controlled R188607 Client validation for the changed G01 paths. No Release build result is currently claimed.
+4. Continue the remaining Lobby Event bootstrap/Type47/Event Channel feature panels, prioritizing the currently failing or blank page path and recording each request → handler/data → ACK → Client result.
 
 ### Verification boundary
-- User has explicitly reported the fresh-account first PartyJoin reward test passed. No raw packet log, screenshot or independent fresh-account DB query was supplied; preserve that evidence boundary.
-- ItemPoint handler/ACK and QuickJoin source are committed, but raw1150 live test is not yet reported as passed.
+- ItemPoint evidence: uploaded AgentServer log shows ten raw1150 requests for ItemNum132400; ten transaction-committed records each report point=10,000 and `ackQueued=true rawAck=1303 status=4`. The user reports the resulting 100,000 total. The log does not independently provide before/after SQL rows or a TX-side packet capture.
+- First PartyJoin reward pass is user-reported; its original log/inventory screenshot was not supplied.
 - No Release build or full Lobby Event end-to-end pass is claimed.
-- Focused implementation report: `reports/R188607/G01_Atelier_Server_ItemPoint_Transaction_and_RoomKind_Implementation_2026-12-30.md`.
+- Focused ItemPoint implementation: `reports/R188607/G01_Atelier_Server_ItemPoint_Transaction_and_RoomKind_Implementation_2026-12-30.md`.
+- Live test report: `reports/R188607/G01_Atelier_ItemPoint_Raw1150_Live_Test_Results_2026-12-31.md`.
 - Reward report: `reports/R188607/G01_Atelier_First_PartyJoin_Reward_132340_132338_132379_2026-12-30.md`.
 
 ---
