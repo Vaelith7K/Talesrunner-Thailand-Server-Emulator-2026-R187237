@@ -77,8 +77,10 @@ ok(init.includes('new R188607ScheduleInfoActor()') &&
    init.includes('x.WithIntervalInSeconds(1).RepeatForever()') && init.includes('R188607ScheduleInfoDailyClose'),
    'closing-window actor is started independently of the optional login queue');
 
-ok(actor.includes('class R188607ScheduleInfoActor') &&
-   actor.includes('now.Hour != 4 || now.Minute != 59') &&
+ok(actor.includes('namespace AgentServer.Holders') &&
+   actor.includes('class R188607ScheduleInfoActor'),
+   'closing actor is declared inside the compiled AgentServer.Holders namespace');
+ok(actor.includes('now.Hour != 4 || now.Minute != 59') &&
    actor.includes('_lastClosingBroadcastDate.Date == now.Date'),
    'actor broadcasts at most once per day during 04:59');
 ok(actor.includes('account.isLogin') &&
