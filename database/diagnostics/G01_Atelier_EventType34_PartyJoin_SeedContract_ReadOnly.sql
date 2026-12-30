@@ -20,7 +20,8 @@ WHERE TABLE_SCHEMA = DATABASE()
       'GameDataCompetitionEventInfo',
       'EssenCompetitionEventSubParty',
       'GameDataCompetitionEventSubParty',
-      'UserCompetitionEventPartyInfo'
+      'UserCompetitionEventPartyInfo',
+      'EssenCompetitionEvent_JoinRatioReward'
   )
 ORDER BY TABLE_NAME, ORDINAL_POSITION;
 
@@ -33,7 +34,8 @@ WHERE TABLE_SCHEMA = DATABASE()
       'GameDataCompetitionEventInfo',
       'EssenCompetitionEventSubParty',
       'GameDataCompetitionEventSubParty',
-      'UserCompetitionEventPartyInfo'
+      'UserCompetitionEventPartyInfo',
+      'EssenCompetitionEvent_JoinRatioReward'
   )
 ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;
 
@@ -74,7 +76,15 @@ WHERE fdSubPartyType IN (
 )
 ORDER BY fdSubPartyType;
 
--- 7. Inspect every competition membership belonging to the user(s) who own
+-- 7. PartyJoin AfterProcess has an independent JoinRatioReward cursor. These rows
+-- can grant rewards even when fdRewardGroupID on the main Essen row is zero.
+-- For a personal EventType34/PartyType148 seed, expected output is ZERO rows.
+SELECT fdCompetitionType, fdPartyType, fdDiffPercent, fdRewardGroupID
+FROM EssenCompetitionEvent_JoinRatioReward
+WHERE fdCompetitionType = 34 AND fdPartyType IN (148,149)
+ORDER BY fdPartyType, fdDiffPercent, fdRewardGroupID;
+
+-- 8. Inspect every competition membership belonging to the user(s) who own
 -- one of the four known ItemPoint Potions. LEFT JOIN preserves any orphan row.
 SELECT p.*,
        e.fdEventType AS ResolvedEventType
@@ -87,7 +97,7 @@ WHERE p.fdUserNum IN (
 )
 ORDER BY p.fdUserNum, p.fdPartyType;
 
--- 8. Exact signatures of the legacy Join and PartyUserInfo routines.
+-- 9. Exact signatures of the legacy Join and PartyUserInfo routines.
 SELECT SPECIFIC_NAME, ORDINAL_POSITION, PARAMETER_MODE,
        PARAMETER_NAME, DATA_TYPE, DTD_IDENTIFIER
 FROM information_schema.PARAMETERS
@@ -101,7 +111,7 @@ WHERE SPECIFIC_SCHEMA = DATABASE()
   )
 ORDER BY SPECIFIC_NAME, ORDINAL_POSITION;
 
--- 9. The active settings are included for a same-snapshot cross-check.
+-- 10. The active settings are included for a same-snapshot cross-check.
 SELECT fdKey, fdValue
 FROM tblServerSettingInfo
 WHERE fdKey IN ('useCompetitionEvent','competitionEventOn')
