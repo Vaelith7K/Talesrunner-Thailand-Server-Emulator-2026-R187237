@@ -82,20 +82,16 @@ At the current inspection date 2026-12-31, both resource ranges include the curr
 - These Client resource values must not be copied into `CompetitionEventPeriod_StartDateTime`, `CompetitionEventPeriod_EndDateTime`, `essensmartchannelschedule`, or the raw381 daily/closing sender without further evidence.
 - No event activation flags or feature handlers were changed.
 
-## 7. Required next Client proof
+## 7. Native parser and date gate — now traced in §9
 
-Trace the Client resource parser that consumes `Schedule_Start` and `Schedule_End` in:
-- `atelier_collection_category.data` / CollectionType175.
-- `atelier_myateliercollectiondata.data` / CollectionType187.
+The CollectionType175 and CollectionType187 Client resource parser, date conversion, timezone input, strict start/end comparisons, ClientScheduleOpen_Test override, and selected/disabled/message consumers are now traced in §9. No resource values were changed.
 
-Identify:
-1. Parser and callsites that load these resource rows.
-2. Date/time parser and clock domain.
-3. Start/end compare operators and out-of-range UI action.
-4. Whether Server requests are suppressed or merely hidden.
-5. Whether either schedule shares state with raw381 manager offsets +0x9708/+0x9710.
-
-Do not change the literal values until these semantics and the user's desired test behavior are established.
+Still pending after the native trace:
+- exact visual meaning of the common GUI control flag bit 0x02 applied through the DisableImg control vtable slot +0x08;
+- final presentation surface behind the DisMent notification helper;
+- runtime ClientScheduleOpen_Test setting value on the deployed Client;
+- any independent Server-side authoritative date/claim gate;
+- live before/start/inside/end/after boundary tests for both CollectionTypes.
 
 ---
 
