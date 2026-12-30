@@ -1735,3 +1735,15 @@ Do not expect existing PartyType148 members to receive the reward after changing
 - The configured detail rows are ItemNums 132340, 132338 and 132379, one each (rewardType100, count1, giveRate100). The deployed procedure path grants rewardType100 through `usp_giveItemByDescNum` and returns the reward list through the existing PartyJoin ACK.
 - No C# handler, stored procedure, or opcode mapping change was required for this reward fix. No build result is claimed as part of this DB/runtime test.
 - Evidence boundary: the user reported the test passed; no raw client log, inventory screenshot, UserNum, or independent DB query output for the fresh account was supplied in this message. Do not invent those details.
+
+
+## 2026-12-31 — G01 Atelier first PartyJoin reward passed; raw1150 is next
+
+- User confirmed the guarded RewardGroup11961 migration was COMMITted in Navicat Premium and a newly registered account successfully completed the first PartyJoin reward test.
+- EventType34 / PartyType148 now resolves to RewardGroup11961. Its three detail rows grant ItemNums132340,132338,132379, one each. Existing deployed PartyJoin/AfterProcess and C# ACK path remain unchanged.
+- Treat the first PartyJoin reward subtask as closed based on user-reported live test; do not repeat its DB migration or modify the working reward path.
+- The already-committed R188607 raw1150 handler remains the next runtime gate. It requires exactly one EventType34 membership at PartyType148 and one owned ItemPoint item; it debits one item and increments personal fdPoint/fdAccPoint in one transaction, then queues raw1303 status4 only after COMMIT.
+- Next test: use a controlled member with one owned ItemNum132400; record pre/post inventory count and both personal counters. Expected deltas are inventory -1, fdPoint +10,000, fdAccPoint +10,000, and raw1303 status4/Client item refresh.
+- If the new reward-test account does not own ItemNum132400, do not assume the reward group grants a Potion. Use an account with an existing owned ItemPoint item or separately review the normal item grant path before any grant.
+- RoomKind392–402/PlayerCount392–402 remains a separate empty-room creation blocker. No DB values are to be guessed.
+- Evidence boundary: reward pass is user-reported; raw1150, Release build, and full Event Channel/GUI flow are not yet verified.
