@@ -6598,3 +6598,15 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Updated the MapInfo runtime report and separate parameter report with the exact DDL/relationship evidence. Updated active next task and continuity.
 - Next: user runs catalog diagnostic and returns every result set; no RoomKind/PlayerCount/MapInfo migration until direct source evidence is identified.
 - No DB writes, production C# changes, Release build, or live Client test were performed.
+
+
+### 2026-12-31 — User returned secondary Atelier RoomKind source catalog
+
+- Reviewed the user's six result sets and both attached full text outputs (schema/column inventory and stored-routine definitions).
+- Table inventory surfaced `EssenMapEvent` with `fdRoomkindID/fdMapNum/fdUseRoomKind` and `EssenMapBoardInfo` with `fdRoomKindID/fdMapNum`; these are the next direct candidate row sources.
+- Also surfaced `GameDataCompetitionEventRoomKindInfo` (`fdScheduleNum/fdPartyType/fdRoomKind/fdAccPoint`) and `EssenCompetitionEventPoint2_Logic_RoomKind_GameMode` (`fdRoomKind/fdGameMode`). Treat these as competition/scoring evidence only unless a Server callsite proves otherwise.
+- Full supplied procedure output confirms `usp_getRoomKindID` selects only `fdRoomKindID,fdGameMode,fdChannel,fdPlayMode` from `essenroomkindid`. No supplied routine body references EssenMapEvent or EssenMapBoardInfo as an alternate RoomKind loader.
+- Trigger result set: no rows. View result set: no rows.
+- Added read-only diagnostic `database/diagnostics/G01_Atelier_Secondary_RoomKind_Map_Sources_ReadOnly.sql` with eight result sets for candidate rows, target/control crosswalks, scoring data, and DDL.
+- Next: user runs the diagnostic and returns every result set. Even if map-crosswalk rows exist, they do not by themselves unblock AgentServer QuickJoin/MAKE_ROOM; still need authoritative `essenroomkindid` GameMode/Channel/PlayMode and PlayerCount Min/Max/Use.
+- No DB writes, C# changes, Release build, Server startup or live Client test were performed.
