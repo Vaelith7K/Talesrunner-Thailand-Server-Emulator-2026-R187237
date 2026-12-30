@@ -1413,3 +1413,30 @@ Inspected the actual working-branch handler and serializer:
 Detailed report: `reports/R188607/G01_OfficialCompetitionOpenTime_ACK_Audit_2026-12-31.md`.
 
 Next concrete action: inspect the R188607 Client receive dispatch/parser for logical2055/raw350; locate the four sequential field reads and their destination state, then trace the visible schedule label's getter. No DB change, source change, build, restart, or Client test was performed in this audit.
+
+
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (R188607 SeasonChannelSchedule ACK field order corrected)
+
+**Confirmed Client parser contract**
+- R188607 raw ACK2117 dispatch case VA 0x1406E51D3 calls parser VA 0x1407B3180.
+- Parser reads Int32 row count; for each row: three strings (Start, End, RoomKinds), each with a UInt16 byte length, then Int32 row ID.
+- It stores strings at row offsets +0x00/+0x20/+0x40 and row ID at +0x60; row stride 0x68.
+- String helper 0x1406BC330 reads the 2-byte length then exactly that many bytes.
+- Server PacketWriter.WriteAnsiFixed_intSize writes a 2-byte length and TRAnsi bytes, so the string prefix/encoding already matches. The actual pre-change defect was **row field order**: server emitted Int32 ID before the strings.
+
+**Implemented profile-isolated correction**
+- `SEASON_CHANNEL_SCHEDULE_ACK.cs`: new R188607 layout sends Start, End, RoomKinds, then Int32 Id.
+- Existing one-argument constructor defaults to the original legacy order; other Client profiles retain their original format.
+- `CompetitionEventHandle.cs`: all six known schedule ACK sends use `SendSeasonChannelSchedule`, selecting the layout by `Client.Profile.ProfileId == "R188607"`.
+- No opcode values, DB settings, date formatting, RoomKind list contents, or override-file behavior changed.
+- Added `tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js`.
+
+**Evidence / verification**
+- R188607 raw2116 request → logical2124; raw2117 ACK → logical2125.
+- Atelier GUI `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` contains `StaticText ScheduleInfo`, default `00:00 ~ 00:00`. The schedule parser's row collection goes to the Client event-listener callback. This makes the malformed ACK a strong cause candidate; the last callback-to-control setter edge is not yet proven.
+- GitHub readback in-memory assertions passed 16/16. The committed Node acceptance file itself has not been run as a local process.
+- No C# Release build, DB write, service restart, raw capture, or live Client test.
+
+Detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md`.
+
+**Next operator test after build:** capture raw2117 after R188607 enters Event Channel and verify rows decode as Start | End | RoomKinds | Id; then check whether ScheduleInfo changes to 04:00–04:59. If not, trace the callback-to-control setter. Separately verify whether `competitionEventUsingRoomKind` still omits Atelier RoomKinds392–400/402; this wire fix does not append them.
