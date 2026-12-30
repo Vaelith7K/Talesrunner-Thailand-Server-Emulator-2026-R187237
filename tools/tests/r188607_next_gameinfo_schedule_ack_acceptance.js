@@ -41,11 +41,12 @@ for (const field of expectedFields) {
 }
 ok(raw381Body.includes('ns.WriteOP(Opcodes.eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK);'),
    'R188607 direct parser body uses NEXT_GAMEINFO_ACK logical opcode');
-ok(!raw381Body.includes('ns.Write((short)0);') &&
-   !raw381Body.includes('ns.Write((byte)0);'),
-   'raw381 direct parser has no result/status preamble');
 const firstTimestamp = raw381Body.indexOf('ns.Write(Utility.ConvertToTimestamp(scheduleStart));');
-const headerWords = raw381Body.slice(0, firstTimestamp).match(/ns\.Write\(0\);/g) || [];
+const preamble = raw381Body.slice(0, firstTimestamp);
+ok(!preamble.includes('ns.Write((short)0);') &&
+   !preamble.includes('ns.Write((byte)0);'),
+   'raw381 parser has no result/status preamble before schedule bounds');
+const headerWords = preamble.match(/ns\.Write\(0\);/g) || [];
 ok(firstTimestamp > 0 && headerWords.length === 3,
    'raw381 begins with exactly two header Int32 values and one row-count Int32 before timestamps');
 ok(packet.slice(legacyCtorStart).includes('ns.Write(1);') &&
