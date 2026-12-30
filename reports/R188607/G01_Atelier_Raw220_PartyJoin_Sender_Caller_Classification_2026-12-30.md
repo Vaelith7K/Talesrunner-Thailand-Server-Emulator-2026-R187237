@@ -124,3 +124,16 @@ Current active R188607 Server path:
 - After the ACK, the handler (on OK) sends CompetitionEvent_PartyUserInfo, CompetitionEvent_RoomKindPlayerNum, and SEASON_CHANNEL_SCHEDULE_ACK. The PartyUserInfo serializer is a separate packet (logical358 / wire from TX mapping) and is not part of raw1661's reward body.
 
 Decision boundary: the RX/TX mapping and active Server serialization are confirmed. Do not add ReadLEInt16(), discard the WORD, assign PartyType from it, or change stored procedures until the exact Atelier control callback is linked to a concrete sender and the WORD's semantics are proven. The existing generic SP also expects EventType34 Essen/GameData configuration that the supplied live DB result does not contain; it can produce DB error / no valid party until that dependency is resolved. This report is not a live-client test.
+
+
+## 9. Additional owner context for generic JoinBtn callback (2026-12-30)
+
+Further static cross-reference of the callback vtable clarifies that the generic JoinBtn callback is not currently attributable to Atelier:
+
+- Function 0x1412E7440 constructs a callback object whose vtable begins at VA 0x141F068E0. The first vtable entry is 0x1412E15E0 (the JoinBtn handler); subsequent entries include 0x1412E17F0, 0x1412E1100, 0x1412E13F0, 0x1412E12E0 and 0x1412E0FA0.
+- The only direct constructors found for 0x1412E7440 are 0x14181A2ED (argument WORD 0x000F) and 0x14181B36E (argument WORD 0x001A).
+- The first constructor call is within a GUI-loading path that references gui2\\PierootParty\\Park\\Popup_Preview_Main.gui and gui\\park\\Park_AssaultRaid\\Event_GoLobby_AssaultRaid.gui; another associated path references gui2\\WinterFestival2016\\Park\\Popup_WinterFestival.gui. These are legacy park/event popup resources, not the 2025 Atelier TeamJoinBase resource.
+- The callback's exact resource ownership may be shared by a generic popup manager, so this is not proof that those three resources are its only users. It is sufficient to classify this JoinBtn caller as a generic/legacy UI path until a direct 2025 Atelier object-to-vtable binding is shown.
+- The Atelier binary TeamJoinBase contains ImageButton JoinTeam at offset 1004 in the 1,664-byte descriptor, followed by visual ImageDown/Normal/Over/Disable/Focus properties. The inspected bytes do not contain an embedded callback/action name. No descriptor-level pointer to vtable 0x141F068E0 was established.
+
+This further weakens the hypothesis that 0x1412E15E0 sends the Atelier PartyJoin. The raw220 sender/body is known globally; no direct caller in the currently inspected set is proven to belong to 2025 Atelier.
