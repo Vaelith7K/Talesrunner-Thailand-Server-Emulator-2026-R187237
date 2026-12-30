@@ -1759,3 +1759,15 @@ Do not expect existing PartyType148 members to receive the reward after changing
 - Mark raw1150 ItemPoint controlled live test complete. No Release build is established by this test.
 - Next active G01 DB gate: obtain actual `essenroomkindid` and `EssenCompetitionEvent_PlayerCount` rows for RoomKinds392–402 and the deployed `usp_getRoomKindID` definition. Do not guess missing RoomKind values or enable empty-room creation prematurely.
 - After RoomKind DB compatibility is resolved, perform consolidated Release build and continue the remaining Lobby Event/Type47/Event Channel runtime gates.
+
+
+## 2026-12-31 — Atelier RoomKind DB gap confirmed; do not seed guessed values
+
+- User returned RoomKind read-only diagnostic results. essenroomkindid and essencompetitionevent_playercount contain only IDs381–387 in the 381–402 range; Atelier IDs392–400 and 402 have no rows. EssenMapNumByRoomKind exists but has no matching rows for Atelier. Active settings remain competitionEventOn=true / useCompetitionEvent=34.
+- Comparison only: IDs381–386 are GameMode54/Channel61/PlayMode3; ID387 is GameMode9/Channel59/PlayMode2. PlayerCount values for 381–387 are 4/8, 8/8, 8/8, 8/8, 12/12, 8/8, 4/8 respectively, all enabled. Do not transplant these values.
+- Research atelier_roominfo.txt confirms ten Client button tuples: RoomKinds392–400 and 402, MapNums5314/5315/80301/80302/5316/5317/5314/5314/5314/5318, TeamMode0 Single, ItemMode3. eventchannelgameroomui.data entry8 sets TeamIndex1=148 and SingleTeamCountRoomKind392–400, excluding 402.
+- The resource's fdRoomMode is not Server DB GameMode: Summer2025 resource rows use fdRoomMode318–323, while DB RoomKinds381–386 use GameMode54. Do not assign 392–402 into fdGameMode from fdRoomMode.
+- Server code facts: RoomHolder.LoadRoomKindInfo() loads DB GameMode/Channel/PlayMode from usp_getRoomKindID; PlayerCount loads only fdUse=1. NormalRoom.setGameMode() derives default capacity from GameMode, overrides max with PlayerCount.MaxUser, and PlayMode2 auto-readies the entrant; start validation uses PlayerCount.MinUser. AgentServer QuickJoin room creation needs RoomKindInfo; Event eligibility is Channel61 OR (RoomKindID>=310 and a PlayerCount row exists). Therefore missing RoomKindInfo is a hard blocker; do not guess Channel or caps to bypass it.
+- RoomServer.MapHolder.LoadMapRoomKind() loads EssenMapNumByRoomKind; RoomServer create path logs missing map-to-kind mapping but continues creation, so this relation table is not the primary blocker. AgentServer already has the resource MapNum crosswalk.
+- Added next read-only diagnostic to inspect usp_getMapInfo, usp_getRoomKindAttr, map-related table columns and map-check setting. Review stored procedure bodies before invoking them.
+- Next: establish map-info rows for MapNums5314,5315,80301,80302,5316,5317,5318; then find authoritative RoomKind GameMode/Channel/PlayMode and Min/Max/Use values. Do not prepare a RoomKind insert migration until these are proven. Afterward test QuickJoin empty-room creation, Release build, and remaining Lobby Event paths.
