@@ -194,3 +194,45 @@ Added `database/diagnostics/G01_Atelier_Secondary_RoomKind_Map_Sources_ReadOnly.
 8. DDL for the primary candidate tables.
 
 All statements are SELECT/SHOW only. No DB writes, production C# changes, Release build, Server startup or live Client test were performed in this checkpoint.
+
+
+## 2026-12-31 — Secondary RoomKind/Map source rows returned
+
+The user executed G01_Atelier_Secondary_RoomKind_Map_Sources_ReadOnly.sql in Navicat Premium and returned the candidate row checks and DDL.
+
+### Exact row results
+
+- EssenMapEvent target query: no rows.
+- EssenMapBoardInfo target query: no rows.
+- EssenMapNumByRoomKind: only Summer control rows 381→5308, 382→5309, 383→80201, 384→80202, 385→5310 and 386→5311. No Atelier RoomKind392–400/402 rows.
+- EssenCompetitionEventPoint2_Logic_RoomKind_GameMode: no target rows.
+- Other Point2 logic tables: no target rows.
+- GameDataCompetitionEventRoomKindInfo: no target rows.
+- Additional RoomKind limit/bonus tables: no target rows.
+
+### DDL returned by the user
+
+- EssenMapEvent: fdEventKey varchar(50) NOT NULL, fdRoomkindID int NOT NULL, fdMapNum int NOT NULL, fdUseRoomKind tinyint(1) NOT NULL; InnoDB.
+- EssenMapBoardInfo: fdRoomKindID int NOT NULL, fdMapNum int NOT NULL, fdBoardIndex int NOT NULL, nullable fdBoardType smallint, fdValue int, fdValueEx int; InnoDB.
+- GameDataCompetitionEventRoomKindInfo: fdScheduleNum, fdPartyType, fdRoomKind, nullable fdAccPoint bigint; composite PK(schedule, party, roomkind).
+- EssenCompetitionEventPoint2_Logic_RoomKind_GameMode: fdRoomKind smallint, nullable fdGameMode varchar(50); PK(fdRoomKind).
+
+### Updated Server-source cross-check
+
+Fetched active branch files directly:
+- AgentServer/AgentServer.Holders/RoomHolder.cs: LoadRoomKindInfo() populates RoomKindInfos only from usp_getRoomKindID, then separately loads enabled EssenCompetitionEvent_PlayerCount rows. The supplied deployed procedure body selects from essenroomkindid.
+- AgentServer/AgentServer.Packet/GameRoomHandle.cs: the R188607 Atelier RoomKind→MapNum switch is already present and statically crosswalked from Client atelier_roominfo.txt. Handle_RandomEnterRoom can filter existing rooms by that MapNum. But TryCreateRoomForQuickJoin() still returns false immediately when RoomHolder.RoomKindInfos.TryGetValue(roomkindid,...) fails. It classifies non-Park requests as Event only with Server Channel61 or RoomKindID>=310 plus an enabled PlayerCount row. Therefore the Client-side map switch does not bypass the missing RoomKindInfo requirement.
+- RoomServer/RoomServer.Holders/MapHolder.cs: MapInfos is loaded from usp_getMapInfo; MapRoomKinds is loaded from EssenMapNumByRoomKind. Neither of the two secondary candidate tables is used in these inspected loaders.
+- RoomServer/RoomServer.Structuring/NormalRoom.cs: room initialization consumes RoomKindInfo.GameMode/Channel/PlayMode; PlayerCount overrides capacity and informs minimum-player validation. MapInfo absence does not reject setMapNum(), but the existing goal-time path dereferences the lookup result without a null check, so missing Atelier MapInfo remains a separate gameplay risk.
+
+The fetched files' blob SHAs at this inspection:
+- RoomHolder.cs: e4bfd19c6875dfbee096a67801cfe3415982de3d
+- AgentServer GameRoomHandle.cs: 240fe586a3b9ed3185d6a7a6ccfcb8c1770ad5c54
+- MapHolder.cs: f2745d5b237760ae1ae1fde45b464d946de02955
+- NormalRoom.cs: a3e46e629477affc297413d4b7042ef5e3fdfeda
+
+### Conclusion / next proof frontier
+
+The secondary candidate tables do not supply target data in this live DB snapshot. No target RoomKind↔MapNum crosswalk was found in EssenMapEvent, EssenMapBoardInfo or EssenMapNumByRoomKind, and no target rows were found in the inspected scoring/limit/bonus candidates. This does not establish that the tables are globally unused; it establishes that the returned target queries are empty and the inspected Server loaders do not consume the first two as RoomKindInfo sources.
+
+The immediate blocker remains the absent essenroomkindid rows for RoomKinds392–400/402. PlayerCount rows and Atelier tblMapInfo rows also remain absent. No target RoomKind GameMode/Channel/PlayMode, PlayerCount Min/Max/Use, or map metadata value can safely be synthesized from these results. Keep empty-room QuickJoin and normal MAKE_ROOM fail-closed; do not create a migration from these candidate tables.
