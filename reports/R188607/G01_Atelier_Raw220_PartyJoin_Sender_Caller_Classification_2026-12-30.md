@@ -105,3 +105,22 @@ What is now established:
 6. Keep raw1150 capture-only until ACK and inventory-debit/point-credit transaction proof exists.
 
 No Server C# or database rows/procedures were changed in this research increment. No build or live Client action test was run.
+
+
+## 8. Runtime RX/TX map and active Server handler contract
+
+R188607 per-client mapping files in the emulator repo:
+
+- protocol-maps/R188607/agent_rx_broad.tsv blob 377cebfce788c79961381ac36b2fa6e686e52d35: raw wire 220 maps to internal 1706, eServer_COMPETITION_EVENT_PARTY_JOIN_REQ.
+- protocol-maps/R188607/agent_tx_broad.tsv blob 3f9e19e4263d5391df4d8f5ea5f97708e01c43b2: internal 401, eServer_COMPETITION_EVENT_PARTY_JOIN_ACK, maps to wire 1661.
+- Opcodes.cs defines request logical opcode 1706 and ACK logical opcode 401; the R188607 opcode TSV independently contains eServer_COMPETITION_EVENT_PARTY_JOIN_REQ at wire 220 and ACK at 1661.
+
+Current active R188607 Server path:
+
+- ClientConnection.cs dispatches logical 1706 to CompetitionEventHandle.Handle_PartyJoin(ClientConnection, PacketReader reader, byte last).
+- Current CompetitionEventHandle.cs blob at time of this inspection: 1300756ff60f18f642381a21b027db4848e19a98.
+- The handler accepts PacketReader reader but does not call any reader.Read... method before invoking usp_competitionEvent_partyJoin(userNum,eventType). This is an observable mismatch against the statically confirmed Client sender body (one WORD). Whether the WORD is intentionally ignored by all supported callers or is required to select PartyType is not yet established.
+- Current CompetitionEvent_PartyJoinOK.cs blob 3b1d7fa43967d4b17dc4907844c4fa7980ff5c08 serializes logical ACK 401 as: result:int32; if result=OK then joinPartyType:int16, SubPartyType:int16, rewardCount:int32, then each reward tuple as type:int32, id:int32, count:int32, int.MaxValue:int32, 0:int32. Per the TX map, that packet is wire raw1661.
+- After the ACK, the handler (on OK) sends CompetitionEvent_PartyUserInfo, CompetitionEvent_RoomKindPlayerNum, and SEASON_CHANNEL_SCHEDULE_ACK. The PartyUserInfo serializer is a separate packet (logical358 / wire from TX mapping) and is not part of raw1661's reward body.
+
+Decision boundary: the RX/TX mapping and active Server serialization are confirmed. Do not add ReadLEInt16(), discard the WORD, assign PartyType from it, or change stored procedures until the exact Atelier control callback is linked to a concrete sender and the WORD's semantics are proven. The existing generic SP also expects EventType34 Essen/GameData configuration that the supplied live DB result does not contain; it can produce DB error / no valid party until that dependency is resolved. This report is not a live-client test.
