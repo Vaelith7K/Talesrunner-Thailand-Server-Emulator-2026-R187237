@@ -1672,3 +1672,12 @@ Following the returned read-only diagnostic results, the write-capable seed was 
 User returned all 12 seed result sets. Preflight was empty for Essen/GameData definitions, EventType34 JoinRatioReward PartyTypes148/149, both SubParty tables, and PartyType148 membership (count 0). Postflight showed exactly one Essen row (34,148,'2025 Atelier', rewardGroup0, point0, memberCount0, limitExp0, fdGroup0), one GameData row (34,148,point0,memberCount0), no SubParty rows in either table, PartyType148 membership count0, and no EventType34 JoinRatioReward for PartyTypes148/149. All expected seed assertions therefore match.
 
 Critical boundary: transaction COMMIT/ROLLBACK status was not included in the user's result. The seed intentionally has COMMIT commented out. Do not assume persistence. Ask whether COMMIT was issued. If committed, verify rows from a fresh connection; if rolled back, rerun and inspect before committing. Only then run PartyJoin EventType34 and verify PartyType148/SubPartyType0, followed by raw1150 ItemNum132400 and verify inventory -1, personal fdPoint/fdAccPoint +10,000, and raw1303 status4. Report: reports/R188607/G01_Atelier_EventType34_Seed_Postflight_Results_2026-12-30.md.
+
+### 2026-12-30 — EventType34 / PartyType148 seed commit verified in Navicat
+
+- User returned Navicat Premium verification after committing the guarded seed: `@@autocommit=1`, `@@in_transaction=0`; Essen lookup returned `34,148,2025 Atelier`; GameData lookup returned `34,148`.
+- Together with the prior 12 result sets, this confirms the intended single personal 34/148 definition is present after the transaction ended. The user did not explicitly confirm a second independent connection; record this as post-COMMIT session verification, not a separate-connection test.
+- Supersedes the earlier checkpoint that said COMMIT status was unknown. Do not rerun the seed.
+- Runtime gate now: controlled test user → Atelier PartyJoin → query UserCompetitionEventPartyInfo (PartyType148, SubPartyType0, baseline fdPoint/fdAccPoint) → raw1150 ItemNum132400 → verify inventory -1 and personal fdPoint/fdAccPoint +10,000 → raw1303 status4.
+- No runtime PartyJoin/ItemPoint, SQL execution by assistant, Server startup, Node test, Release build, or live Client validation has been performed. RoomKind392–402 / PlayerCount remains separate.
+- Report: `reports/R188607/G01_Atelier_EventType34_Seed_Commit_Verification_2026-12-30.md`.
