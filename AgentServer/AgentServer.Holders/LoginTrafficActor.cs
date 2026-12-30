@@ -58,6 +58,8 @@ namespace AgentServer.Holders
 }
 
 
+namespace AgentServer.Holders
+{
 	/// <summary>
 	/// Broadcasts the R188607 closing-minute time bounds once per local day.
 	/// It is intentionally separate from the optional LoginTrafficManager queue actor.
@@ -95,3 +97,5 @@ namespace AgentServer.Holders
 			return true;
 		}
 	}
+
+}
