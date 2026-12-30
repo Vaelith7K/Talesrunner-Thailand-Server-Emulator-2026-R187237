@@ -156,3 +156,41 @@ The user executed `G01_Atelier_MapOption_RoomKind_Routine_FK_ReadOnly.sql` in `t
 No value for Atelier RoomKind GameMode/Channel/PlayMode or PlayerCount Min/Max/Use is established. The Atelier RoomKind rows 392–400/402, PlayerCount rows and all seven Atelier `tblMapInfo` records remain missing in the user-returned live snapshot. No migration is safe.
 
 Next: run `database/diagnostics/G01_Atelier_RoomKind_Authoritative_Source_Catalog_ReadOnly.sql` and return all six result sets. No DB write, production source change, Release build or live Client test was performed.
+
+
+## 2026-12-31 — Secondary DB source catalog returned
+
+The user returned the six-result-set catalog scan from MariaDB 10.4.28 / `tr_game_db` (including the two attached full outputs containing the column catalog and stored-routine definitions).
+
+### What the catalog establishes
+
+- The table/column inventory confirms additional RoomKind/MapNum-shaped candidates beyond the four tables previously examined:
+  - `EssenMapEvent`: `fdRoomkindID`, `fdMapNum`, `fdUseRoomKind`.
+  - `EssenMapBoardInfo`: `fdRoomKindID`, `fdMapNum`.
+  - `GameDataCompetitionEventRoomKindInfo`: `fdScheduleNum`, `fdPartyType`, `fdRoomKind`, `fdAccPoint`.
+  - `EssenCompetitionEventPoint2_Logic_RoomKind_GameMode`: `fdRoomKind`, `fdGameMode`.
+  - Other RoomKind-scoped tables include competition play limits, RoomKind play limits, entry/level restrictions, guild bonus points, and point-logic tables.
+- The routine inventory includes `usp_getRoomKindID`, `usp_getRoomKindAttr`, `usp_getMapInfo`, and the CompetitionEvent routines. The supplied full routine-definition output shows `usp_getRoomKindID` selects only from `essenroomkindid`; it does not synthesize or join a secondary RoomKind source. No supplied routine definition references `EssenMapEvent` or `EssenMapBoardInfo`.
+- The catalog's trigger result set returned **no rows**. The view result set also returned **no rows**.
+- The routine-definition result is not a reliable source of an alternate RoomKind loader: no additional routine was identified that populates `essenroomkindid` or the AgentServer RoomKindInfo contract.
+- These candidates have not yet been queried for actual Atelier rows. Their column names alone do not prove that they drive room creation.
+
+### Interpretation boundary
+
+`EssenMapEvent` and `EssenMapBoardInfo` are the next useful read-only data checks because they explicitly pair RoomKind and MapNum. `GameDataCompetitionEventRoomKindInfo` and the `Point2_Logic` tables are event/scoring data keyed by RoomKind; even if they contain Atelier IDs, they do not replace the Server's `essenroomkindid` projection (GameMode/Channel/PlayMode) or the independently loaded PlayerCount Min/Max/Use values.
+
+No target RoomKind values or PlayerCount values are established by this catalog. The immediate missing-`RoomKindInfo` blocker remains. Missing Atelier `tblMapInfo` rows remain a separate gameplay risk. Do not copy values from similarly named fields or scoring tables.
+
+### Next read-only query
+
+Added `database/diagnostics/G01_Atelier_Secondary_RoomKind_Map_Sources_ReadOnly.sql` to query:
+1. `EssenMapEvent` for target RoomKinds and MapNums.
+2. `EssenMapBoardInfo` for target RoomKinds and MapNums.
+3. Existing `EssenMapNumByRoomKind` controls and target IDs.
+4. `EssenCompetitionEventPoint2_Logic_RoomKind_GameMode` target rows.
+5. Other RoomKind point-logic rows (explicitly scoring-only).
+6. `GameDataCompetitionEventRoomKindInfo` target rows.
+7. Additional RoomKind-scoped limit/bonus tables.
+8. DDL for the primary candidate tables.
+
+All statements are SELECT/SHOW only. No DB writes, production C# changes, Release build, Server startup or live Client test were performed in this checkpoint.
