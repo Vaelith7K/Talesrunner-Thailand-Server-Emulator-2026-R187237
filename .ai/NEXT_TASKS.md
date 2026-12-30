@@ -1,3 +1,20 @@
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier map controls disabled: PlayerCount allowlist gap)
+
+**Screenshot diagnosis:** the Atelier page and SelectModeDlg controls are present; all ten Join cards appear grey/Preparing. The high-confidence cause is missing enabled `EssenCompetitionEvent_PlayerCount` rows for RoomKinds392–400/402. AgentServer builds `RoomKindPlayerNum` from `fdUse=1` rows and the PlayerCount ACK serializes only that list. User's old packet capture `intercept.txt` line624 shows the Client requests raw1122/logical455 and receives raw481/logical1624 with 35 RoomKind records, none Atelier. Server source comment says an incomplete list leaves event tabs with no enterable modes. Exact per-control Client state branch remains to be disassembled.
+
+### Distinct blockers
+- RoomKindInfo: applied/DB-readback verified for all ten; not yet confirmed reloaded by restarting AgentServer and RoomServer.
+- PlayerCount: no rows for 392–400/402. This is the current UI allowlist gap and also supplies MinUser/MaxUser. Values are unknown; do not copy MapOption or one historical common cap.
+- MapInfo: all seven Atelier map records absent; separate gameplay/GoalIn risk, not the current best-supported disabled-card cause.
+- Other partial Event GUI: seven EventChannelRenewal raw requests are capture-only/no-ACK (726,799,1070,1227,1579,1797,1811). Panels depending on these remain data-incomplete. Use capture logs to attribute the exact missing panels; never send guessed ACKs.
+
+### Next operator action
+Run `database/diagnostics/G01_Atelier_PlayerCount_Schema_Preflight_ReadOnly.sql` and return all five result sets. Then establish authoritative fdMin/fdMax/fdUse for each Atelier RoomKind before any guarded PlayerCount test. Keep current RoomKindInfo rollback ledger. Once both metadata tables are ready, restart both services and verify ACK membership then Join_1. Do not Ready/start/GoalIn while MapInfo is missing.
+
+Detailed report: `reports/R188607/G01_Atelier_PlayerCount_UI_Eligibility_Parameters_2026-12-31.md`.
+
+---
+
 ## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier RoomKindInfo test applied)
 
 **Live DB result returned by user:** guarded Apply gate was open (0 existing target rows, 0 triggers); all ten rows 392–400 and402 were inserted; rollback ledger contains ten rows; SELECT readback confirms GameMode54 / Channel61 / PlayMode3 for all ten. Name columns are blank/NULL. Status is operator-applied and DB-readback verified, not yet service/runtime or live Client verified.
