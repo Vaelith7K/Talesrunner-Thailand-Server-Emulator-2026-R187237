@@ -1458,3 +1458,10 @@ This is static Client proof, not a live Server packet sample. Keep raw1150 captu
 Client disassembly shows three UI callers of the shared exact ItemNum/PartyType helper `0x140CBF290`: `0x140F1D648`, `0x1412BFBEE`, `0x14134909C`. Each checks action `0x00B2`, passes the selected ItemNum and current PartyType, and reuses confirmation callback `0x140F23050` plus the raw1150 serializer `0x14070DA90`. The full screen labels of the two extra callers are not assigned yet.
 
 The dedicated ItemPoint parser `0x140CE2E40` performs three integer conversions and stores a 12-byte record (first two numbers in the first eight bytes, third number at +8); it does not convert/store the fourth `fdAddSeasonPassPoint` boolean in this runtime map. Server-side use of that boolean remains unknown, so do not infer `fdAccPoint` update amount from the boolean alone.
+
+
+## 2026-12-30 G01 — raw1258 failure ACK default-path classification
+
+The raw1150 request registration statically associates raw1303 and raw1258 as its two response IDs. The raw1258 slot in the examined receive dispatcher resolves to `0x1406E59D7`, whose generic diagnostic branch calls `0x1407608A0`, logs `[%s]Unknown. protocol=%s` using context `CCommunityClient::dispatchPacket`, and releases the temporary diagnostic buffer. No typed raw1258 payload reader or packet-specific callback is selected on that slot.
+
+Keep the distinction explicit: the opcode-name table/registration calls raw1258 a failure ACK, but the examined Client dispatch path has no dedicated parser. Its body schema and any alternate subsystem handling remain unknown. Do not send a guessed empty/structured raw1258 ACK. Continue with raw1150 capture-only until the deployed persistent inventory mutator and atomic personal-score transaction are proven.

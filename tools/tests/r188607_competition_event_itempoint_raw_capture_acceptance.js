@@ -102,6 +102,8 @@ ok(pairReport.includes('0x777') && pairReport.includes('HS_ERR_UNKNOWN') && pair
    'raw1303 status1/status2/status3 callback keys resolve to the explicit Client error messages');
 ok(pairReport.includes('0x14074BF4F') && pairReport.includes('0x140767300') && pairReport.includes('0x04EA') && pairReport.includes('0x0517') && pairReport.includes('two WORD response IDs'),
    'Client registration helper binds raw1150 to raw1303 success and raw1258 failure response IDs');
+ok(pairReport.includes('0x1406E59D7') && pairReport.includes('Unknown. protocol=%s') && pairReport.includes('CCommunityClient::dispatchPacket') && pairReport.includes('no typed payload parser'),
+   'raw1258 is documented as the generic unknown-protocol diagnostic slot, not a typed failure-ACK parser');
 ok(pairReport.includes('LANGUAGECODE') && pairReport.includes('language header') && pairReport.includes('strongest Client-side candidate'),
    'report documents the header-adjusted string-table ordinal and distinguishes the Client-required status4 key from the unverified Server response');
 

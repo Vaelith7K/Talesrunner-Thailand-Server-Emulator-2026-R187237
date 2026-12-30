@@ -880,3 +880,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Rechecked ItemPoint parser `0x140CE2E40`: it performs three numeric conversions, stores a 12-byte record for ItemNum/Point/PartyType, and does not convert/store the fourth `fdAddSeasonPassPoint` boolean in this Client runtime map.
 - This does not prove the Server ignores the boolean. Continue to locate server-side use before deriving `fdAccPoint` behavior from false.
 - Next: owner-run expanded read-only DB diagnostic and exact persistent item-debit definitions; resolve DWORD2 equality. No team aggregate.
+
+
+### 2026-12-30 — raw1258 failure-ACK receive path classified
+
+- The Client initializer registers raw1150 with two response IDs: raw1303 success and raw1258 failure. The receive-dispatch table slot for raw1258 resolves to `0x1406E59D7`, not a dedicated payload parser.
+- The target branch calls `0x1407608A0` and logs `[%s]Unknown. protocol=%s` (`0x141D48938`) under `CCommunityClient::dispatchPacket` (`0x141D48960`), then releases the temporary diagnostic buffer. No typed payload reads or packet-specific ACK callback were observed on this slot.
+- Classification: registered/named failure response, but generic unknown-protocol fallback in the examined dispatcher. This does not establish an empty body, payload schema, or whether another subsystem handles the ID.
+- **Next:** do not synthesize raw1258. Keep raw1150 capture-only; obtain the owner's read-only inventory diagnostic and deployed mutator definitions, then prove one atomic Potion debit + personal EventType-34 score update and capture the actual raw1303 response.

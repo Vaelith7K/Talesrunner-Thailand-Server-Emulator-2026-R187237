@@ -49,7 +49,7 @@ A cross-reference scan found function 0x140CE6B60 and its single caller 0x14011C
 **Still open:**
 1. Whether the Server emits status 4 for raw1150 still needs a live response or Server-side contract. Client-side map semantics are resolved: status 4 updates the active `useCompetitionEvent` pair (34 for Atelier), while status 0 updates fixed key `0` only.
 2. Raw1303 DWORD2 / `InventoryRefreshItemArg` exact relationship to raw1150 ItemNum.
-3. Raw1258 failure semantics (no dedicated receive-dispatch case was found in the examined dispatcher).
+3. Raw1258 is registered as the failure response, but its slot in the examined Client receive dispatcher resolves to the generic `Unknown. protocol=%s` diagnostic (`CCommunityClient::dispatchPacket`); no typed raw1258 payload parser or packet-specific callback was found. Its payload schema and whether another subsystem handles it remain unproven.
 4. The authoritative DB routine/transaction for consuming one Potion ItemNum and adding its configured personal score atomically; `usp_competitionEvent_addPoint` matches status-0 arithmetic but is not yet proven as the intended raw1150 producer.
 5. Raw1739 contribution-list request/ACK schema and whether that UI path belongs to Atelier.
 6. How PartyType149 is used and when it is granted; do not infer teams.
@@ -58,7 +58,7 @@ Do not seed team aggregates, do not infer that 148/149 are teams, and do not pat
 
 ## 5. Next trace frontier
 
-Continue from the raw1150 server consume/persistence gap: run the expanded READ-ONLY inventory diagnostic against active `tr_game_db` to identify descriptor class, actual inventory table, and all persistent item mutators/triggers/scheduled events. Obtain exact deployed `SHOW CREATE` definitions for the relevant routines. Client-side raw1303 map-key behavior is resolved: status 4 updates active `useCompetitionEvent` (34 for Atelier); status 0 updates fixed key `0`. The ItemPoint resource loader parses only the first three numeric columns into its 12-byte map record; the fourth `fdAddSeasonPassPoint` boolean is not part of this Client map. Remaining Client-side edge is the DWORD2-to-request ItemNum relation. The Server raw1150 status4 implementation remains unconfirmed. Only then design one atomic personal-score + inventory update; no team aggregate.
+Continue from the raw1150 server consume/persistence gap: run the expanded READ-ONLY inventory diagnostic against active `tr_game_db` to identify descriptor class, actual inventory table, and all persistent item mutators/triggers/scheduled events. Obtain exact deployed `SHOW CREATE` definitions for the relevant routines. Client-side raw1303 map-key behavior is resolved: status 4 updates active `useCompetitionEvent` (34 for Atelier); status 0 updates fixed key `0`. The ItemPoint resource loader parses only the first three numeric columns into its 12-byte map record; the fourth `fdAddSeasonPassPoint` boolean is not part of this Client map. Remaining Client-side edge is the DWORD2-to-request ItemNum relation. The Server raw1150 status4 implementation remains unconfirmed. Raw1258 is now narrowed to a generic unknown-protocol diagnostic/default slot in the examined Client receive dispatcher (no typed payload parser); its body schema remains unknown. Only then design one atomic personal-score + inventory update; no team aggregate.
 
 ## 6. Verification boundary
 
@@ -248,7 +248,11 @@ The last raw1303 DWORD is passed unchanged into `0x140721370`. That function bui
 
 Therefore raw1303 DWORD2 is an inventory **ItemNum selector for a subsequent one-item refresh**. Its business role is now stronger than the former generic `InventoryRefreshItemArg` label. What is not yet proven is that this number is always identical to the ItemNum from the triggering raw1150 request; the server could return a different item to refresh, and no runtime sample has been observed.
 
-The receive dispatcher raw1258 default target `0x1406E59D7` formats/logs the unhandled response and disposes its parse buffer. In the examined raw-opcode dispatch table, the failure ACK has no dedicated payload parser. Treat it as unhandled by this Client path, not as an alternate success schema.
+The receive dispatcher raw1258 default target `0x1406E59D7` takes the generic diagnostic branch rather than a raw1258-specific payload parser:
+- It calls `0x1407608A0` to format the protocol name/diagnostic value.
+- It calls the logger `0x14002AEC0` with format string `0x141D48938` = `[%s]Unknown. protocol=%s` and context string `0x141D48960` = `CCommunityClient::dispatchPacket`.
+- It then releases the temporary diagnostic buffer through `0x140029E90`.
+No typed payload fields are read and no packet-specific ACK callback is selected on this table slot. Thus the Client initializer's raw1150→raw1258 registration and the native opcode name identify it as the named failure response, but they do not establish a body schema or a usable failure-ACK contract. This finding is scoped to the examined receive dispatcher; it does not rule out a different subsystem handling the ID. Do not fabricate an empty or structured raw1258 response.
 
 
 ## 15. Raw1150 Client request initiation — complete static sender chain

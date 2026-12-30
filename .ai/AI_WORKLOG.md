@@ -6169,3 +6169,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Parsed `0x140CE2E40`: three numeric conversions feed a 12-byte runtime row; fourth `fdAddSeasonPassPoint` boolean is not parsed/stored in this Client map. Server-side use remains unproven.
 - Added acceptance assertions and updated task/continuity/worklog. No Server handler, SQL or DB rows changed; no build/test/live client test performed.
 - Next: await read-only DB mutator outputs; resolve DWORD2 identity and server persistence/atomicity. No team aggregate.
+
+
+### 2026-12-30 — raw1258 receive fallback disassembly
+
+- Revisited the exact raw1258 receive-dispatch table target `0x1406E59D7` in the SHA-verified R188607 Client executable.
+- The default branch calls `0x1407608A0` and logs `[%s]Unknown. protocol=%s` (`0x141D48938`) under context `CCommunityClient::dispatchPacket` (`0x141D48960`), then releases the temporary diagnostic buffer through `0x140029E90`. No typed payload field reads or raw1258-specific callback were observed on this dispatch slot.
+- This sharpens, but does not overstate, the earlier result: raw1258 is indeed registered/named as raw1150's failure response, yet this examined Client dispatcher treats its slot as generic unknown protocol. It does not prove the response body is empty or that no other subsystem can handle it.
+- Updated the focused report, active next-task queue, continuity notes, and acceptance assertion. No production code, ACK serializer, SQL, DB data, or configuration changed. The static acceptance script was updated but not executed; no build, DB mutation, startup, packet capture, or live Client test is claimed.
+- Next: keep raw1150 capture-only and obtain the active DB diagnostic output plus exact deployed persistent inventory-mutator definitions before designing the atomic personal score + one-item debit path. No team aggregate.
