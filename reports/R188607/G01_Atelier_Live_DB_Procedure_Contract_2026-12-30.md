@@ -253,3 +253,10 @@ No packet serializer or response send was added in this checkpoint. It remains b
 The shared `MySqlCommandHelper` opens a fresh `MySqlConnection` in its constructor and exposes parameter/execute/read methods but no way to attach a caller-owned `MySqlTransaction`. Do not use one or more independent helper instances for a combined raw1150 operation: they cannot share a caller's transaction.
 
 The existing Server code already uses direct `MySqlConnection` and `MySqlCommand` for event-scoped lookups. A future handler may own one direct connection plus `MySqlTransaction`, then set that same transaction on every command and call the verified transaction-neutral `usp_competitionEvent_addPoint` using that connection. The stored procedure must remain free of `START TRANSACTION`/`COMMIT`; the C# wrapper is the sole transaction owner. Any failure to find the locked inventory/membership rows or to observe the exact before/after score deltas must roll back and withhold raw1303 status4.
+
+
+## 17. Separate test-stock grant route — signature still to verify
+
+The supplied definition of `usp_giveItemByUserNum` confirms that it looks up `tblAvatarItemDesc` using `fdCharacter,fdPosition,fdItemKind`, then updates/inserts the ordinary `tblAvatarUser` ownership/count row. It starts and commits its own transaction, so it is suitable only as an independent, normal grant operation before the raw1150 test. It must not be called within the debit+score transaction.
+
+The four descriptor tuples are `(0,178,69..72)` for ItemNums 132388/132394/132400/132406. The next READ-ONLY query now retrieves exact parameter signatures for `usp_giveItemByUserNum`, `usp_giveItemByDescNum`, `usp_deleteUserItem` and `usp_competitionEvent_addPoint`. No grant command is authorized or executed yet; first confirm the signature, `fdCanStack`, and a dedicated test user.

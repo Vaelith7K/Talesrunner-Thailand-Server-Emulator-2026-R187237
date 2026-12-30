@@ -89,6 +89,9 @@ ok(personalAddPointReport.includes('EventType 34') && personalAddPointReport.inc
    'EventType34 AddPoint crosswalk preserves the personal-only contract and blocks a non-atomic raw1150 shortcut');
 const liveItemPointDbReport = read('reports/R188607/G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md');
 const itemPointCleanupDiagnostic = read('database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql');
+ok(itemPointCleanupDiagnostic.includes('information_schema.PARAMETERS') && itemPointCleanupDiagnostic.includes('usp_giveItemByUserNum'),
+   'follow-up diagnostic retrieves the separate normal test-stock grant procedure signature without executing it');
+
 ok(liveItemPointDbReport.includes('132388,0,178,69') && liveItemPointDbReport.includes('no owned row for any of the four ItemNums'),
    'live diagnostic proves the four Potion descriptors route to ordinary inventory but no test owner row currently exists');
 ok(liveItemPointDbReport.includes('usp_deleteUserItem') && liveItemPointDbReport.includes('START TRANSACTION') && liveItemPointDbReport.includes('COMMIT'),

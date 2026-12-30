@@ -928,3 +928,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 
 - `AgentServer.Database.MySqlCommandHelper` creates/opens its own connection and does not expose a `MySqlTransaction` binding. It cannot be used to sequence the inventory debit, Collection cleanup and personal AddPoint in one caller-owned transaction.
 - The R188607 event handler already uses direct `MySqlConnection` / `MySqlCommand` for scoped DB reads. A future raw1150 handler should own one direct connection+transaction and bind every command (including `CALL usp_competitionEvent_addPoint`) to it. Keep AddPoint transaction-neutral; the wrapper owns commit/rollback and verifies the exact score deltas before sending raw1303 status4.
+
+
+### 2026-12-30 — Separate normal Potion test-grant path identified
+
+- User-supplied routine output shows `usp_giveItemByUserNum` resolves the descriptor tuple `(fdCharacter,fdPosition,fdItemKind)` and inserts/increments ordinary `tblAvatarUser`. Its own START TRANSACTION/COMMIT means it is a separate grant operation, never a nested raw1150 debit helper.
+- Known tuples: 132388→(0,178,69), 132394→(0,178,70), 132400→(0,178,71), 132406→(0,178,72).
+- Extended the cleanup READ-ONLY diagnostic to retrieve exact `information_schema.PARAMETERS` metadata for grant/delete/AddPoint routines. No test Potion was granted. Do not draft/run a grant until exact signature, `fdCanStack` and a dedicated test user are confirmed.

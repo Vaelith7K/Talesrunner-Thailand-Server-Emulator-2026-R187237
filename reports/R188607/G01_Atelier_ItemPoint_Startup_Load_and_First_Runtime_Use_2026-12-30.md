@@ -496,3 +496,16 @@ Source review of the active R188607 Server branch confirms:
 The shared `AgentServer.Database.MySqlCommandHelper` constructor always creates and opens its own `MySqlConnection(Conf.Connstr)`. Its API has no `MySqlTransaction` property or transaction-injection constructor. It is therefore not suitable for coordinating the Inventory decrement, optional Collection cleanup and `usp_competitionEvent_addPoint` call in one caller-owned transaction.
 
 The existing R188607 `CompetitionEventHandle` already uses direct `MySqlConnection` / `MySqlCommand` blocks for event-scoped membership lookups. A future raw1150 transaction should likewise own one connection and one `MySqlTransaction`, bind every SQL command (including the call to the transaction-neutral `usp_competitionEvent_addPoint`) to that transaction, verify both score deltas and inventory row effects, then commit before sending raw1303 status4. This is a design crosswalk only; no production method has been added.
+
+
+## 26. Normal test-stock grant path identified (not executed)
+
+The uploaded live routine definition for `usp_giveItemByUserNum` shows that it resolves an item descriptor by the tuple `(fdCharacter, fdPosition, fdItemKind)`, then updates/inserts the user's ordinary `tblAvatarUser` row for this descriptor class. It owns its own `START TRANSACTION`/`COMMIT`, so it can be used only as a separate item-grant operation before the raw1150 consumption test; never call it inside the combined debit+score transaction.
+
+The four known tuples from the user's live descriptor output are:
+- 132388 → `(0,178,69)`
+- 132394 → `(0,178,70)`
+- 132400 → `(0,178,71)`
+- 132406 → `(0,178,72)`
+
+The upcoming cleanup diagnostic now queries `information_schema.PARAMETERS` for the exact signature of `usp_giveItemByUserNum` and related routines before any grant command is drafted. No Potion has been granted and no DB mutation has been performed. Do not run a grant until a dedicated test account is selected and the returned signature/`fdCanStack` metadata are checked.

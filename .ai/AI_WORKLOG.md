@@ -6227,3 +6227,10 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Existing `CompetitionEventHandle` event-scoped DB queries already use direct `MySqlConnection`/`MySqlCommand`, which is the right foundation for a future raw1150 transaction owner.
 - Planned safe shape: one direct connection + one transaction; row-lock and validate membership/Inventory; direct Inventory decrement plus exact legacy Collection cleanup if present; call the transaction-neutral AddPoint stored procedure on the same connection/transaction; verify the expected fdPoint/fdAccPoint deltas; commit; then send raw1303 status4 through the raw-wire sender. Roll back and send no success response if any check fails.
 - Added the helper constraint to the reports and a source-level acceptance assertion. No production handler, serializer, SQL migration or DB data was changed. No build or test execution is claimed.
+
+
+### 2026-12-30 — Normal test Potion grant primitive traced, not called
+
+- From the user-supplied live SQL output, `usp_giveItemByUserNum` reads the descriptor using `fdCharacter,fdPosition,fdItemKind`, then inserts/increments `tblAvatarUser` for the ordinary inventory branch. The known exact tuples are 132388→(0,178,69), 132394→(0,178,70), 132400→(0,178,71), 132406→(0,178,72).
+- The grant helper itself starts/commits a transaction. It is acceptable only as a separate pre-test grant, never as part of raw1150's debit+score transaction.
+- Added the routine-signature metadata query to the follow-up READ-ONLY SQL and an acceptance assertion. No grant was performed; the exact parameter signature, `fdCanStack` and test user must be confirmed first.

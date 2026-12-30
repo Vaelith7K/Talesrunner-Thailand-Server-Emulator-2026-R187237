@@ -123,3 +123,23 @@ FROM UserCompetitionEventPartyInfo p
 INNER JOIN EssenCompetitionEventInfo e ON e.fdPartyType = p.fdPartyType
 WHERE e.fdEventType = 34 AND p.fdPartyType IN (148,149)
 ORDER BY p.fdUserNum, p.fdPartyType;
+
+
+-- Confirm the exact parameter contracts before preparing a separate,
+-- reversible test-item grant. This is metadata-only; it does not call anything.
+SELECT
+    SPECIFIC_NAME,
+    ORDINAL_POSITION,
+    PARAMETER_MODE,
+    PARAMETER_NAME,
+    DATA_TYPE,
+    DTD_IDENTIFIER
+FROM information_schema.PARAMETERS
+WHERE SPECIFIC_SCHEMA = DATABASE()
+  AND SPECIFIC_NAME IN (
+      'usp_giveItemByUserNum',
+      'usp_giveItemByDescNum',
+      'usp_deleteUserItem',
+      'usp_competitionEvent_addPoint'
+  )
+ORDER BY SPECIFIC_NAME, ORDINAL_POSITION;

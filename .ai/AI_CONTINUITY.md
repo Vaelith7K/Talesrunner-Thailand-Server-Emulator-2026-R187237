@@ -1509,3 +1509,10 @@ The new follow-up READ-ONLY SQL also inspects Collection table engines/keys, sco
 ## 2026-12-30 G01 — C# transaction owner boundary
 
 The shared `MySqlCommandHelper` always creates/opens its own connection and has no transaction-injection API. It must not be used for separate pieces of an atomic raw1150 operation. The future handler should own one direct `MySqlConnection` and `MySqlTransaction`, bind all commands and the transaction-neutral AddPoint call to that same transaction, validate before/after deltas, then commit before emitting raw1303. No production code has been changed.
+
+
+## 2026-12-30 G01 — Normal test-stock grant path found, not executed
+
+The user-supplied routine output shows `usp_giveItemByUserNum` resolves items by `(fdCharacter,fdPosition,fdItemKind)` and updates/inserts `tblAvatarUser` for ordinary inventory. It starts/commits its own transaction and therefore can only grant a dedicated test Potion before the raw1150 test, never inside the combined debit+score transaction.
+
+The four known descriptor tuples are `(0,178,69)` through `(0,178,72)` corresponding to ItemNums 132388/132394/132400/132406. The cleanup READ-ONLY SQL now captures `information_schema.PARAMETERS` for exact routine signatures. No item grant has been performed; wait for the signature and a selected test account.
