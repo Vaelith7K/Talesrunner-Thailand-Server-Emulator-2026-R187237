@@ -1074,3 +1074,15 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Correction: controller+0x90 is callable target for wrapper +0x58, not an independent callback. Do not repeat earlier misclassification.
 - Next trace TypeSelectDlg (_Join.gui) and TeamSelectDlg (_Join_TeamChoicePopup.gui), particularly Angel/Devil buttons and Random/Select Join confirmation, to identify raw220 calls and WORD values. Do not interpret zero as PartyType or event reset yet.
 - Keep PartyType148 ItemPoint personal separate from faction types 127/128, and keep RoomKind raw207 flow separate from raw220 party selection.
+
+
+## 2026-12-30 — EventType34 PartyJoin seed-contract read-only results received
+
+- User supplied the full result set from `G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql` (MariaDB 10.4.28 / tr_game_db).
+- Confirmed `EssenCompetitionEventInfo` PRIMARY key is `fdPartyType` alone; `GameDataCompetitionEventInfo` PRIMARY key is (`fdEventType`,`fdPartyType`). UserCompetitionEventPartyInfo is keyed by (user,PartyType), has personal fdPoint/fdAccPoint, and has no fdEventType.
+- No Essen or GameData rows for EventType34 / PartyTypes148–149. No Essen or GameData SubParty rows for 148/149. Existing PartyType148 membership count is 0. EventType34 JoinRatioReward query for 148/149 returns 0 rows.
+- Active settings remain `competitionEventOn=true`, `useCompetitionEvent=34`. The EventType inventory includes legacy types 0–32 with gaps and no EventType34 / PartyType148/149 row.
+- These read-only results satisfy the currently documented preflight conditions for operator review of the existing guarded insert-only seed. They do not mean the seed ran or was committed.
+- **Next:** operator reviews/runs `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql` in a controlled transaction. Inspect all postflight results; COMMIT only if exactly one Essen 34/148 and one GameData 34/148 row exist with fdGroup=0 / fdRewardGroupID=0, no subparty rows, no 148 membership before seed, and no 34/148-or-149 JoinRatioReward rows. ROLLBACK on any unexpected value.
+- After committed seed: test PartyJoin -> PartyUserInfo for one test user, requiring PartyType148 and SubPartyType0; only then test owned ItemNum132400 raw1150 and verify inventory -1 plus personal fdPoint/fdAccPoint +10,000 and raw1303 status4. RoomKind392–402/PlayerCount remains separately blocked.
+- Detailed record: `reports/R188607/G01_Atelier_EventType34_SeedContract_ReadOnly_Results_2026-12-30.md`. No DB write, build, Server startup or Client test is claimed.
