@@ -6,6 +6,16 @@ Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_regist
 
 
 
+
+
+## Superseding Client packet-path update — exact Atelier Join_ raw207 builder (2026-12-30)
+
+- Hash-verified Client `trgame_unpacked(1).exe`: SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- `Join_` prefix at `0x140D4F76F` resolves Join_1..Join_10 and directly invokes packet builder `0x140739F50`. Payload after opcode is RoomKindID LE32, three bytes (constant 2, row+0x3C, derived code 4/5/6/3 from row+0x30), MapNum LE32, final LE32 result from helper `0x140D530A0` (semantics unknown). Server Handle_RandomEnterRoom reads exactly int32, 3 bytes, int32, int32.
+- `RandomJoin_` is another direct raw207 path. `TeamJoin_` and `GroupJoin_` are callback/state paths with no direct raw207 builder observed.
+- Correction: `0x140D51AA2` is `RandomJoin_{}`, not SelectJoin. No literal SelectJoin found in this EXE. Outgoing raw220 sender/body remains unknown; a generic mapper's kind12→220 branch is a lead only.
+- Detailed field/addresses/capture limitations: `reports/R188607/G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md`. Do not conflate room QuickJoin with EventType34 personal membership or use guessed data.
+
 ## Superseding G01 update — Atelier RoomKind resource crosswalk (2026-12-30)
 
 - Research R188607 `atelier_roominfo.txt` maps Join_1..Join_10 to RoomKind 392–400 and 402 and MapNum 5314, 5315, 80301, 80302, 5316, 5317, 5314, 5314, 5314, 5318. All ten rows are TeamMode=0 (Single); this is lobby/game-room configuration, not a backend score aggregation rule. Detailed raw values and provenance: `reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md`.
