@@ -6390,3 +6390,16 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Because UserCompetitionEventPartyInfo has no fdEventType column, inserting EssenCompetitionEventInfo(34,148) would cause every existing PartyType148 membership row to resolve as EventType34, regardless of its historical origin.
 - Added a pre-INSERT count to the write-capable seed and an aggregate-only count to the read-only seed-contract diagnostic. Both require the existing PartyType148 membership count to be zero; any nonzero result is a hard stop and must be reviewed before COMMIT.
 - The acceptance harness now asserts both safeguards. No membership rows were rewritten/deleted, no SQL was executed, and no database transaction was committed.
+
+
+### 2026-12-30 — User returned G01 EventType34 PartyJoin seed-contract diagnostics
+
+- Received full output from `database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql` on MariaDB 10.4.28 / tr_game_db.
+- Confirmed indexes: EssenCompetitionEventInfo PRIMARY(fdPartyType) only; GameDataCompetitionEventInfo PRIMARY(fdEventType,fdPartyType); EssenCompetitionEventSubParty PRIMARY(fdMainPartyType,fdSubPartyType); GameDataCompetitionEventSubParty PRIMARY(fdSubPartyType); UserCompetitionEventPartyInfo PRIMARY(fdUserNum,fdPartyType). UserCompetitionEventPartyInfo has no fdEventType.
+- Supplied rows show no EventType34 or PartyType148/149 definitions in Essen/GameData; no 148/149 subparty mappings; existing PartyType148 membership count=0; EventType34 JoinRatioReward rows for PartyTypes148/149=0.
+- Existing EventType inventory covers 0–32 with gaps and does not contain 34/148/149. Active settings remain competitionEventOn=true and useCompetitionEvent=34.
+- Exact routine signatures reconfirmed: addPoint(userNum INT,point BIGINT); partyJoin(userNum INT,eventType SMALLINT); partyJoin_AfterProcess(userNum INT,joinPartyType SMALLINT,subPartyType SMALLINT,diffPercent INT); partyUserInfo(userNum INT).
+- Added focused result report `reports/R188607/G01_Atelier_EventType34_SeedContract_ReadOnly_Results_2026-12-30.md` (commit 67fa77fec0a3a6c3d5df9963832e3fd8f1630845) and updated active queue/continuity.
+- Interpretation: all observed preflight conditions for the single personal 34/148 seed are satisfied in this snapshot. This is not authorization to skip the write-capable seed's own preflight/postflight or auto-COMMIT. Essen's PartyType-only PK is a global uniqueness constraint; stop if any 148 row appears.
+- Next: operator reviews/runs the existing insert-only seed under a controlled transaction and returns postflight results. Only after a correct committed seed should PartyJoin -> PartyUserInfo be tested, followed by raw1150 ItemNum132400. Keep RoomKind392–402/PlayerCount separate.
+- No database DML/COMMIT, PartyJoin runtime, raw1150 test, build, Server startup or live Client test occurred in this session.
