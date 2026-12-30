@@ -1015,3 +1015,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Current logical401 ACK serializer emits result int32, then on OK PartyType int16, SubPartyType int16, rewardCount int32, and five int32 fields per reward. PartyUserInfo follows as a separate packet.
 - Do not patch reader or SP yet. Continue tracing the Atelier JoinTeam callback to its actual caller and determine WORD meaning; obtain live diagnostics for EventType34 Party148 and PersonalPoint mappings first.
 - See G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md §8.
+
+
+## G01 next: prove Atelier JoinTeam callback ownership
+
+- Generic raw220 JoinBtn callback 0x1412E15E0 is in vtable 0x141F068E0 constructed by 0x1412E7440; its direct constructor callsites are associated with legacy park/event UI resources (PierootParty, Park_AssaultRaid, WinterFestival2016). It is not yet a 2025 Atelier owner.
+- Atelier TeamJoinBase descriptor contains JoinTeam at byte offset 1004 but no embedded action callback name. Do not equate JoinTeam to JoinBtn.
+- Continue identifying the code that binds the 2025 Atelier JoinTeam control to a callback/action, then test whether that route reaches raw220 sender 0x14070D860. Current generic handler reader/ACK gap is recorded separately.
