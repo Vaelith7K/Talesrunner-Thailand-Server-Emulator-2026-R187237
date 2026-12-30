@@ -6319,3 +6319,10 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Client sender body is a single WORD. Current active Server Handle_PartyJoin(ClientConnection, PacketReader reader, byte last) never reads reader; it invokes generic PartyJoin SP. Recorded as an established request-body/handler gap, not an excuse to guess WORD meaning.
 - Server raw1661 ACK serializer logical401 body is result:int32; on OK, PartyType:int16, SubPartyType:int16, rewardCount:int32 and 5xint32 per reward tuple. PartyUserInfo ACK is separate.
 - Updated raw220 sender report §8, follow-up, continuity and task queue. No C# / DB changes, build or live test.
+
+
+### 2026-12-30 — JoinBtn callback vtable and UI resource owner check
+
+- Vtable at 0x141F068E0 begins with JoinBtn handler 0x1412E15E0; object constructor 0x1412E7440 has two direct callsites 0x14181A2ED (word 0x0F) and 0x14181B36E (word 0x1A). Their surrounding UI paths reference PierootParty Popup_Preview_Main, Park_AssaultRaid Event_GoLobby_AssaultRaid and WinterFestival2016 Popup_WinterFestival.
+- Atelier TeamJoinBase binary has ImageButton JoinTeam at offset 1004 and visual state properties, but no embedded callback/action name. No direct vtable binding to 0x141F068E0 is proven.
+- Updated raw220 caller report §9, Feature Matrix, continuity and NEXT_TASKS. No production code, DB writes, build or live tests.
