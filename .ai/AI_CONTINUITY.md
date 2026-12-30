@@ -42,8 +42,9 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 - User's current DB still lacks EventType34 definitions/membership, so raw1150 must fail closed without consuming ItemNum132400 until this seed is reviewed/applied and PartyJoin creates the membership.
 
 ### Verification boundary
-- Static source-text assertions against the latest GitHub files: 27/27 passed.
-- Committed Node acceptance script: `tools/tests/r188607_atelier_server_adapter_acceptance.js`; local Node script execution was not performed.
+- Initial implementation baseline source-text sweep: 27/27 assertions passed before the final seed-safety follow-up.
+- Latest GitHub readback verification after the seed-safety follow-up: 15/15 path/source checks passed, including the transaction, ACK order, RoomKind mappings, reward-cursor preflight, and historical Party148 membership guard.
+- Committed Node acceptance script: `tools/tests/r188607_atelier_server_adapter_acceptance.js`; it was extended for both new DB stop conditions but local Node script execution was not performed.
 - No Release build, DB DML, AgentServer startup, raw capture or live Client test has been run. Do not call the feature client-verified.
 
 ### Next tasks (in this order)
