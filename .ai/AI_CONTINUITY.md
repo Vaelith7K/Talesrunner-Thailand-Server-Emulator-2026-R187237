@@ -13,6 +13,16 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 > Compact resume pointer. Read this file first; load only the active workstream's report. GitHub is the project memory/archive.
 
 ## Project identity
+## CURRENT G01 FRONTIER — 2026-12-31 (Atelier MapInfo and room-create blockers)
+
+- Latest user DB results: no `tblMapInfo` rows for Atelier MapNums 5314, 5315, 80301, 80302, 5316, 5317, 5318; two MapOption rows only (394/5314 and 395/5315); no RoomKindAttr or EssenMapEvent rows; EssenMapNumByRoomKind only has the existing Summer control mappings 381–386; settings are competitionEventOn=true, useCompetitionEvent=34, useMapNumByRoomKindIDCheck=false.
+- Immediate empty-room blocker is missing `essenroomkindid` rows for Atelier RoomKinds392–400/402: AgentServer cannot load RoomKindInfo from `usp_getRoomKindID`, so both QuickJoin auto-create and normal MAKE_ROOM fail closed before RoomServer.
+- QuickJoin Event classification is Channel=61 OR (RoomKindID>=310 and enabled PlayerCount row exists). PlayerCount also changes capacity/minimum-start behavior; do not guess values.
+- Missing EssenMapNumByRoomKind is not an active creation blocker with map-check false.
+- Missing tblMapInfo does not directly reject initial NormalRoom construction, but the goal-time code later dereferences MapInfo without verifying TryGetValue succeeded; treat this as a separate gameplay risk.
+- MapOption fdNum/GameMode/Min/Max are not proven Server RoomKind fields. Do not transplant Summer RoomKind381–386 values.
+- Next: run `database/diagnostics/G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql`; report results in `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md`. Then continue seeking authoritative RoomKind and PlayerCount values. No migration/build/live test is approved or verified yet.
+
 - Repo: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
 - Branch: `work/r187237-room-inner-opcode-compat`
 - Active target/profile: **R188607**. Repo/branch R187237 naming is historical; do not switch.
