@@ -192,7 +192,7 @@ This makes the close transition work for both users already logged in before 04:
 
 ### Verification boundary
 
-- After correcting the erroneous result/status preamble and updating the test to inspect only the pre-timestamp region, GitHub source readback assertions passed **29/29** across serializer order, no preamble, exactly three leading Int32 values, login helper, closing actor, project inclusion, timestamp helper and raw381 mapping.
+- After correcting the erroneous result/status preamble and updating the test to inspect only the pre-timestamp region, GitHub source readback assertions passed **40/40** across serializer order, no preamble, exactly three leading Int32 values, login helper, closing actor, project inclusion, timestamp helper and raw381 mapping.
 - The committed Node acceptance script was not run as a local process.
 - No Release build, server startup, time-boundary simulation, AgentServer restart, raw381 capture, or live R188607 Client test has occurred.
 - The exact event activation DB flag has not been made a condition of the 04:59 broadcast; the behavior here follows the user's stated daily UI phases. If the closing minute should be suppressed on a disabled event date, that requires a proven event-state input and must be added separately.
@@ -210,7 +210,7 @@ This makes the close transition work for both users already logged in before 04:
 
 The broadcast actor is declared in a second `namespace AgentServer.Holders` block at the end of the already compiled `LoginTrafficActor.cs` file. This preserves the existing project compile-item list; no new source file or project-file entry is required. The closing actor therefore resolves `Account`, `ClientConnection`, `GameDate`, and `LoginTrafficManager` under the same project namespaces as the existing login-traffic code.
 
-GitHub readback source assertions after the direct-parser correction passed **29/29** across:
+GitHub readback source assertions after the direct-parser correction passed **40/40** across:
 - NextGameInfo success body and unchanged legacy constructor;
 - R188607-only daily/closing bounds selection;
 - 04:59 once-per-day actor broadcast and logged-in R188607 filtering;
@@ -222,7 +222,20 @@ GitHub readback source assertions after the direct-parser correction passed **29
 This remains source-level verification only. It is not a local Node execution or C# compilation.
 
 
-## 12. Dedicated schedule parameter record
+## 12. Wire-width and payload-size verification
+
+Fetched `PacketWriter.cs` and `NetPacket.cs` from the same branch:
+- `PacketWriter.Write(short/ushort)` writes 2 bytes.
+- `Write(int)` writes 4 bytes.
+- `Write(long)` writes 8 bytes.
+- `WriteAnsiFixed_intSize` writes a 2-byte TRAnsi encoded byte-length followed by the bytes.
+- Default `NetPacket` writer is little-endian.
+
+For the empty-list R188607 overload, internal payload size is **43 bytes including the two-byte opcode**, computed as 2 + 12 header/count + 16 timestamps + 2 empty-string length + 4 Int32 + 2 empty-string length + 1 byte + 4 nested count. This excludes AgentServer's outer TCP framing/checksum.
+
+Current-HEAD GitHub readback assertions passed **40/40** across serializer field order, Writer widths/endianness, payload size, profile selection, closing actor/startup order, mapping, project inclusion, workflow step, and report/test metadata. This remains source-text verification, not local Node execution or C# compilation.
+
+## 13. Dedicated schedule parameter record
 
 Exact UI values, interval inclusivity, local-epoch timestamp units, profile scope, activation-gating boundary, actor cadence, deployment risks and the required live boundary matrix are recorded separately in:
 
