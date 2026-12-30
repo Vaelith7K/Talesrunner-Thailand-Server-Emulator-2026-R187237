@@ -1397,3 +1397,19 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - [ ] Do not Ready/start/GoalIn: tblMapInfo rows for maps5314,5315,80301,80302,5316,5317,5318 are still absent; GoalIn path is unsafe.
 - [ ] Diagnose remaining missing Event GUI panels separately through EventChannelRenewal request logs; no guessed ACKs.
 - Candidate PlayerCount 1/8/1 is reversible test configuration, not proven Atelier production truth.
+
+
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (OfficialCompetitionOpenTime ACK audited)
+
+Inspected the actual working-branch handler and serializer:
+- `LobbyHandle.Handle_GetOfficialCompetitionOpenTime` reads/discards one LE Int32 and sends `GetOfficialCompetitionOpenTime_ACK`.
+- `GetOfficialCompetitionOpenTime_ACK` writes logical `CHANNEL_INFO_ACK` followed by four fixed Int32 values `1,0,0,0`.
+- This serializer does not read the supplied `CompetitionEventPeriod_StartDateTime` / `EndDateTime` values or any schedule table/holder.
+- R188607 raw1463 -> logical1811 collides with this legacy `CHANNEL_INFO_REQ` handler. This does not prove its ACK body is the data source for the Atelier schedule text.
+- Logical ACK2055 -> raw350 is the previously recorded TX mapping, but the Client receive-side parser and the four fields' meanings remain unverified.
+
+**Do not change the four constants to 4/5 by guess.** The exact Client parser for raw350/logical2055 and the UI state consumer must be identified first. Also establish whether Atelier's 04:00–04:59 label comes from this ACK or a distinct EventChannelRenewal data path.
+
+Detailed report: `reports/R188607/G01_OfficialCompetitionOpenTime_ACK_Audit_2026-12-31.md`.
+
+Next concrete action: inspect the R188607 Client receive dispatch/parser for logical2055/raw350; locate the four sequential field reads and their destination state, then trace the visible schedule label's getter. No DB change, source change, build, restart, or Client test was performed in this audit.
