@@ -354,3 +354,10 @@ A separate, hash-verified disassembly trace is saved at `G01_Atelier_Raw220_Part
 ## 2026-12-30 — JoinBtn vtable owner cross-check
 
 The generic JoinBtn callback function 0x1412E15E0 is first entry in vtable 0x141F068E0, constructed by function 0x1412E7440. The two direct constructor callers found are in UI loading paths referencing legacy park/event GUI resources (PierootParty Popup_Preview_Main, Park_AssaultRaid Event_GoLobby_AssaultRaid, and WinterFestival2016 Popup_WinterFestival). The 2025 Atelier TeamJoinBase descriptor has a JoinTeam ImageButton, not JoinBtn, and does not embed an action callback string in the inspected descriptor bytes. Therefore this generic JoinBtn callback is not yet linked to Atelier. See raw220 caller report §9.
+
+
+## Ninth follow-up — exact Atelier raw220 trigger resolved (2026-12-30)
+
+The dedicated report G01_Atelier_TeamJoinStart_Close_Raw220_Trigger_2026-12-30.md resolves the exact trigger. Scenario class CCTREventChannelScenarioWinter2025::_endText creates a one-shot lambda (0x140171260) and stores it in the TeamJoinStart controller's callable wrapper at +0x58 (erased target pointer +0x90). The controller GUI handler 0x14030E5D0 matches the Close control, invokes the callable via target vtable+0x10, then calls cleanup. The lambda emits raw220 with WORD 0 through 0x14070D860. Prev/Next only paginate.
+
+Correction: the earlier statement that +0x90 was a different Close callback was wrong. +0x90 is the type-erased lambda target for the callable wrapper at +0x58; Close is precisely what invokes the _endText lambda. Thus Atelier's TeamJoinStart Close control is now a proven Atelier raw220 sender path. WORD 0 semantics remain unknown; do not treat it as PartyType148, Angel128 or Devil127. The separate TypeSelectDlg/TeamSelectDlg path must still be traced.
