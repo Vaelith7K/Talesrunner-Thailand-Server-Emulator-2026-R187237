@@ -1592,3 +1592,11 @@ Next: inspect Client raw220 PartyJoin callsite + R188607 handler; separately tra
 - raw220 direct callers include two WORD0 one-time branches and one action-dispatch branch using [r14+0x18]; owners remain unresolved.
 - Therefore replace “raw220 sender unknown” with: “general sender/body known; Atelier-specific callback and WORD semantics unknown.” Existing Server raw220 handler has not been validated for this body/ACK and must not be changed speculatively.
 - Point storage is also open: itempoint Client resource maps four Atelier items to single PartyType148; UserCompetitionEventPersonalPoint and PointGathering reset bridge remain schema-only until live diagnostic results establish keys/mappings. See `G01_Atelier_EventType34_Personal_Point_Storage_Model_2026-12-30.md`.
+
+
+### Current G01 PartyJoin request/ACK proof (2026-12-30)
+
+- R188607 RX: raw220 -> logical1706 PartyJoin request; TX: logical401 PartyJoin ACK -> raw1661. Exact source blobs and body schema in G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md §8.
+- Client top-level raw220 body is one WORD. Server Handle_PartyJoin accepts a PacketReader but currently reads none of it; it invokes the generic usp_competitionEvent_partyJoin(userNum,eventType) path. That is a protocol gap, but WORD meaning/Atelier ownership still unproven, so no speculative ReadLEInt16() or mapping to PartyType148.
+- Current raw1661 ACK body: result int32; on success PartyType int16, SubPartyType int16, reward count int32, then 5 int32s per reward. PartyUserInfo is a separate packet. Do not conflate these serializers.
+- Existing live DB lacks EventType34 Essen/GameData Party definition and RoomKind392–402 rows; diagnostics remain required before DB-dependent implementation.
