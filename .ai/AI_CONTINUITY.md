@@ -30,7 +30,7 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 - Numbered `Join_1`…`Join_10` resolve selected Atelier resource row then emit raw207 through builder `0x140739F50`; raw207 body order is RoomKindID LE32, three bytes, MapNum LE32, trailing DWORD. Server QuickJoin parser reads the same positions. The three bytes and trailing DWORD remain only partially understood.
 - `RandomJoin_` is also raw207. `TeamJoin_` and `GroupJoin_` are separate callback/state paths with no direct raw207 builder call in those branches. No raw220 sender/body has been mapped to these actions.
 - **Withdrawn finding:** VA `0x140D51AA2` is `RandomJoin_{}`, not SelectJoin. No literal SelectJoin was found by bounded ASCII/UTF-16 scan of this image. Any older continuity/notes referring to SelectJoin at that address are superseded.
-- The generic type mapper has one kind value 12→raw220 mapping, but its callers are not proven to be Atelier PartyJoin. Do not use as production evidence.
+- The generic type mapper returns internal code 0xDC for kind12, but its direct callers serialize outer opcodes 0x0409/0x0536/0x00E7/0x01AB. It is not the raw220 sender. Do not use as PartyJoin evidence.
 - Protocol dumps are login/prelogin only; no raw207 or raw220 records. Pcap was ACK-only. Next: continue trace only through GroupJoin_/TeamJoin_ callback consumers if their call path remains within Atelier, and separately trace the generic kind12→220 callers to find/deny a real G01 PartyJoin linkage. Preserve DB and score boundaries.
 
 
@@ -1579,3 +1579,6 @@ Legacy PartyJoin selects PartyType from GameData rows for active EventType; Afte
 Updated report: `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md`, commit `7f59b8ea1a2718f7ebf7e9bd280c766985efa56d`.
 
 Next: inspect Client raw220 PartyJoin callsite + R188607 handler; separately trace room IDs392–402 from client resources and server RoomKind loader. Determine whether raw220 is required or Atelier uses a dedicated membership path. Keep raw1150 capture-only until proven.
+
+
+- Further raw220 lead closure: helper `0x1405CE050` maps kind12 to value 0xDC, but the direct callers serialize outer opcodes 0x0409, 0x0536, 0x00E7 and 0x01AB. This is an inner code/field, not proof of top-level raw220. Updated focused trace §6.
