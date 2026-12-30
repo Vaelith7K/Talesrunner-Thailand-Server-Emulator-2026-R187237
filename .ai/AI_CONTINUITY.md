@@ -24,6 +24,16 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 
 ### Current G01 RoomKind / PartyJoin frontier (2026-12-30)
 
+### Current G01 Client Join wire frontier (2026-12-30 correction)
+
+- Exact R188607 executable SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Focused trace: `reports/R188607/G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md`.
+- Numbered `Join_1`…`Join_10` resolve selected Atelier resource row then emit raw207 through builder `0x140739F50`; raw207 body order is RoomKindID LE32, three bytes, MapNum LE32, trailing DWORD. Server QuickJoin parser reads the same positions. The three bytes and trailing DWORD remain only partially understood.
+- `RandomJoin_` is also raw207. `TeamJoin_` and `GroupJoin_` are separate callback/state paths with no direct raw207 builder call in those branches. No raw220 sender/body has been mapped to these actions.
+- **Withdrawn finding:** VA `0x140D51AA2` is `RandomJoin_{}`, not SelectJoin. No literal SelectJoin was found by bounded ASCII/UTF-16 scan of this image. Any older continuity/notes referring to SelectJoin at that address are superseded.
+- The generic type mapper has one kind value 12→raw220 mapping, but its callers are not proven to be Atelier PartyJoin. Do not use as production evidence.
+- Protocol dumps are login/prelogin only; no raw207 or raw220 records. Pcap was ACK-only. Next: continue trace only through GroupJoin_/TeamJoin_ callback consumers if their call path remains within Atelier, and separately trace the generic kind12→220 callers to find/deny a real G01 PartyJoin linkage. Preserve DB and score boundaries.
+
+
 - Additional cross-check: binary `2025_Atelier_SelectModeDlg` (Research blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`) contains ImageButton names Join_1..Join_10, plus DisJoin/InfoBtn controls and a global JoinBtn. This confirms the Join_10 dialog control, but no callback or raw opcode can be inferred from strings. See the exact parameter report.
 
 - Resource crosswalk: `reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md`. Atelier Join_1..10 map to RoomKind 392–400 and 402; TeamMode=0; maps are recorded there. GameRoomUI TeamIndex1=148 and SingleTeamCountRoomKind lists 392–400 but not 402. Do not merge these two resource lists.
