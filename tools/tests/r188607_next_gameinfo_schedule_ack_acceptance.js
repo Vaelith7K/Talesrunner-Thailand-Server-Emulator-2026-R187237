@@ -18,7 +18,7 @@ const opcodes = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTa
 const r188607CtorStart = packet.indexOf('public CompetitionEvent_NextGameInfo(byte last, DateTime scheduleStart, DateTime scheduleEnd)');
 const legacyCtorStart = packet.indexOf('public CompetitionEvent_NextGameInfo(byte last)', r188607CtorStart);
 ok(r188607CtorStart >= 0 && legacyCtorStart > r188607CtorStart,
-   'R188607 success serializer overload exists while legacy constructor remains');
+   'R188607 direct raw381 serializer overload exists while legacy constructor remains');
 
 const success = packet.slice(r188607CtorStart, legacyCtorStart);
 const expectedFields = [
@@ -36,14 +36,18 @@ const expectedFields = [
 let cursor = -1;
 for (const field of expectedFields) {
   const at = success.indexOf(field, cursor + 1);
-  ok(at > cursor, 'R188607 success body order: ' + field);
+  ok(at > cursor, 'R188607 direct parser body order: ' + field);
   cursor = at;
 }
 ok(success.includes('ns.WriteOP(Opcodes.eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK);'),
-   'R188607 success body uses NEXT_GAMEINFO_ACK logical opcode');
+   'R188607 direct parser body uses NEXT_GAMEINFO_ACK logical opcode');
 ok(!success.includes('ns.Write((short)0);') &&
    !success.includes('ns.Write((byte)0);'),
    'raw381 direct parser has no result/status preamble');
+const firstTimestamp = success.indexOf('ns.Write(Utility.ConvertToTimestamp(scheduleStart));');
+const headerWords = success.slice(0, firstTimestamp).match(/ns\.Write\(0\);/g) || [];
+ok(firstTimestamp > 0 && headerWords.length === 3,
+   'raw381 begins with exactly two header Int32 values and one row-count Int32 before timestamps');
 ok(packet.slice(legacyCtorStart).includes('ns.Write(1);') &&
    packet.slice(legacyCtorStart).includes('Utility.ConvertToTimestamp(DateTime.Today)'),
    'legacy one-argument packet body remains untouched');
