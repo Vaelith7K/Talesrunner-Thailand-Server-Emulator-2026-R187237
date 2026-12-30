@@ -108,3 +108,34 @@ The UserCompetitionEventPartyInfo schema already supports personal score per use
 3. Check exact raw220 handler behavior and any existing R188607-specific adapter before deciding whether to use a minimal direct single-Party membership insert or seed the generic procedure's minimum configuration.
 4. Keep raw1150 capture-only until the membership row is established and the atomic personal score + item debit transaction is implemented and validated.
 5. No DB writes, handler changes, reward seeds, PartyType149, SubParty seeds or RoomKind/player-cap rows are authorized by this evidence.
+
+
+## Third follow-up — R188607 Atelier RoomKind resource crosswalk and Server loader trace (2026-12-30)
+
+### Client resource evidence
+
+Research repo `main` at `b3d8e191e06aadc5932c1b74cd3066180571bceb` was inspected. The dedicated parameter record is `G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md`; it preserves exact resource blobs and all ten button tuples.
+
+- `script/eventchannel/winter2025/atelier_roominfo.txt` (blob `e4de55a02815115cf80631a8c03d3fd855dd3290`) maps Join_1..Join_10 to RoomKind 392,393,394,395,396,397,398,399,400,402, with Maps 5314,5315,80301,80302,5316,5317,5314,5314,5314,5318 respectively. Every row has fdType=0, fdSubFrameNum=1, fdQuickJoinItemMode=0 (meaning undocumented here), fdItemMode=3 (comment says NotCheck), fdRoomMode equal to the RoomKind, fdTeamMode=0 (comment says Single), and fdStepping=1.
+- `script/eventchannel/eventchannelgameroomui.data` (blob `59292289933525e04f2045dc4351014e89d68094`) entry 8 sets the Atelier GUI, TeamIndex1=148, and `SingleTeamCountRoomKind=392,393,394,395,396,397,398,399,400`. This discrepancy matters: RoomKind402 is a Join_10 room but is not in the listed SingleTeamCountRoomKind subset. RoomKind401 is not in this Atelier room list. Do not conflate room-entry availability and the count-widget list.
+- `script/eventchannel/winter2025/atelier_roomentryinfo.txt` (blob `d39c934612dd45ac2c8918f40706b5a4f50ffdfa`) has only `Join_2,1,0,0`; its header comment describes Client-side running-distance condition type 1, condition mode 0 (threshold-or-higher) and value 0. The same comment says this check is Client-only and should be cross-checked with the Server. Do not assume a server validation rule from it.
+- The binary GUI resource `gui3/2025_atelier/lobby/2025_atelier_teamjoinbase.gui` (blob `491789b8ebf60f50457639aa53eb5fa67c0d9d5c`) contains a named ImageButton `JoinTeam`. It does not expose a proven raw220 callback by string extraction alone.
+
+### Server dependency trace
+
+- `RoomHolder.LoadRoomKindInfo()` reads `RoomKindInfos` through `usp_getRoomKindID`, with RoomKindID, GameMode, Channel and PlayMode; it separately fills `RoomKindPlayerNum` from enabled `EssenCompetitionEvent_PlayerCount` rows (fdRoomKindID, fdMin, fdMax). Source: `AgentServer/AgentServer.Holders/RoomHolder.cs`, blob `e4bfd19c6875dfbee096a67801cfe3415982de3d`.
+- `Handle_RandomEnterRoom` first searches existing rooms by RoomKindID. RoomKindInfo is then used for channel-specific balancing and to apply the MapNum filter. If no RoomKindInfo row is loaded, this existing-room search does not get the configured MapNum filter. If no matching room exists, `TryCreateRoomForQuickJoin` requires RoomKindInfo; its event auto-create gate is Channel==61 OR (RoomKindID>=310 AND an enabled PlayerCount entry exists). Map fallback is 1 except RoomKind381=5308; otherwise it reads `EssenMapNumByRoomKind`. Source: `AgentServer/AgentServer.Packet/GameRoomHandle.cs`, blob `8009e17cf46a08e5e6747ef91cdc8a4a34085035`.
+- Consequently, the user-supplied empty `essenroomkindid` and PlayerCount result sets for 392–402 prove a current DB integration gap: the Server cannot load those RoomKind metadata rows; the empty-room creation path cannot pass its initial RoomKindInfo lookup. The absence of PlayerCount also blocks the >=310 branch unless the missing RoomKind row's Channel is 61. The exact GameMode/Channel/PlayMode/Min/Max/Use values remain unknown. Do not guess or copy Channel/capacity from EventType32, Summer2025, or other older modes.
+- The PlayerCount ACK serializes only enabled entries from this DB-backed dictionary, so missing enabled 392–400 rows also means those kinds are omitted from that ACK. RoomKind402's omission from the Client SingleTeamCountRoomKind list is a separate issue and does not license omitting its Join_10 RoomKind definition.
+
+### Protocol separation rechecked
+
+`ClientConnection.cs` (blob `c8eeb900b4e4a663d8b8d68f35564376fa188f60`) dispatches logical QUICK_JOIN to `GameRoomHandle.Handle_RandomEnterRoom` and logical COMPETITION_EVENT_PARTY_JOIN_REQ to `CompetitionEventHandle.Handle_PartyJoin`. The R188607 opcode table (blob `72baf3793eeb60ab2081f0cf73f8970483d88a76`) maps wire raw207→logical63 QuickJoin and raw220→logical1706 Competition PartyJoin. The Type47 RandomJoin path is therefore not the registration request. SelectJoin still has no proven Client wire builder/body; the Server's existing raw220 handler does not parse PacketReader and calls the generic stored procedure with active EventType34.
+
+### Diagnostic added / current proof boundary
+
+Added `database/diagnostics/G01_Atelier_RoomKind_Data_Contract_ReadOnly.sql`, strictly metadata and SELECT operations. It inspects RoomKind and PlayerCount IDs 381–402 (381–391 are comparison-only), conditionally queries `EssenMapNumByRoomKind` if that table exists, and captures the deployed `usp_getRoomKindID` definition. No DDL, DML, procedure execution or settings change occurs.
+
+Confirmed: the Client resource crosswalk; the RoomKind402/count-list discrepancy; DB-backed Server loading; raw207/raw220 dispatch separation; exact Server QuickJoin filter/auto-create conditions. Unconfirmed: actual DB metadata/cap/map rows; intended Channel for Atelier; Join_10 count semantics; raw220 Client payload/action; successful live room entry or auto-create.
+
+No production C#, DB rows, stored procedures, PartyType/SubParty/reward seeds or capacity values changed. No build or live Client test was run. Next: execute the new read-only diagnostic, then resume only the SelectJoin callback until its actual outgoing wire builder is identified. Keep Atelier point accounting personal and do not add team balancing as a score model.
