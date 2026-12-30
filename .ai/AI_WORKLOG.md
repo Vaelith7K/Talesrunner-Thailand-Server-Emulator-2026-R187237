@@ -6661,3 +6661,17 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Inspected PlayMode behavior: PlayMode2 auto-readies entrants; PlayMode3 does not.
 - Inspected map startup/goal path: setMapNum tolerates absent MapInfo, but GoalIn dereferences MapInfo.GoalInLimitTime without validating TryGetValue.
 - Added the source-verified runtime semantics to G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md. This explains why the historical diagnostic must query RoomKindInfo, PlayerCount and tblMapInfo independently; it does not authorize copying Summer values to Atelier.
+
+
+### 2026-12-31 — All nine historical Event Channel comparison results returned
+
+- Processed the user's nine Navicat result sets for Server RoomKindInfo, PlayerCount, EssenMapNumByRoomKind, tblMapInfo, MapOption, RoomKindAttr, MapEvent, MapBoard and Assault limits.
+- Every historical Event Channel Server RoomKind in the returned range used GameMode54/Channel61. PlayMode varied in older seasons, while recent 2024–2025 Event Channel rows341–386 consistently used PlayMode3. Treat 54/61 and recent PlayMode3 as strong historical-family candidates for Atelier, not direct target rows.
+- Confirmed Client fdRoomMode is a separate domain: Spring2025 values305–310 and Summer2025 values318–323 map to Server GameMode54.
+- No Atelier PlayerCount rows exist. Historical Min/Max varies by RoomKind; Spring2025 369–374 use1/8/1, while Summer2025 381–386 vary across 4/8, 8/8 and 12/12.
+- No Atelier EssenMapNumByRoomKind rows exist. Spring2025 map pools are sometimes one-to-many, so no artificial one-map crosswalk should be assumed.
+- No tblMapInfo rows exist for Atelier maps5314,5315,80301,80302,5316,5317,5318. This remains a goal-time risk in NormalRoom.GoalIn.
+- MapOption has only two target map rows (5314 and5315). fdNum is not RoomKindID; its GameMode is not Server RoomKindInfo GameMode; its Min/Max is not PlayerCount. A concrete mismatch exists for Summer Map5308: MapOption8/8 versus RoomKind381 PlayerCount4/8.
+- EssenRoomKindAttr has Spring2025 control rows only; no Atelier attributes. No EssenMapEvent, no relevant MapBoard rows and no Assault limits.
+- Updated historical comparison report and created separate Room Provisioning Parameters report. Added a SELECT-only schema preflight for essenroomkindid as the next operator action.
+- No DB mutation, production C# change, build, startup or live Client test performed.
