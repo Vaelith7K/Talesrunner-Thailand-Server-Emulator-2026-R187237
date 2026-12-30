@@ -2649,3 +2649,10 @@ The current Client disassembly extends the previous child-dialog/factory trace:
 The Research snapshot still lacks `gui/lobby/LobbyChannelDlgEvent.gui`; its actual descriptor records, control names and TypeID47 presence cannot be read from the checked-in tree. The visible ImageButton → `CTRLobbyUI::onButtonClick` registration edge and the exact selector event that invokes Type47 vtable +0x90 remain unproven. Keep the native architecture proof separate from live-click proof.
 
 Detailed call addresses, factory table, source provenance and caveats: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md` §§11–13 and `reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §8. No Server source/opcode/SQL/runtime config changed. No Node tests, Actions, Release build, DB runtime or live Client test was performed.
+
+
+## 2026-12-31 — Partial Event GUI support boundary
+
+A separate Atelier map-selection finding is recorded in `G01_Atelier_PlayerCount_UI_Eligibility_Parameters_2026-12-31.md`: the map buttons appear disabled because the enabled PlayerCount list does not contain Atelier RoomKinds392–400/402. This is distinct from missing EventChannelRenewal ACK handlers.
+
+The active `EventChannelRenewalR188607Handle` consumes raw requests726,799,1070,1227,1579,1797 and1811 without ACK while their payload contracts remain pending. Panels that issue these requests do not receive their expected ACK data. Which visible panels correspond to each request must be attributed from fresh Client/AgentServer logs; no individual screenshot widget is assigned to a raw opcode here.
