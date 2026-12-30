@@ -179,3 +179,12 @@ Notable callers:
 - A prior possible lead `0x1405CE050` is definitively not a raw220 outer sender; it yields an internal field value used by outer opcodes 0x0409/0x0536/0x00E7/0x01AB.
 
 Correction to frontier wording: the general raw220 sender/body is now known. The remaining blocker is tracing which 2025 Atelier callback invokes it and what the WORD means. Current Server's raw220 handler has not been proven to parse/validate this WORD, so no Server code change is yet safe.
+
+
+## Seventh follow-up — raw220 request body versus Server Reader/ACK (2026-12-30)
+
+The R188607 RX/TX map closes the opcode routing pair: raw220 → logical1706 PartyJoin request; logical401 PartyJoin ACK → raw1661. Current Server ClientConnection dispatches logical1706 to CompetitionEventHandle.Handle_PartyJoin. The handler accepts PacketReader reader but currently reads no fields from it, while the Client top-level sender 0x14070D860 serializes one WORD. This is an established request-body/handler gap, but the meaning of the WORD and whether the Atelier callback calls this sender are still unproven.
+
+The current PartyJoin ACK serializer (logical401 → wire1661) writes result:int32, and on success PartyType:int16, SubPartyType:int16, rewardCount:int32 and reward tuples (five int32 fields each: type, id, count, int.MaxValue, 0). The active handler then sends a separate PartyUserInfo ACK and room/schedule packets. Detailed exact mapping files, blobs and current handler SHA are in G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md §8.
+
+Do not change the Server to read or use the WORD until Atelier caller ownership/meaning is proven. No production source or DB modification, build or live test in this increment.
