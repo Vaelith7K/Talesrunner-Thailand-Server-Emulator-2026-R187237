@@ -159,3 +159,8 @@ The numbered `Join_` branch at `0x140D4F76F` is the path that resolves the selec
 `RandomJoin_` is a second direct raw207 route. `TeamJoin_` and `GroupJoin_` are callback/state branches; no direct raw207 builder call was observed inside either branch. A generic Client opcode mapper returns 220 for one internal kind value, but its callers have not been linked to the Atelier PartyJoin action. The raw220 Client sender and body remain unknown. Uploaded protocol dumps have login/prelogin coverage only; the loopback capture has no usable application payload.
 
 No production changes, DB seeds, build or live Client test were made.
+
+
+## Correction — internal 0xDC mapping is not raw220 (2026-12-30)
+
+Additional callsite tracing shows `0x1405CE050` is a kind-to-code lookup, not the top-level raw opcode emitter. Its two callers pass the returned 0xDC value as a field/code to packet builders whose outer opcode words are 0x0409, 0x0536, 0x00E7 and 0x01AB. Do not treat kind 12→0xDC as discovery of the Competition PartyJoin raw220 sender. The actual raw220 request callsite/body remains open. See `G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md` §6.
