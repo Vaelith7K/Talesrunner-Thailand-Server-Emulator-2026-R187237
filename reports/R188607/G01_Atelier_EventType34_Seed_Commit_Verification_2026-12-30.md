@@ -41,3 +41,9 @@ Proceed to runtime validation in this order:
 5. Confirm the Client receives raw1303 with status 4 only after successful transaction commit.
 
 Do not infer that PartyJoin or ItemPoint has passed from the seed commit. No runtime PartyJoin, ItemPoint, Server startup, Release build, or live Client test is claimed in this report. Keep RoomKind392–402 / PlayerCount as a separate unresolved subtask; do not add faction/team rows or PartyType149.
+
+## Prepared post-join verification
+
+- Added read-only SQL: `database/diagnostics/G01_Atelier_EventType34_PartyJoin_PostJoin_ReadOnly.sql`.
+- The operator sets `@userNum` to the controlled test account after triggering PartyJoin. The script returns all event-resolved memberships, a focused EventType34 membership count (including PartyType148 and SubPartyType0 counts), and the personal point baseline.
+- Added a corresponding static source assertion in `tools/tests/r188607_atelier_server_adapter_acceptance.js`. This assertion source has been committed but the Node runner has not been executed.
