@@ -105,3 +105,38 @@ Purpose: determine whether the live `tblMapInfo` has Server metadata for the kno
 5. After authoritative metadata is found, prepare a guarded DB migration and test QuickJoin room creation, room entry, and a full race path. Keep a MapInfo-null safety correction as a separate source task if the DB is expected to omit map rows, and base any change on the exact game path/test.
 
 No production source or live DB was changed in this checkpoint. No Release build or live Client test is claimed.
+
+
+## Supplementary control-map comparison returned by user — 2026-12-31
+
+The user executed `database/diagnostics/G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql`. It returned the six existing Summer control maps and no Atelier MapInfo rows:
+
+| MapNum | fdRuleType | fdRewardType | fdGoalInLimitLapTime | fdPlayMode | fdLimitLapTime | fdMapRuleType |
+|---:|---:|---:|---:|---:|---:|---|
+| 5308 | 1 | 1 | 20 | 3 | 20000 | `/normal` |
+| 5309 | 1 | 1 | 20 | 3 | 20000 | `/normal` |
+| 5310 | 45568 | 4 | 20 | 2 | 20000 | `/crowd_team_goal_more/assault_default_attr/royal_rumble/hit_and_death` |
+| 5311 | 1 | 1 | 20 | 3 | 20000 | `/normal` |
+| 80201 | 64 | 1 | 20 | 1 | 105000 | `/boss_hunt` |
+| 80202 | 64 | 1 | 20 | 1 | 105000 | `/boss_hunt` |
+
+Other returned columns were identical across these control rows as follows: fdCanTimeAttack=1, fdStartType=1, fdRewardLengthRate=10, fdFullRewardLengthRate=10, fdLimitRewardMultipleRate=1, fdOverhead=1. The fdKind field was blank in the Navicat output; the map name columns were mojibake and are not interpreted.
+
+No result rows were returned for Atelier MapNums 5314, 5315, 80301, 80302, 5316, 5317 or 5318. Thus the current evidence confirms an Atelier map-metadata gap while six Summer control MapInfo rows exist; it does not indicate a total absence of Event Channel MapInfo data.
+
+## Client-resource cross-check — parameter ownership
+
+Fetched exact Research main resources:
+- `script/eventchannel/summer2025/summer2025_roominfo.txt`, blob `a85cc7650c3b919fa222040544680dd09d0ddc05`: Summer control RoomKinds381–386 have Client fdRoomMode318–323. The user's live DB rows for these same Server RoomKinds have fdGameMode54, fdChannel61, fdPlayMode3. This directly disproves using Client fdRoomMode as Server fdGameMode.
+- `script/eventchannel/winter2025/atelier_roominfo.txt`, blob `e4de55a02815115cf80631a8c03d3fd855dd3290`: Atelier fdRoomMode equals 392–402 RoomKind IDs, but the Summer comparison proves that equality is not a Server GameMode contract.
+- `script/eventchannelrenewal/roominfo/essencompetitionevent_mapoption.txt`, blob `a21bcd5dc3ba424eda1fa9fac06cc0441c7214dc`: Summer control maps use MapOption fdNum375–380, while Atelier maps 5314/5315 use fdNum394/395. In the same file, fdNum392 is MapNum5313 and fdNum393 is MapNum98035, while Client Atelier RoomKind392 maps to MapNum5314 and RoomKind393 maps to MapNum5315. Thus fdNum is not a direct RoomKind foreign key.
+- The same MapOption file gives Summer MapOption Min/Max 8/8 for Map5308, but the user's Server PlayerCount row for RoomKind381/Map5308 is Min4/Max8. Therefore MapOption Min/Max cannot be blindly copied into `EssenCompetitionEvent_PlayerCount`.
+- `script/content/gamemode/gamemoderule.data`, blob `cb38cb09aa3a1a34ef2353a5c8ff0e15694f27e6`, lists Client MapNum rules 80301→117, 80302→117 and 5317→118. These are Client RuleNum values; no direct mapping to Server tblMapInfo fdRuleType/fdMapRuleType is established.
+
+Created separate parameter record `reports/R188607/G01_Atelier_MapInfo_MapOption_Parameters_2026-12-31.md` with exact Client/DB values, ownership, comparators and rejected shortcuts.
+
+## Next source-provenance step
+
+Added read-only `database/diagnostics/G01_Atelier_MapOption_RoomKind_Routine_FK_ReadOnly.sql`. It lists stored routines whose definitions mention MapOption/RoomKind/PlayerCount, foreign-key links in either direction, triggers on the relevant tables, and full CREATE TABLE definitions. Use it to establish whether the MapOption rows have an explicit DB relationship to RoomKindInfo or PlayerCount before making any DB migration.
+
+The routine metadata result may be incomplete when the Navicat user lacks routine-definition privileges; the SQL comment explicitly warns about this. No source data or migration values have been inferred from numeric coincidences.
