@@ -6326,3 +6326,10 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Vtable at 0x141F068E0 begins with JoinBtn handler 0x1412E15E0; object constructor 0x1412E7440 has two direct callsites 0x14181A2ED (word 0x0F) and 0x14181B36E (word 0x1A). Their surrounding UI paths reference PierootParty Popup_Preview_Main, Park_AssaultRaid Event_GoLobby_AssaultRaid and WinterFestival2016 Popup_WinterFestival.
 - Atelier TeamJoinBase binary has ImageButton JoinTeam at offset 1004 and visual state properties, but no embedded callback/action name. No direct vtable binding to 0x141F068E0 is proven.
 - Updated raw220 caller report §9, Feature Matrix, continuity and NEXT_TASKS. No production code, DB writes, build or live tests.
+
+
+### 2026-12-30 — Non-consuming R188607 PartyJoin request capture committed
+
+- Changed CompetitionEventHandle.cs only for ProfileId R188607. Captures reader Offset, Remaining, up to 16 Buffer bytes as hex and first LE WORD; no reader advancement and no DB/account/party state mutation. The raw WORD remains unnamed.
+- Commit e70059f38a3273624931dd922da4494a5ffdd649.
+- Static source inspection only. No dotnet on PATH, GitHub DNS failed during clone attempt, and commit status / push workflow responses were empty; build and live tests unverified.
