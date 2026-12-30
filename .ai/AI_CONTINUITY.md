@@ -22,6 +22,15 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 
 ## Resume now: Lobby Event Type 47 — 2025 Atelier (P0; corrected 2026-12-21)
 
+### Current G01 RoomKind / PartyJoin frontier (2026-12-30)
+
+- Resource crosswalk: `reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md`. Atelier Join_1..10 map to RoomKind 392–400 and 402; TeamMode=0; maps are recorded there. GameRoomUI TeamIndex1=148 and SingleTeamCountRoomKind lists 392–400 but not 402. Do not merge these two resource lists.
+- User SQL returned no `essenroomkindid` or `essencompetitionevent_playercount` rows for 392–402. Server RoomHolder loads RoomKind metadata through `usp_getRoomKindID` and enabled capacity from EssenCompetitionEvent_PlayerCount. Without RoomKindInfo, empty-room QuickJoin auto-create cannot proceed; when metadata is absent an existing-room search also cannot apply the requested MapNum filter. Actual Channel/GameMode/PlayMode/caps remain unknown. Run `database/diagnostics/G01_Atelier_RoomKind_Data_Contract_ReadOnly.sql` before any seed.
+- raw207 routes to GameRoomHandle.Handle_RandomEnterRoom; raw220 routes to CompetitionEventHandle.Handle_PartyJoin. RandomJoin is quick room entry, not membership. SelectJoin's Client wire builder/body is still unresolved. Existing raw220 handler does not parse reader fields; it calls generic PartyJoin SP with active EventType34, which is missing its required definitions.
+- Personal score only. Do not copy Channel46/47 parity balancing into Atelier, or add PartyType149, Team A/B, subparties, rewards or guessed room caps. No production C#/DB changes, build or live test in this checkpoint.
+- Latest focused report: `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md` §§15–16; exact configurable values are in the separate parameter report above.
+
+
 - Active task: open the R188607 Lobby Event / 2025 Atelier Event Channel (catalogue row `2025Atelier,45,47`). Do not resume Type155 as the active task.
 - **Important control separation:** `GoToPark_169` is a separate Park-related Lobby button, not the Event Channel button. The previous attribution of GoToPark_169 to Type 47 was wrong and is withdrawn. Park requests raw 296 / 545 are unrelated to the Event Channel bootstrap.
 - Continue from `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md` and `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`.
