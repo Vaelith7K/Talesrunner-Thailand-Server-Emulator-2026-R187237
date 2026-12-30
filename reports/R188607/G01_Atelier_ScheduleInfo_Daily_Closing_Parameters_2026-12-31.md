@@ -41,6 +41,13 @@ With two zero Int32 header fields, zero Int32 record count, two Int64 timestamps
 `2 opcode + 12 header/count + 16 timestamps + 2 first empty string + 4 Int32 + 2 second empty string + 1 byte + 4 nested count = 43 bytes`.
 
 This is the payload produced by `NetPacket` before the AgentServer outer TCP framing/checksum is applied. It is not the complete TCP frame length. Use the capture layer's framing convention when comparing packet-size logs.
+
+Wire-width confirmation:
+- `AgentServer/LocalCommons.Network/PacketWriter.cs` blob: `3ddeb84b2eeb619962fe4b906c43a7237f2a451b`.
+- `AgentServer/LocalCommons.Network/NetPacket.cs` blob: `dd6a0ce7973096de1aacefd9f5de3617b7f01a0f`.
+- Default `NetPacket` constructors create a little-endian PacketWriter.
+- `PacketWriter.Write(short)` and `Write(ushort)` write 2 bytes; `Write(int)` writes 4; `Write(long)` writes 8.
+- `WriteAnsiFixed_intSize` calculates the byte length using `TRAnsi.Encoding`, writes that length as a short (2 bytes), then writes the encoded bytes.
 - After parsing, the wrapper invokes the event-listener vtable callback at offset `+0x2150`.
 
 ### Server source currently committed
@@ -50,7 +57,7 @@ This is the payload produced by `NetPacket` before the AgentServer outer TCP fra
 - `AgentServer/AgentServer.Holders/LoginTrafficActor.cs` blob: `c9ef71bdbad33436493dba96d9c9fd87f1ccad8c`
 - `AgentServer/LocalCommons.Utilities/Utility.cs` blob: `1b9994d78fa1ab9889366c76169a26f1e47f11a3`
 - `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` blob: `72baf3793eeb60ab2081f0cf73f8970483d88a76`
-- `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` blob: `189365de4d754338a8c29523995c1fd3df5557d7` (verified at current branch HEAD)
+- `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` blob: `4ebeed236aa5e50deb6ce76fd9cf919e90e8af92`
 
 ## 2. Exact UI time parameters
 
