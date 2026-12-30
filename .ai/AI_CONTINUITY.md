@@ -2007,3 +2007,13 @@ User must back up DB first and run Apply in Navicat. On successful 10-row readba
 - Keep both rollback ledgers until UI/entry test is accepted or values are deliberately rolled back. Do not run rollback now.
 - Partial Event GUI remains a separate issue: inspect EventChannelRenewal request logs and implement only ACKs with proven payload contracts.
 - No service restart, runtime test, build or live Client retest has yet been reported.
+
+
+## CURRENT G01 FRONTIER — 2026-12-31 (OfficialCompetitionOpenTime ACK audit)
+
+- Actual server handler `AgentServer/AgentServer.Packet/LobbyHandle.cs::Handle_GetOfficialCompetitionOpenTime` consumes one LE Int32 without using it and sends `GetOfficialCompetitionOpenTime_ACK`.
+- Actual serializer `AgentServer/AgentServer.Packet.Send/GetOfficialCompetitionOpenTime.cs` writes logical `CHANNEL_INFO_ACK` then four fixed Int32 values `1,0,0,0`; it reads no schedule/configuration data.
+- R188607 raw1463 -> logical1811 routes through the legacy `CHANNEL_INFO_REQ` handler (collision). The associated logical ACK2055 -> raw350 mapping is known from the prior opcode evidence, but Client-side field semantics are not.
+- **Do not change any ACK field by guessing.** The Client parser for raw350/logical2055 and the UI consumer of the 04:00–04:59 label remain the proof boundary. The label may come from a separate EventChannelRenewal data path.
+- Detailed audit: `reports/R188607/G01_OfficialCompetitionOpenTime_ACK_Audit_2026-12-31.md`.
+- No source/DB/runtime changes, build, service restart, or live Client test in this audit.
