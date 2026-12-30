@@ -227,3 +227,26 @@ The rollback script deletes only rows recorded in that ledger that still match t
 After applying, AgentServer and RoomServer must both be restarted to reload their startup RoomKindInfo caches. The first test should be QuickJoin empty-room creation/room entry only. GameMode54's default RoomServer capacity is eight in the absence of PlayerCount; no minimum-player gate will be loaded. PlayMode3 does not auto-ready entrants. Map5315 has a MapOption 12/12 record, but this does not establish PlayerCount and must not be substituted. All seven Atelier `tblMapInfo` rows remain absent, so do not start/finish a race or exercise GoalIn until MapInfo is independently populated and verified.
 
 No DB write was executed by this work session. The apply/rollback SQL is committed for the operator to run in Navicat.
+
+
+## 2026-12-31 — User confirmed Atelier RoomKindInfo Apply test inserted all ten rows
+
+**Operator-returned Navicat output:**
+- Gate: `existing_target_rows=0`, `trigger_count=0`, message `INSERT GATE OPEN — all 10 candidates may be inserted`.
+- Apply: `inserted_rows=10`, `rollback_ledger_rows=10`.
+- Verification SELECT returned all ten rows:
+  - RoomKindIDs 392,393,394,395,396,397,398,399,400,402.
+  - Every row has `fdGameMode=54`, `fdChannel=61`, `fdPlayMode=3`.
+  - `fdRoomKind` and `fdRoomKindName` are blank/NULL as intended by the apply script.
+- Rollback ledger query returned the same ten IDs with 54/61/3.
+
+**Evidence classification update:** the candidate Server configuration is now applied and SELECT-verified in the user's live DB, based on the reversible controlled test. Its *source-level meaning* remains historical-family inference, not direct recovered Atelier production configuration. DB verification does not prove that both services have reloaded the rows or that Client QuickJoin works.
+
+### Next runtime test
+
+1. Restart AgentServer and RoomServer so their startup `RoomHolder.LoadRoomKindInfo()` caches reload from `usp_getRoomKindID`.
+2. Test one low-risk Client entry: Atelier `Join_1` (Client RoomKind392 / Map5314). Confirm AgentServer log shows QuickJoin room creation for kind392/map5314 and that RoomServer creates the room and Client enters it.
+3. Do not press Ready/start, begin a race, or exercise GoalIn. All seven Atelier `tblMapInfo` records are still missing; PlayerCount and EssenMapNumByRoomKind remain absent. Current test is only room creation + entry.
+4. Return the restart result and relevant AgentServer/RoomServer log lines, plus whether the Client entered the room. If it fails, preserve the current test rows and diagnose the exact first failed callsite before changing more DB tables.
+
+The rollback ledger remains intentionally in place until the controlled test is accepted or rolled back. Do not run the rollback script now.
