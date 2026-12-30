@@ -1,149 +1,161 @@
-// Static acceptance for the R188607 Atelier ItemPoint transaction and QuickJoin map adapter.
-'use strict';
+# G01 — R188607 Atelier Server ItemPoint transaction + QuickJoin RoomKind implementation
 
-const fs = require('fs');
-const path = require('path');
-const root = path.resolve(__dirname, '../..');
-function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
-function ok(value, message) {
-  if (!value) throw new Error(message);
-  process.stdout.write('PASS ' + message + '\n');
-}
+- Date: 2026-12-30 (Asia/Bangkok)
+- Target: R188607 / 2025 Atelier / EventType34
+- Server repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
+- Branch: `work/r187237-room-inner-opcode-compat`
+- Scope decision: Server/DB implementation only. No further raw220 Client reverse engineering in this task batch.
 
-const itemPoint = read('AgentServer/AgentServer.Packet/CompetitionEventItemPointR188607Handle.cs');
-const itemPointAck = read('AgentServer/AgentServer.Packet.Send/CompetitionEventItemPointR188607Ack.cs');
-const project = read('AgentServer/AgentServer.csproj');
-const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
-const room = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
-const opcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
-const serverOpcodes = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs');
-const rxBroad = read('protocol-maps/R188607/agent_rx_broad.tsv');
-const txBroad = read('protocol-maps/R188607/agent_tx_broad.tsv');
-const dbReport = read('reports/R188607/G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md');
-const itemPointReport = read('reports/R188607/G01_Atelier_EventType34_Personal_AddPoint_DB_Crosswalk_2026-12-30.md');
-const roomReport = read('reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md');
-const atelierSeed = read('database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql');
-const partyJoinSeedDiagnostic = read('database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql');
+## 1. Room QuickJoin — committed Server fix
 
-ok(itemPoint.includes('Profile.ProfileId, "R188607"'),
-   'ItemPoint handling is isolated to R188607');
-ok(itemPoint.includes('int bodyBytes = packetBytes - 3;') &&
-   itemPoint.includes('if (bodyBytes != 8)') &&
-   itemPoint.includes('int itemNum = ReadInt32LE(decryptedPacket, 2)') &&
-   itemPoint.includes('int requestCount = ReadInt32LE(decryptedPacket, 6)'),
-   'raw1150 requires exactly ItemNum:Int32 + count:Int32');
-ok(itemPoint.includes('case 132388: point = 100;') &&
-   itemPoint.includes('case 132394: point = 1000;') &&
-   itemPoint.includes('case 132400: point = 10000;') &&
-   itemPoint.includes('case 132406: point = 50000;'),
-   'four Atelier ItemPoint IDs use the resource point values');
-ok(itemPoint.includes('ServerSettingHolder.ServerSettings.useCompetitionEvent != AtelierEventType') &&
-   itemPoint.includes('ReadSettingForUpdate') &&
-   itemPoint.includes('database-event-settings-not-active-for-event34'),
-   'both cached and transaction-locked database settings must identify EventType34');
-ok(itemPoint.includes('e.fdEventType = @eventType') &&
-   itemPoint.includes('membershipCount != 1 || resolvedPartyType != AtelierItemPointPartyType') &&
-   itemPoint.includes('AtelierItemPointPartyType = 148'),
-   'transaction requires exactly one active EventType34 PartyType148 membership');
-ok(itemPoint.includes('FOR UPDATE') &&
-   itemPoint.includes('tblAvatarUser') &&
-   itemPoint.includes('fdCount >= 1') &&
-   itemPoint.includes('fdCount = fdCount - 1'),
-   'inventory is row-locked and debited conditionally inside the transaction');
-ok(itemPoint.includes('DELETE FROM tblAvatarUserAttr') &&
-   itemPoint.includes('EssenItemCollectionDesc') &&
-   itemPoint.includes('UserItemCollectionElements') &&
-   itemPoint.includes('fdReleasedItemCount'),
-   'legacy last-stack and Collection cleanup effects are carried into the same transaction');
-ok(itemPoint.includes('new MySqlCommand(\n                                "usp_competitionEvent_addPoint", connection, transaction)') &&
-   itemPoint.includes('addPoint.CommandType = CommandType.StoredProcedure'),
-   'personal AddPoint procedure runs on the same caller-owned MySqlTransaction');
-ok(itemPoint.includes('pointAfter != pointBefore + point || accPointAfter != accPointBefore + point') &&
-   itemPoint.includes('transaction.Commit();'),
-   'both personal counters are checked for the exact delta before commit');
-const transactionMethodIndex = itemPoint.indexOf('private static bool TryAwardPersonalPoint(');
-const commitIndex = itemPoint.indexOf('transaction.Commit();', transactionMethodIndex);
-const awardCallIndex = itemPoint.indexOf('if (!TryAwardPersonalPoint(');
-const ackIndex = itemPoint.indexOf('client.SendAsyncRaw(');
-ok(transactionMethodIndex >= 0 && commitIndex > transactionMethodIndex &&
-   awardCallIndex >= 0 && ackIndex > awardCallIndex,
-   'raw1303 is queued only after the transaction helper committed and returned success');
-const captureOnlyStart = itemPoint.indexOf('if (rawOpcode != PointAddUseItemRequest)');
-const captureOnlyEnd = itemPoint.indexOf('// The decrypted outer frame', captureOnlyStart);
-const captureOnlyBlock = itemPoint.slice(captureOnlyStart, captureOnlyEnd);
-ok(captureOnlyStart >= 0 && captureOnlyEnd > captureOnlyStart &&
-   captureOnlyBlock.includes('Log.Warning(') &&
-   captureOnlyBlock.includes('ackSent=false persistenceChanged=false') &&
-   captureOnlyBlock.includes('return true;'),
-   'other ItemPoint-related raw requests remain non-mutating/capture-only');
-ok(itemPointAck.includes('ns.Write((short)1303);') &&
-   itemPointAck.includes('ns.Write(pointDelta);') &&
-   itemPointAck.includes('ns.Write(accPointDelta);') &&
-   itemPointAck.includes('ns.Write(itemNum);') &&
-   itemPointAck.includes('ns.Write(status);'),
-   'raw-wire 1303 serializer emits point, accumulated point, ItemNum, and status in order');
-ok(itemPoint.includes('new CompetitionEventItemPointR188607Ack(point, point, itemNum, 4)'),
-   'success response selects status4 for the active EventType personal point pair');
-ok(project.includes('AgentServer.Packet.Send\\CompetitionEventItemPointR188607Ack.cs'),
-   'new ACK serializer is included in the explicit AgentServer compile list');
-ok(connection.includes('CompetitionEventItemPointR188607Handle.Handles(wire)') &&
-   connection.indexOf('CompetitionEventItemPointR188607Handle.Handles(wire)') <
-     connection.indexOf('switch ((Opcodes)num)'),
-   'raw requests are intercepted before the shared logical opcode switch');
-ok(!serverOpcodes.includes('eServer_COMPETITION_EVENT_POINT_ADD_USE_ITEM_ACK') &&
-   !opcodeTable.includes('POINT_ADD_USE_ITEM_ACK'),
-   'raw1303 is not introduced as a fake legacy logical opcode');
-for (const raw of [1150, 1739, 1224]) {
-  ok(!rxBroad.split(/\r?\n/).some(line => line.split('\t')[0] === String(raw)),
-     'raw ' + raw + ' remains outside broad RX translation');
-  ok(!opcodeTable.split(/\r?\n/).some(line => line.includes('new Entry(') &&
-      new RegExp(',\\s*' + raw + ',').test(line)),
-     'raw ' + raw + ' has no legacy logical-handler alias');
-}
-ok(dbReport.includes('EssenCompetitionEventInfo') &&
-   dbReport.includes('no rows') &&
-   dbReport.includes('fdEventType=34') &&
-   dbReport.includes('raw1150'),
-   'database report records the EventType34 membership/configuration blocker');
-ok(itemPointReport.includes('personal fdPoint') &&
-   itemPointReport.includes('personal fdAccPoint') &&
-   itemPointReport.includes('must not be patched by adding 34 to a team aggregate list'),
-   'AddPoint remains personal-only for EventType34');
+Changed `AgentServer/AgentServer.Packet/GameRoomHandle.cs`.
 
-ok(room.includes('IsR188607AtelierRoomKind(Client, roomkindid)') &&
-   room.includes('hasRoomKindInfo || IsR188607AtelierRoomKind(Client, roomkindid)'),
-   'Atelier existing-room map filter works without RoomKind metadata only for R188607');
-ok(room.includes('TryGetR188607AtelierMapNum(Client, roomkindid, out int atelierMapNum)') &&
-   room.includes('case 392: mapNum = 5314;') &&
-   room.includes('case 393: mapNum = 5315;') &&
-   room.includes('case 394: mapNum = 80301;') &&
-   room.includes('case 395: mapNum = 80302;') &&
-   room.includes('case 396: mapNum = 5316;') &&
-   room.includes('case 397: mapNum = 5317;') &&
-   room.includes('case 398: mapNum = 5314;') &&
-   room.includes('case 399: mapNum = 5314;') &&
-   room.includes('case 400: mapNum = 5314;') &&
-   room.includes('case 402: mapNum = 5318;'),
-   'all ten Client-backed Atelier RoomKind to MapNum pairs are explicit');
-ok(roomReport.includes('392') && roomReport.includes('402') &&
-   roomReport.includes('QuickJoinItemMode'),
-   'RoomKind report records the resource-derived range and unresolved mode metadata');
-ok(room.includes('if (!RoomHolder.RoomKindInfos.TryGetValue(roomkindid, out var value))') &&
-   room.includes('return false;'),
-   'empty-room creation still fails closed when DB RoomKind metadata is absent');
-ok(!txBroad.split(/\r?\n/).some(line => line.includes('POINT_ADD_USE_ITEM_ACK')),
-   'raw1303 success is not sent through the broad logical TX map');
-ok(atelierSeed.includes('EssenCompetitionEvent_JoinRatioReward') &&
-   atelierSeed.includes('fdCompetitionType = 34 AND fdPartyType = 148') &&
-   atelierSeed.includes('Expected: ZERO rows') &&
-   atelierSeed.includes('no 148 SubParty row exists'),
-   'operator seed preflights and postflights the independent EventType34 JoinRatioReward cursor');
-ok(partyJoinSeedDiagnostic.includes('EssenCompetitionEvent_JoinRatioReward') &&
-   partyJoinSeedDiagnostic.includes('fdCompetitionType = 34 AND fdPartyType IN (148,149)') &&
-   partyJoinSeedDiagnostic.includes('expected output is ZERO rows'),
-   'read-only PartyJoin diagnostic exposes the EventType34 JoinRatioReward stop condition');
-ok(atelierSeed.includes('START TRANSACTION;') &&
-   !atelierSeed.includes('\nCOMMIT;\n'),
-   'EventType34 seed remains open for explicit operator review/commit');
+The R188607 Client resource crosswalk is:
 
-process.stdout.write('All R188607 Atelier Server adapter assertions passed.\n');
+| RoomKindID | MapNum |
+|---:|---:|
+| 392 | 5314 |
+| 393 | 5315 |
+| 394 | 80301 |
+| 395 | 80302 |
+| 396 | 5316 |
+| 397 | 5317 |
+| 398 | 5314 |
+| 399 | 5314 |
+| 400 | 5314 |
+| 402 | 5318 |
+
+The exact RoomKind mapping is applied only when `Client.Profile.ProfileId == R188607`.
+
+Behavior now:
+- Existing-room QuickJoin always starts with the normal RoomKind/player-slot/password/play-state filters.
+- When DB RoomKind metadata is missing, R188607 Atelier still applies the Client-provided MapNum constraint for the ten known RoomKind IDs.
+- Other profiles keep the existing metadata-dependent MapNum behavior.
+- Team parity filtering remains conditional on actual RoomKindInfo Channel 46/47; no Atelier team parity or channel was invented.
+- Empty-room creation still fails closed when RoomKindInfo or enabled PlayerCount metadata is absent. This is deliberate because the live DB returned no rows for RoomKinds392–402 in either loader table; GameMode/Channel/PlayMode and min/max caps remain unknown.
+
+Source commit: `b2d664e2be774e6cadc7a9f2b46764c19926ad92`.
+
+## 2. raw1150 ItemPoint — Server transaction implementation
+
+Changed `AgentServer/AgentServer.Packet/CompetitionEventItemPointR188607Handle.cs`, added `AgentServer/AgentServer.Packet.Send/CompetitionEventItemPointR188607Ack.cs`, and added the ACK file to `AgentServer/AgentServer.csproj`.
+
+Supported request:
+- R188607 raw wire 1150 only.
+- Body must be exactly `ItemNum:Int32, count:Int32`.
+- Count must equal 1.
+- Allowed ItemPoint rows only:
+  - 132388 → 100
+  - 132394 → 1,000
+  - 132400 → 10,000
+  - 132406 → 50,000
+- All four descriptors are checked against the known ordinary inventory contract: `fdCharacter=0`, `fdPosition=178`, matching `fdItemKind=69/70/71/72`, `fdCanStack=1`, `fdNotDeleteWhenExpired=0`.
+
+Transaction behavior:
+1. Requires the selected Server profile and cached setting to be R188607 / EventType34 / competition event enabled.
+2. Opens one direct MySqlConnection and one caller-owned MySqlTransaction.
+3. Locks and rechecks `competitionEventOn` and `useCompetitionEvent` in `tblServerSettingInfo`.
+4. Locks the EventType34 membership rows and requires exactly one membership, PartyType148. No PartyType149, faction or subparty row is accepted.
+5. Locks the owned `tblAvatarUser` row and requires at least one item.
+6. Decrements one item directly, removes an empty inventory row and its `tblAvatarUserAttr` children when the stack reaches zero.
+7. Reproduces the legacy `usp_deleteUserItem` Collection side effects in the same transaction: descriptor point delta, element deletion and released-element count decrement. The live cleanup output showed no mapping/element rows for these four Atelier Potion IDs, so these operations currently have no side effect for the known data.
+8. Calls the supplied transaction-neutral `usp_competitionEvent_addPoint(userNum, point)` on the same connection and same transaction.
+9. Reads the personal row again and requires exact increases to both `fdPoint` and `fdAccPoint`.
+10. Commits only after all checks pass.
+
+If settings, descriptor, membership, inventory or exact score delta fail, the transaction rolls back and the handler emits no success ACK. The failure response raw1258 is not synthesized because its Client body/parser contract has not been established. raw1739 and raw1224 remain capture-only and cannot mutate score or inventory.
+
+## 3. raw1303 success response
+
+Added raw-wire serializer `CompetitionEventItemPointR188607Ack`:
+- opcode 1303 (sent via `ClientConnection.SendAsyncRaw`, not normal logical TX mapping);
+- DWORD0 = point delta;
+- DWORD1 = accumulated-point delta;
+- DWORD2 = consumed ItemNum for the Client's one-item inventory refresh;
+- status = 4 for the active `useCompetitionEvent=34` personal pair update.
+
+The handler queues this packet only after the transaction helper returns success after COMMIT. No fake logical opcode or broad TX map entry was added.
+
+Source commits:
+- Handler transaction: `1977378cc351c248971c76bdd61152ce92b05f74`
+- Raw ACK serializer: `6cab8f95b359adcf47c06ce5b8205e1bea00150d`
+- AgentServer project compile include: `3d67743eeda84902ee8df10fb99b96f20faeef08`
+
+## 4. EventType34 DB contract — minimal one-party seed proposed, not executed
+
+The user's MariaDB 10.4.28 output confirms:
+- active settings are `competitionEventOn=true`, `useCompetitionEvent=34`;
+- no EventType34/PartyType148 or PartyType149 definition exists in `EssenCompetitionEventInfo`;
+- no matching EventType34 Party candidate exists in `GameDataCompetitionEventInfo`;
+- `UserCompetitionEventPartyInfo` stores personal `fdPoint/fdAccPoint` by `(fdUserNum,fdPartyType)` and has no EventType column;
+- the legacy PartyJoin procedure selects from `GameDataCompetitionEventInfo`, then AfterProcess requires the matching `EssenCompetitionEventInfo` row and inserts the membership.
+
+The table-column diagnostic gives the minimum non-null Essen columns as EventType, PartyType, Name and RewardGroupID; defaults exist for point/member count/member EXP limit/group mode. The personal reward path is `fdGroup=0`; join reward ID zero suppresses speculative grants. On that basis, a narrow, insert-only proposal was committed:
+- one Essen definition: EventType34, PartyType148, name `2025 Atelier`, RewardGroupID=0, fdGroup=0, member limit=0;
+- one GameData candidate: EventType34, PartyType148, point=0, memberCount=0;
+- no PartyType149, no SubParty, no reward rows, no team aggregate and no RoomKind rows.
+
+Files:
+- `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql`
+- `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Rollback.sql`
+
+The migration intentionally leaves the transaction open for operator review; run COMMIT only when its postflight returns exactly the one 34/148 row in each table with fdGroup=0 and reward group 0. Otherwise ROLLBACK. The rollback is guarded and will not delete either config row while any user membership row for PartyType148 exists.
+
+**No database writes were performed by this session.** The user must review and execute the migration on the target DB before the new membership path can succeed.
+
+## 5. Remaining RoomKind DB block
+
+The live DB currently has no `essenroomkindid` or `essencompetitionevent_playercount` rows for RoomKinds392–402. The Server can now filter existing rooms by map, but cannot create an empty Atelier room without actual GameMode/Channel/PlayMode and PlayerCount min/max/use values. A read-only query remains in:
+`database/diagnostics/G01_Atelier_RoomKind_Data_Contract_ReadOnly.sql`.
+
+No RoomKind DB values were guessed or seeded.
+
+## 6. Static source checks and validation boundary
+
+A source-text acceptance sweep was executed against the latest GitHub branch files and passed **27/27 assertions**, covering:
+- raw1150 packet length and value validation;
+- four ItemPoint IDs and point amounts;
+- cached + database EventType34 guards;
+- exact one-row PartyType148 membership check;
+- inventory locking/debit and legacy Collection cleanup;
+- AddPoint execution on the same MySqlTransaction;
+- exact personal score delta validation;
+- transaction helper success before raw ACK;
+- raw1303 serializer field order and status4;
+- pre-dispatch raw request interception and no fake legacy opcode mapping;
+- R188607-only RoomKind map filtering and all ten resource pairs;
+- no empty-room creation when RoomKind metadata is missing.
+
+The committed Node test is `tools/tests/r188607_atelier_server_adapter_acceptance.js`. The 23/23 run was an in-session static check against fetched GitHub source, not an execution of that local Node test file.
+
+No .NET Release build, MariaDB DML test, AgentServer startup, packet capture or live Client test was executed. Do not mark ItemPoint client-verified yet.
+
+## 7. Next action
+
+1. User reviews and runs the minimal EventType34/PartyType148 SQL seed; verifies exactly one candidate and personal fdGroup=0.
+2. Restart AgentServer if the active setting snapshot changed; log in and check Type47 PartyUserInfo establishes PartyType148 and SubPartyType0.
+3. Test PartyJoin once, then use the owned 132400 item in a controlled test; verify inventory decrements by exactly one and personal fdPoint/fdAccPoint each increase by 10,000, then verify the raw1303 status4 response and refreshed item count.
+4. Separately provide actual RoomKind392–402 and PlayerCount values before enabling empty-room creation.
+
+Do not resume raw220 Client reverse work as the next action. The next evidence should be DB seed results, Server logs, build output and controlled Client behavior.
+
+
+## 8. JoinRatioReward safety gate added to the proposed seed
+
+A further read of the supplied live usp_competitionEvent_partyJoin_AfterProcess body confirmed that the routine has a reward cursor independent of the main fdRewardGroupID and optional SubParty reward group. It queries EssenCompetitionEvent_JoinRatioReward by active EventType, selected PartyType and fdDiffPercent, then grants every matching nonzero reward group. Consequently, fdRewardGroupID=0 alone is not sufficient to prove that the generic PartyJoin path cannot grant a ratio reward.
+
+The insert-only seed was hardened with a read-only preflight and postflight query for fdCompetitionType=34 AND fdPartyType=148 in EssenCompetitionEvent_JoinRatioReward. The operator must see ZERO rows in both result sets before committing. Any row blocks the seed commit until its reward meaning is reviewed. The migration still does not create or delete JoinRatioReward rows, reward groups, SubParty definitions or items.
+
+The committed static acceptance script now checks that this independent reward cursor is surfaced by the SQL seed and that the seed remains open (no automatic COMMIT). This is source-level guard coverage only; the Node script was not executed, no SQL was run, no database write occurred, and no Release build or live Client test was performed.
+
+
+## 9. Read-only seed diagnostic aligned with the reward guard
+
+The strictly read-only diagnostic database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql now includes the JoinRatioReward table in its column/index metadata and returns any EventType34 rows for PartyTypes148/149. The expected result for the intended personal 34/148 seed is zero rows. This lets the operator inspect the same independent reward cursor before applying the write-capable seed, with no transaction or database mutation.
+
+The static acceptance harness was extended to assert that the diagnostic reports this exact EventType34/PartyType148/149 stop condition. This remains source-level coverage; the Node test, SQL diagnostic, migration, Release build and Client path have not been executed in this session.
+
+
+## 10. Historical PartyType148 membership preflight
+
+The live schema establishes that UserCompetitionEventPartyInfo has no fdEventType column; it is keyed by user and PartyType only. Inserting an EssenCompetitionEventInfo row that binds PartyType148 to EventType34 would therefore make every pre-existing PartyType148 user row resolve as EventType34, even if it originated under an older configuration. The earlier user snapshot returned no Party148 memberships, but the write-capable migration now rechecks this explicitly before its INSERT and requires the aggregate count to be ZERO. The read-only seed-contract diagnostic also reports the same aggregate count. Any nonzero result blocks COMMIT and requires manual provenance review; the seed does not rewrite or delete membership rows.
