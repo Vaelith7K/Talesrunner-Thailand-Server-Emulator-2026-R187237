@@ -7021,3 +7021,18 @@ Detailed parameter report: reports/R188607/G01_Atelier_CollectionResource_Schedu
 3. Trace DisMent helper 0x14136D6B0 to final visible message surface only if necessary.
 4. Decide with Client evidence whether Server needs an authoritative CollectionType175/187 date gate; the read handlers currently do not enforce Client dates, and the reward claim path is still capture-only.
 5. Live boundary-test both CollectionTypes immediately before start, exactly at start, inside, exactly at end, and immediately after end. No live test has occurred.
+
+
+## G01 ADDENDUM — DisableImg control flag vs actual visibility query (2026-12-31)
+
+- Re-opened SHA-verified Client executable (50,590,720 bytes, SHA256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4) and disassembled visibility/traversal helpers.
+- `0x1416D9170` is a recursive parent visibility query: follow parent pointer at control +0x80; a visible parent returns true; otherwise the local byte at control +0x5C is returned.
+- `0x140E6B520`, called by the `DisableImg` control's vtable slot +0x08, changes flags DWORD bit0x02 at control +0x18 (unless bit0x100 blocks updates) and clears bit0x04 after update. It does not write the visibility byte +0x5C.
+- `0x1416D8720` separately iterates child controls and invokes child vtable slot +0xD8 only when child flags at +0x18 include bit0x40 and bit0x02 and do not include bit0x01. This proves bit0x02 participates in a generic child update/traversal path, not its exact visual meaning.
+- Correct conclusion: the schedule gate writes a common control flags bit via DisableImg. The explicit visibility query uses +0x5C, therefore do not call bit0x02 hide/visible. Need to trace child +0xD8 consumer/render path to identify bit semantics.
+- Detailed report §9.5 and new §14 updated: `reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`.
+- GitHub source/documentation readback assertions for Server boundary/test/workflow had passed 15/15 before this addendum. This is not Node script execution. No C# Release build, DB write, service restart, raw packet capture or live Client test.
+- An attempt to clone via local Git failed because the runtime has no DNS/network access to github.com; use the GitHub connector for repository reads/writes. Do not claim local Node/Release execution.
+
+### Next exact step
+Trace child vtable slot +0xD8 reached from `0x1416D8720` (base CGUIControl target `0x1416D90F0`) and identify where flags bit0x02 affects rendering/input. Keep `DisMent` final presentation and runtime ClientScheduleOpen_Test value as separate unknowns; do not modify Server/DB date gates until a Client-owned or Server-owned schedule source is proven.
