@@ -6633,3 +6633,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Added database/diagnostics/G01_Atelier_Entry_Guards_And_Map_Support_ReadOnly.sql with 18 SELECT-only result sets covering additional guard and map-support tables. Created reports/R188607/G01_Atelier_Entry_Guards_And_Map_Support_Source_2026-12-31.md.
 - Next: user runs all 18 result sets in Navicat. Returned auxiliary data must be checked against actual active Server consumer callsites; it cannot replace the required Server RoomKindInfo, PlayerCount or tblMapInfo fields.
 - No DB write, production C# change, build, startup or live Client test occurred.
+
+
+### 2026-12-31 — Diagnostic amendment: query the live Assault limit
+
+- Rechecked RoomServer MapHolder.LoadAssaultModeLimitInfo: it loads EssenAssaultModeLimitInfo (fdRoomKindID/fdAttackLimit), and NormalRoom.EnterRoomCheck enforces its value as an AttackPoint threshold.
+- Added Result 19 for Atelier RoomKinds392–400/402 to the new SELECT-only diagnostic. This is a real Server-consumed entry restriction, unlike merely schema-shaped candidates.
+- Current diagnostic has 19 result sets. Commit: 29610c12daf5ebe43046d3ef867a78e665fc2f5e.
+- Next operator action: run the current 19-result diagnostic, return every result. Do not mistake Assault AttackPoint data for GameMode/Channel/PlayMode or PlayerCount values.
