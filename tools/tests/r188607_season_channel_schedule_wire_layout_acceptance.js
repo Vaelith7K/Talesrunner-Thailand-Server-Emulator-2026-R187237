@@ -50,8 +50,9 @@ ok(serializer.includes('public SEASON_CHANNEL_SCHEDULE_ACK(byte last)\n\t\t\t: t
 ok(writer.includes('short num = (short)TRAnsi.Encoding.GetBytes(value).Length;') &&
    writer.includes('Write(num);'),
    'WriteAnsiFixed_intSize uses a UInt16-sized TRAnsi byte-length prefix');
-ok(writer.includes('m_Stream.Position += TRAnsi.Encoding.GetBytes(value, 0, length,'),
-   'WriteAnsiFixed_intSize writes the encoded TRAnsi payload');
+ok(writer.includes('TRAnsi.Encoding.GetBytes(value, 0, length, m_Stream.GetBuffer(), (int)m_Stream.Position);') &&
+   writer.includes('m_Stream.Position += num;'),
+   'WriteAnsiFixed_intSize writes the encoded TRAnsi payload and advances by its byte length');
 
 const helperStart = handler.indexOf('private static void SendSeasonChannelSchedule');
 const helperEnd = handler.indexOf('public static void Handle_SEASON_CHANNEL_SCHEDULE_REQ', helperStart);
