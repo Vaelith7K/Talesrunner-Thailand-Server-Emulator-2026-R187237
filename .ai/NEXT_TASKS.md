@@ -1006,3 +1006,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Other senders include two guarded WORD0 calls and action dispatcher [r14+0x18]; ownership unproven.
 - Dedicated callsite report: `reports/R188607/G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md`. Do not treat generic caller as Atelier PartyType148 until callback ownership is proven.
 - Continue tracing the Atelier JoinTeam object's callback registration and the specific caller; then establish WORD semantics, ACK and membership storage. No Server change until confirmed. Execute read-only Personal_Point_Storage diagnostic and RoomKind diagnostic.
+
+
+## G01 protocol gap — raw220 WORD body is not consumed by current Server (2026-12-30)
+
+- Verified R188607 RX mapping raw220->logical1706 PartyJoin_REQ; TX mapping logical401 PartyJoin_ACK->wire1661.
+- Client sender emits a single WORD. Current CompetitionEventHandle.Handle_PartyJoin accepts PacketReader but consumes none of it; it calls generic PartyJoin SP with active EventType34. This is a confirmed body/handler mismatch, but semantics/Atelier caller ownership are not yet known.
+- Current logical401 ACK serializer emits result int32, then on OK PartyType int16, SubPartyType int16, rewardCount int32, and five int32 fields per reward. PartyUserInfo follows as a separate packet.
+- Do not patch reader or SP yet. Continue tracing the Atelier JoinTeam callback to its actual caller and determine WORD meaning; obtain live diagnostics for EventType34 Party148 and PersonalPoint mappings first.
+- See G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md §8.
