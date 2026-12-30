@@ -147,3 +147,10 @@ A further read of the supplied live usp_competitionEvent_partyJoin_AfterProcess 
 The insert-only seed was hardened with a read-only preflight and postflight query for fdCompetitionType=34 AND fdPartyType=148 in EssenCompetitionEvent_JoinRatioReward. The operator must see ZERO rows in both result sets before committing. Any row blocks the seed commit until its reward meaning is reviewed. The migration still does not create or delete JoinRatioReward rows, reward groups, SubParty definitions or items.
 
 The committed static acceptance script now checks that this independent reward cursor is surfaced by the SQL seed and that the seed remains open (no automatic COMMIT). This is source-level guard coverage only; the Node script was not executed, no SQL was run, no database write occurred, and no Release build or live Client test was performed.
+
+
+## 9. Read-only seed diagnostic aligned with the reward guard
+
+The strictly read-only diagnostic database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql now includes the JoinRatioReward table in its column/index metadata and returns any EventType34 rows for PartyTypes148/149. The expected result for the intended personal 34/148 seed is zero rows. This lets the operator inspect the same independent reward cursor before applying the write-capable seed, with no transaction or database mutation.
+
+The static acceptance harness was extended to assert that the diagnostic reports this exact EventType34/PartyType148/149 stop condition. This remains source-level coverage; the Node test, SQL diagnostic, migration, Release build and Client path have not been executed in this session.
