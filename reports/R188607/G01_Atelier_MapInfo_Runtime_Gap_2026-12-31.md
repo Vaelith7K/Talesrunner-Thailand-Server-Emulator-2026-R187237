@@ -1,0 +1,107 @@
+# G01 Atelier MapInfo Runtime Gap — 2026-12-31
+
+## Scope and evidence level
+
+This checkpoint closes the read-only DB diagnostic requested in the preceding RoomKind/MapInfo pass and follows the result through the current R188607 Server source. It is limited to G01 Lobby Event / 2025 Atelier.
+
+Evidence consists of:
+- Navicat/MariaDB query results supplied by the user on 2026-12-31.
+- Static inspection of the active GitHub branch `work/r187237-room-inner-opcode-compat`.
+- Cross-check against the Research repository's R188607 Client resources.
+
+No DB writes, production C# edits, Release build, Server startup, or live Client test were performed in this checkpoint.
+
+## User-returned DB results
+
+The user ran `database/diagnostics/G01_Atelier_MapInfo_MapOption_RoomKindAttr_ReadOnly.sql` and returned:
+
+| Result set | User result |
+|---|---|
+| 1 — `tblMapInfo` for Atelier MapNums | No rows for 5314, 5315, 80301, 80302, 5316, 5317, 5318 |
+| 2 — `EssenCompetitionEvent_MapOption` | `394,5314,1,1,0,8,8`; `395,5315,0,1,1,12,12` |
+| 3 — `EssenRoomKindAttr` for RoomKinds 381–402 | No rows |
+| 4 — `EssenMapEvent` for target RoomKinds/MapNums | No rows |
+| 5 — `EssenMapNumByRoomKind` | 381→5308; 382→5309; 383→80201; 384→80202; 385→5310; 386→5311. No Atelier RoomKind 392–400/402 rows. |
+| 6 — server settings | `competitionEventOn=true`; `useCompetitionEvent=34`; `useMapNumByRoomKindIDCheck=false` |
+
+The map-option rows are transcribed in the returned order. They do not establish that `fdNum=394/395` is the Server RoomKindID or that the map-level `fdGameMode`/Min/Max values should be copied into `essenroomkindid` or `EssenCompetitionEvent_PlayerCount`.
+
+## Source trace — the actual empty-room creation gate
+
+### AgentServer RoomKind metadata
+
+`AgentServer/AgentServer.Holders/RoomHolder.cs`:
+- `LoadRoomKindInfo()` calls the deployed `usp_getRoomKindID`.
+- It builds `RoomKindInfos` from `RoomKindID`, `GameMode`, `Channel`, and `PlayMode`.
+- It separately loads only rows with `EssenCompetitionEvent_PlayerCount.fdUse=1` into `RoomKindPlayerNum` with MinUser/MaxUser.
+
+The user's earlier DB results for `essenroomkindid` and `essencompetitionevent_playercount` show no rows for Atelier RoomKinds 392–400 or 402. Since `usp_getRoomKindID` is a direct projection of `essenroomkindid`, those target RoomKinds are not loaded into AgentServer's dictionary.
+
+### QuickJoin empty-room auto-create
+
+`AgentServer/AgentServer.Packet/GameRoomHandle.cs`:
+- `Handle_RandomEnterRoom` first searches for an existing room matching the requested RoomKindID (and, for R188607 Atelier, the resource MapNum).
+- When none exists, it calls `TryCreateRoomForQuickJoin()`.
+- That method returns false immediately unless the requested RoomKindID exists in `RoomHolder.RoomKindInfos`.
+- It then classifies a request as an Event when `RoomKindInfo.Channel == 61`, or when `RoomKindID >= 310` and an enabled PlayerCount entry exists.
+
+Therefore, with the currently reported database state, empty-room QuickJoin is blocked at the RoomKindInfo lookup before the RoomServer can receive a room-create request. Even after RoomKindInfo exists, the Event eligibility test still needs either a proven Channel=61 or an enabled PlayerCount row. These conditions are source facts; the missing target row values remain unknown.
+
+The ordinary AgentServer `Handle_CreateGameRoom` path also rejects a RoomKindID absent from `RoomKindInfos`. The RoomKindInfo gap is therefore not only a QuickJoin special case.
+
+### What PlayerCount controls after a RoomKind is loaded
+
+`RoomServer/RoomServer.Structuring/NormalRoom.cs` `setGameMode()`:
+- GameMode chooses the default slot/capacity behavior.
+- If a matching enabled `RoomKindPlayerNum` entry exists, `MaxUser` overrides the default slot count.
+- The PlayerCount `MinUser` value is used by the room start validation path.
+- `PlayMode == 2` marks the entrant ready automatically.
+
+A PlayerCount row is therefore not just a switch for QuickJoin classification. Its exact Min/Max/Use values alter room behavior and must not be invented.
+
+## Source trace — what missing MapInfo does and does not block
+
+### MapNum-to-RoomKind check is currently disabled
+
+`RoomServer/RoomServer.Packet/GameRoomHandle.cs` checks the `EssenMapNumByRoomKind` crosswalk only inside a condition guarded by `useMapNumByRoomKindIDCheck`. The user confirmed that setting is false. The missing Atelier mapping rows therefore do not trigger this check in the current deployment. The source logs a mismatch and continues creation when the check is enabled and no valid mapping exists; with the current false setting, this branch is bypassed.
+
+### Missing tblMapInfo does not reject the initial NormalRoom constructor
+
+`RoomServer/RoomServer.Holders/MapHolder.cs` loads `MapHolder.MapInfos` from `usp_getMapInfo`; the user supplied the procedure body showing that it selects from `tblMapInfo`.
+
+`RoomServer/RoomServer.Structuring/NormalRoom.cs`:
+- `setMapNum(mapid)` always stores the requested MapNum and change timestamp.
+- It copies `RuleType` and `RuleType_New` only when `MapHolder.MapInfos.TryGetValue(mapid, out value)` succeeds.
+- There is no throw/reject in this setter when the MapInfo row is absent.
+
+So the absence of the seven Atelier rows is not, by itself, the initial RoomServer room-construction gate. The missing RoomKindInfo rows are the immediate blocker.
+
+However, missing MapInfo is still a gameplay risk. In the goal-time processing path in `NormalRoom.cs`, the code calls `MapHolder.MapInfos.TryGetValue(PlayingMapNum, out value)` and then reads `value.GoalInLimitTime` without checking whether lookup succeeded. If the Atelier map reaches that path without a MapInfo record, the current code can dereference a null value. This is a concrete failure risk, not a claim that every map action or room entry fails.
+
+## Resource boundary and ruled-out assumptions
+
+- Research `script/eventchannel/winter2025/atelier_roominfo.txt` provides the Join_1..Join_10 RoomKindID/MapNum crosswalk. Its source blob at the time of inspection: `e4de55a02815115cf80631a8c03d3fd855dd3290`.
+- Research `script/eventchannelrenewal/roominfo/essencompetitionevent_mapoption.txt` has the two returned MapOption rows for MapNums 5314 and 5315. Its source blob: `a21bcd5dc3ba424eda1fa9fac06cc0441c7214dc`.
+- Client `fdRoomMode`, MapOption `fdGameMode`, and the `fdNum` MapOption key are not established as the Server `essenroomkindid.fdGameMode`, `fdChannel`, `fdPlayMode`, or `fdRoomKindID`. No value is copied across these schemas.
+- `EssenRoomKindAttr` and `EssenMapEvent` returned no target rows. They currently provide no data from which to derive the missing RoomKind or map contract.
+- The existing 381–386 MapNum mappings are the Summer Event Channel comparison set only. They are not transplanted to Atelier.
+
+## New read-only diagnostic committed
+
+Added `database/diagnostics/G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql`.
+
+It queries `tblMapInfo` for:
+- Existing Summer control maps: 5308, 5309, 80201, 80202, 5310, 5311.
+- Atelier maps: 5314, 5315, 80301, 80302, 5316, 5317, 5318.
+
+Purpose: determine whether the live `tblMapInfo` has Server metadata for the known Summer control maps while Atelier's map records are absent, or whether the metadata gap is broader. It is SELECT-only and does not mutate data.
+
+## Current proof boundary and next action
+
+1. **Immediate empty-room blocker proven:** missing `essenroomkindid` rows for RoomKinds 392–400/402 mean AgentServer cannot load those RoomKindInfo entries. QuickJoin auto-create and normal room creation fail closed at that lookup.
+2. **PlayerCount semantics proven; target values unresolved:** no enabled target PlayerCount rows were returned. Obtain authoritative Min/Max/Use data before relying on capacity or minimum-player behavior.
+3. **MapInfo absence confirmed; initial constructor is not blocked by it:** run the new control-map comparison diagnostic. If control maps exist, keep the conclusion scoped to Atelier's missing rows; if they also do not exist, treat map metadata as a broader DB import gap.
+4. **No safe RoomKind migration yet:** neither the Client resource nor MapOption rows prove Server GameMode/Channel/PlayMode or PlayerCount Min/Max/Use for Atelier.
+5. After authoritative metadata is found, prepare a guarded DB migration and test QuickJoin room creation, room entry, and a full race path. Keep a MapInfo-null safety correction as a separate source task if the DB is expected to omit map rows, and base any change on the exact game path/test.
+
+No production source or live DB was changed in this checkpoint. No Release build or live Client test is claimed.
