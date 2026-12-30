@@ -1536,3 +1536,14 @@ Do not create PartyTypes148 and149 as opposing score teams. The user corrected t
 A further Client/Server distinction is established: Type47 GUI action RandomJoin sends raw207 QUICK_JOIN_REQ; ClientConnection maps this to GameRoomHandle.Handle_RandomEnterRoom. Competition Event PartyJoin is raw220 and goes to CompetitionEventHandle.Handle_PartyJoin. In the generic room handler, only when RoomKindInfo Channel is 46/47 does Account.PartyType & 1 affect Red/Blue room-capacity filtering; this is room placement, not point aggregation. RoomKindInfo.Channel comes from usp_getRoomKindID, and player cap is from enabled EssenCompetitionEvent_PlayerCount rows. Whether Atelier kinds392–402 enter this branch is not yet verified.
 
 Next: compare all single-candidate legacy EventType definitions and GameData/optional subparty/Join reward rows, especially EventType31/PartyType136 and EventType32/PartyType140; read usp_getRoomKindID definition and enabled PlayerCount rows for 392–402; trace raw220 Client payload. Do not seed both 148/149 or execute PartyJoin until the minimum membership behavior and required row values are grounded. Raw1150 stays capture-only; no database write, grant, build or test execution claimed.
+
+ 
+## 2026-12-30 G01 — EventType32 reference and Atelier RoomKind pending
+
+User SQL confirms legacy EventType32 -> Main PartyType140, with Essen subparties 141/142 (Team A/B) and GameData mappings. Treat this only as a legacy main-party/subparty example; Atelier EventType34 points remain personal, with no team aggregate. Returned point/reward rows cover EventTypes7 and19–22 and do not define Atelier rewards.
+
+The deployed `usp_getRoomKindID` body selects RoomKindID, GameMode, Channel and PlayMode from `essenroomkindid`. `essencompetitionevent_playercount` is keyed by fdRoomKindID and has fdMin/fdMax/fdUse, but actual RoomKind392–402 and player-count rows are still missing.
+
+New read-only diagnostic: `database/diagnostics/G01_Atelier_RoomKind_PlayerCount_PartyJoin_ReadOnly.sql`. Focused report: `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md`.
+
+Next: obtain those exact room/player-cap rows plus SHOW CREATE for PartyJoin and AfterProcess; correlate raw220 Client fields to the live routine and choose a minimal R188607-only single-party membership path. No speculative PartyType148/149, subparty, reward or player-cap seeds. raw1150 remains capture-only.
