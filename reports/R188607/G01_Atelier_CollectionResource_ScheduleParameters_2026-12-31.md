@@ -276,3 +276,27 @@ No DB data, Server code, resource schedule value or Client config was changed in
 - Searched the complete Research repo main tree for Client-side script XML files (28 files under script/*.xml) at Research HEAD b3d8e191e06aadc5932c1b74cd3066180571bceb.
 - Inspected all 28 files; no literal ClientScheduleOpen_Test entry was present. In particular, clientsettinggame.xml, clientsettingnetwork.xml, clientsettingui.xml, clientsettingchannel.xml, clientsettingfilegroup.xml and configuration.xml contain no matching line.
 - This search establishes only that the key is not present in those committed Research XML assets. It does not establish the deployed Client runtime value, since the setting may be populated from another configuration source or default path. The getter callsite 0x14007F050 and the nonzero bypass remain proven; runtime value remains unknown.
+
+
+## 12. Configuration search and automated source-boundary guard
+
+### ClientScheduleOpen_Test search result
+
+- Enumerated the complete Research repo main tree and inspected all 28 files under script/*.xml at HEAD b3d8e191e06aadc5932c1b74cd3066180571bceb.
+- No literal ClientScheduleOpen_Test entry was found in those XMLs. This includes clientsettinggame.xml, clientsettingnetwork.xml, clientsettingui.xml, clientsettingchannel.xml, clientsettingfilegroup.xml, and configuration.xml.
+- This rules out those committed XML files as the source of a literal override entry. It does not reveal the deployed runtime setting value; another config source/default path may populate it.
+
+### Server-side boundary acceptance guard
+
+Added `tools/tests/r188607_atelier_collection_schedule_server_boundary_acceptance.js` and included it in the manual consolidated workflow `.github/workflows/r187237-room-compat-build.yml`.
+
+The guard checks:
+- Group21 -> CollectionType175 and Group23 -> CollectionType187;
+- exact raw2169/inner2/group/flag packet shape checks;
+- the user-owned distinct-fdID count queries and fdUse=1 filters;
+- absence of Client resource date/time fields from the two current read queries;
+- both routes send the existing inner5 status/value ACK;
+- ClientConnection intercept order and R188607/login isolation;
+- My Atelier individual reward inner6 expects inner7 EVENT_REWARD_ACK and remains capture-only (no DB write, ACK or SendAsync).
+
+The test was committed and added to the manual workflow. It has not yet been executed as a local Node process or by GitHub Actions. No Release build, DB test/write, service restart or live Client test was performed during this resource/date-gate investigation.
