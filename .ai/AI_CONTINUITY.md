@@ -2017,3 +2017,15 @@ User must back up DB first and run Apply in Navicat. On successful 10-row readba
 - **Do not change any ACK field by guessing.** The Client parser for raw350/logical2055 and the UI consumer of the 04:00–04:59 label remain the proof boundary. The label may come from a separate EventChannelRenewal data path.
 - Detailed audit: `reports/R188607/G01_OfficialCompetitionOpenTime_ACK_Audit_2026-12-31.md`.
 - No source/DB/runtime changes, build, service restart, or live Client test in this audit.
+
+
+## CURRENT G01 FRONTIER — 2026-12-31 (R188607 SeasonChannelSchedule ACK wire order)
+
+- Exact R188607 raw2117 dispatcher case VA `0x1406E51D3` calls parser VA `0x1407B3180`.
+- Parser contract: Int32 count, then each row as Start string, End string, RoomKinds string (each UInt16 byte length + payload), then Int32 rowId. Parsed row stride 0x68; fields at +0x00/+0x20/+0x40/+0x60.
+- Client string helper `0x1406BC330` uses a UInt16 length; `PacketWriter.WriteAnsiFixed_intSize` already writes that width and TRAnsi payload. Pre-change server defect was order only: Int32 Id was sent before the three strings.
+- Committed fix: R188607-only serializer layout Start/End/RoomKinds/Id. Legacy constructor/layout retained as default. Six known send points in `CompetitionEventHandle.cs` route through profile-aware helper checking `Client.Profile.ProfileId`.
+- Added `tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js`; readback source assertions passed 16/16 in-memory. No local Node test process, C# Release build, DB write, service restart, packet capture, or live Client test yet.
+- Atelier `2025_atelier_lobby.gui` has `ScheduleInfo` default `00:00 ~ 00:00`; parser dispatches the row vector to the event-listener callback. This strongly links schedule ACK data to the visible ScheduleInfo candidate, but the last callback-to-control setter edge remains unproven.
+- Detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md`.
+- Next proof: build, restart, capture raw2117 and verify row decoding; check ScheduleInfo against expected 04:00–04:59. If unchanged despite correct ACK decoding, finish the callback-to-control trace. Separately confirm current DB `competitionEventUsingRoomKind` includes 392–400/402; this serializer change does not alter that setting.
