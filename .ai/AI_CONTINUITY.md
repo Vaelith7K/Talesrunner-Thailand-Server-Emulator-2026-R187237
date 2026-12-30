@@ -1582,3 +1582,13 @@ Next: inspect Client raw220 PartyJoin callsite + R188607 handler; separately tra
 
 
 - Further raw220 lead closure: helper `0x1405CE050` maps kind12 to value 0xDC, but the direct callers serialize outer opcodes 0x0409, 0x0536, 0x00E7 and 0x01AB. This is an inner code/field, not proof of top-level raw220. Updated focused trace §6.
+
+
+### Current G01 raw220 caller frontier (2026-12-30)
+
+- General R188607 raw220 sender is confirmed: `0x14070D860` writes outer 0xDC plus exactly one WORD body value. Detailed direct callsites and confidence classification: `reports/R188607/G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md`.
+- The PartyType-range caller at `0x1401F28E0` is legacy `EventChannelRenewalUI`, whose checked-in resource SelectIndex=3 points to 2023 Dimension TryOut. It is not proof of the 2025 Atelier caller.
+- The other `JoinBtn` handler at `0x1412E15E0` calls PartyType gate and may send WORD [object+0x28]. Atelier TeamJoinBase resource uses `JoinTeam`, so don't equate the two without callback/owner evidence.
+- raw220 direct callers include two WORD0 one-time branches and one action-dispatch branch using [r14+0x18]; owners remain unresolved.
+- Therefore replace “raw220 sender unknown” with: “general sender/body known; Atelier-specific callback and WORD semantics unknown.” Existing Server raw220 handler has not been validated for this body/ACK and must not be changed speculatively.
+- Point storage is also open: itempoint Client resource maps four Atelier items to single PartyType148; UserCompetitionEventPersonalPoint and PointGathering reset bridge remain schema-only until live diagnostic results establish keys/mappings. See `G01_Atelier_EventType34_Personal_Point_Storage_Model_2026-12-30.md`.
