@@ -6362,3 +6362,10 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Updated database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql with read-only preflight and postflight result sets for fdCompetitionType=34 AND fdPartyType=148; both must return zero rows. The script still creates no JoinRatioReward or reward-group data, and still intentionally leaves the transaction open.
 - Updated tools/tests/r188607_atelier_server_adapter_acceptance.js to guard this preflight/postflight and the no-auto-COMMIT condition. Updated the focused G01 implementation report, .ai/NEXT_TASKS.md, and .ai/AI_CONTINUITY.md with the new operator stop condition.
 - Static review only. No SQL was run, no DB row was changed, no PartyJoin was executed, no Node test or Release build was run, and no live Client test was performed. Client reverse work remains paused.
+
+
+### 2026-12-30 — PartyJoin seed diagnostic aligned with JoinRatioReward guard
+
+- Extended database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql to include EssenCompetitionEvent_JoinRatioReward in schema/index metadata and to query EventType34 / PartyTypes148 and149. The expected result is zero rows for the proposed personal bucket.
+- Extended the committed ItemPoint/RoomKind acceptance harness to assert both the insert-only seed and the read-only seed diagnostic expose the independent JoinRatioReward stop condition.
+- Updated the G01 implementation report, active task queue and continuity pointer. No DB query, SQL seed, PartyJoin, Node script, build or Client test was executed.
