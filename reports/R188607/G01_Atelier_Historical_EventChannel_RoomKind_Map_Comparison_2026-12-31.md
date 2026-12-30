@@ -182,3 +182,48 @@ The missing `essenroomkindid` rows remain the immediate empty-room QuickJoin blo
 ### Next step
 
 Before drafting any DML, inspect the exact live `essenroomkindid` table definition (columns, defaults, indexes and constraints) so a reversible RoomKindInfo-only test can be prepared without guessing required text fields or colliding with constraints. The separate PlayerCount and MapInfo gaps remain blocked; do not use MapOption as a replacement. No DB mutation, C# change, build, startup or live Client test occurred in this comparison checkpoint.
+
+
+## 2026-12-31 — Exact live schema returned; controlled RoomKindInfo test prepared
+
+**User-provided live schema evidence for `tr_game_db`:**
+- `essenroomkindid` columns in order:
+  - `fdRoomKind varchar(100) NULL DEFAULT NULL`
+  - `fdRoomKindName varchar(50) NULL DEFAULT NULL`
+  - `fdRoomKindID int(11) NOT NULL`
+  - `fdGameMode smallint(6) NOT NULL`
+  - `fdChannel tinyint(4) NOT NULL`
+  - `fdPlayMode int(11) NULL DEFAULT NULL`
+- Only index: `PRIMARY(fdRoomKindID)`; no other index was returned.
+- Engine InnoDB, charset utf8mb4, collation utf8mb4_general_ci.
+- Exact DDL was supplied by the user. It contains no declared foreign key or check constraint.
+
+The active AgentServer and RoomServer `RoomHolder.LoadRoomKindInfo()` readers consume only `RoomKindID`, `GameMode`, `Channel` and `PlayMode` from `usp_getRoomKindID`; they do not consume the two nullable name columns. The tested SQL therefore leaves `fdRoomKind` and `fdRoomKindName` NULL rather than inventing enum/name strings. `fdPlayMode` is set to a concrete value rather than NULL because the loaders convert the returned value to Int32.
+
+### Candidate test tuple (not yet DB-applied)
+
+For each Client Atelier RoomKind392–400/402:
+- GameMode54 + Channel61: high-confidence historical Event Channel family candidate; all returned populated Event Channel RoomKind rows used this pair.
+- PlayMode3: recent-season candidate; all returned 2024–2025 Event Channel rows341–386 used 3, but older Event Channel rows demonstrate historical variability.
+- Names: NULL (nullable, not consumed by the inspected RoomKindInfo loaders).
+
+This is intentionally a reversible **controlled test candidate**, not a claim that direct Atelier Server data was found. It inserts only RoomKindInfo; no PlayerCount, map crosswalk, MapOption, MapInfo or attributes are changed.
+
+### Test safety and limits
+
+Created:
+- `database/diagnostics/G01_Atelier_RoomKindInfo_Apply_Test.sql`
+- `database/diagnostics/G01_Atelier_RoomKindInfo_Rollback_Test.sql`
+
+The apply script:
+- creates a dedicated persistent rollback ledger;
+- atomically inserts all ten candidate rows only if none of the target IDs exists and there are no triggers on `essenroomkindid`;
+- inserts zero rows if either guard is closed;
+- records the ten inserted IDs/configuration in the ledger only after a complete 10-row insert;
+- does not overwrite or update an existing row.
+
+The rollback script deletes only rows recorded in that ledger that still match the exact test tuple, then removes the ledger. Edited rows are not force-deleted.
+
+After applying, AgentServer and RoomServer must both be restarted to reload their startup RoomKindInfo caches. The first test should be QuickJoin empty-room creation/room entry only. GameMode54's default RoomServer capacity is eight in the absence of PlayerCount; no minimum-player gate will be loaded. PlayMode3 does not auto-ready entrants. Map5315 has a MapOption 12/12 record, but this does not establish PlayerCount and must not be substituted. All seven Atelier `tblMapInfo` rows remain absent, so do not start/finish a race or exercise GoalIn until MapInfo is independently populated and verified.
+
+No DB write was executed by this work session. The apply/rollback SQL is committed for the operator to run in Navicat.
