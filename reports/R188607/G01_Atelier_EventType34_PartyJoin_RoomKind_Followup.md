@@ -146,3 +146,16 @@ No production C#, DB rows, stored procedures, PartyType/SubParty/reward seeds or
 The binary resource `gui3/2025_atelier/lobby/2025_atelier_selectmodedlg.gui` (Research main blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`) is a `TRGUIDescFile` titled `2025_Atelier_SelectModeDlg`. Its printable control names include all ten ImageButtons `Join_1` through `Join_10`, matching the ten-row `atelier_roominfo.txt` crosswalk; it also has `DisJoin_*`, `InfoBtn*`, global `JoinBtn` and `RandomInfoBtn` controls. This independently confirms Join_10 is present in the Atelier map-selection dialog even though RoomKind402 is omitted from GameRoomUI's SingleTeamCountRoomKind list.
 
 **Limit:** the extracted strings do not reveal the controls' callback binding or packet serializer. The global JoinBtn is not proven to be Type47 `SelectJoin`, and this GUI does not establish raw207/raw220 body fields. The parameter report has the exact list and blob provenance. No Client binary disassembly or callback change was made in this step.
+
+
+## Fifth follow-up — hash-verified Client Join action and packet contract (2026-12-30)
+
+The new focused report `G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md` records exact R188607 executable hash, action dispatch addresses and raw207 builder field order.
+
+Key correction: the previous attribution of `SelectJoin` to `0x140D51AA2` was incorrect. That address loads `RandomJoin_{}`. The hash-verified executable's bounded printable ASCII/UTF-16 string scan found no literal `SelectJoin`. Do not keep describing that address as SelectJoin.
+
+The numbered `Join_` branch at `0x140D4F76F` is the path that resolves the selected Atelier row and calls raw207 builder `0x140739F50`. Client packet fields after the opcode are RoomKindID (LE32), three bytes (constant 2, row+0x3C, derived code from row+0x30), MapNum (LE32), and a final LE32 helper result from `0x140D530A0` whose semantics are unresolved. Server `Handle_RandomEnterRoom` reads RoomKindID, skips three bytes, reads MapNum and then reads the final DWORD, so its parser positions match.
+
+`RandomJoin_` is a second direct raw207 route. `TeamJoin_` and `GroupJoin_` are callback/state branches; no direct raw207 builder call was observed inside either branch. A generic Client opcode mapper returns 220 for one internal kind value, but its callers have not been linked to the Atelier PartyJoin action. The raw220 Client sender and body remain unknown. Uploaded protocol dumps have login/prelogin coverage only; the loopback capture has no usable application payload.
+
+No production changes, DB seeds, build or live Client test were made.
