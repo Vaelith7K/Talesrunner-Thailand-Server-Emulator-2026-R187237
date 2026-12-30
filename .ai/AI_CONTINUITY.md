@@ -1688,3 +1688,14 @@ Critical boundary: transaction COMMIT/ROLLBACK status was not included in the us
 - Updated `tools/tests/r188607_atelier_server_adapter_acceptance.js` with a static assertion for the new diagnostic. The script was not executed.
 - Next runtime handoff: user triggers Atelier PartyJoin once on the controlled test account, runs the diagnostic with its UserNum, and returns all three result sets. Require exactly one EventType34 PartyType148 membership with SubPartyType0 before attempting raw1150.
 - Seed is already committed and verified in Navicat; do not rerun it. No PartyJoin runtime, ItemPoint runtime, Server startup, Release build, or Client test has yet been verified by the assistant.
+
+### 2026-12-30 — Atelier first PartyJoin reward frontier (132340 / 132338 / 132379)
+
+- User confirmed all three ItemNums are intended to be granted immediately on the first successful Atelier PartyJoin.
+- Active Server source `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs` proves the first-join data path: `usp_competitionEvent_partyJoin(userNum,eventType)` returns a first result set with `rewardType`, `rewardItem`, `rewardCount`; C# maps each row to `ExchangeItemInfo` and sends it in `CompetitionEvent_PartyJoinOK`.
+- The already-joined path intentionally skips PartyJoinOK because an empty JoinOK can reopen the Client first-join reward UI. It sends PartyUserInfo + RoomKind/schedule ACKs only. Preserve this path to prevent repeated first-join UI/reward behavior.
+- Current seed uses `EssenCompetitionEventInfo.fdRewardGroupID=0`, so the main PartyJoin result set has no configured reward group. This explains no reward list but does not prove the right RewardGroupID or whether the routine grants items itself.
+- Read-only DB crosswalk: `database/diagnostics/G01_Atelier_FirstPartyJoin_RewardItem_Crosswalk_ReadOnly.sql`. Detailed evidence: `reports/R188607/G01_Atelier_First_PartyJoin_Reward_132340_132338_132379_2026-12-30.md`.
+- Next decisive evidence: full deployed `usp_competitionEvent_partyJoin` and `usp_competitionEvent_partyJoin_AfterProcess` bodies, reward-group table metadata/indexes, and exact rows mapping 132340/132338/132379 to reward type/count. Then choose an EventType34-only idempotent configuration.
+- Do not conflate these first-join rewards with JoinRatioReward, pointReward, match-end rewards or ItemPoint potions. Do not guess IDs or add direct C# inventory grants.
+- No C#/DB reward changes, SQL execution, build, AgentServer startup or live Client reward test has occurred in this checkpoint.
