@@ -1547,3 +1547,14 @@ The deployed `usp_getRoomKindID` body selects RoomKindID, GameMode, Channel and 
 New read-only diagnostic: `database/diagnostics/G01_Atelier_RoomKind_PlayerCount_PartyJoin_ReadOnly.sql`. Focused report: `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md`.
 
 Next: obtain those exact room/player-cap rows plus SHOW CREATE for PartyJoin and AfterProcess; correlate raw220 Client fields to the live routine and choose a minimal R188607-only single-party membership path. No speculative PartyType148/149, subparty, reward or player-cap seeds. raw1150 remains capture-only.
+
+ 
+## 2026-12-30 G01 — PartyJoin procedure and RoomKind results
+
+User supplied full schema/indexes and live PartyJoin/AfterProcess definitions. EssenCompetitionEventInfo PK is PartyType; GameDataCompetitionEventInfo PK is (EventType,PartyType); UserCompetitionEventPartyInfo PK is (UserNum,PartyType) and contains personal fdPoint/fdAccPoint but no EventType. RoomKind392–402 and matching player-count queries returned no rows. Active settings are competitionEventOn=true and useCompetitionEvent=34.
+
+Legacy PartyJoin selects PartyType from GameData rows for active EventType; AfterProcess reads matching Essen config and inserts membership. With no EventType34 Essen/GameData Party definitions, generic PartyJoin has no valid Party candidate and cannot safely create membership. Its optional reward behavior makes speculative configuration risky. PartyType148 remains a resource-derived candidate for personal Atelier membership, not yet proven by these SQL results as the sole key. Do not add PartyType149, team/subparty configuration, or RoomKind/player caps.
+
+Updated report: `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md`, commit `7f59b8ea1a2718f7ebf7e9bd280c766985efa56d`.
+
+Next: inspect Client raw220 PartyJoin callsite + R188607 handler; separately trace room IDs392–402 from client resources and server RoomKind loader. Determine whether raw220 is required or Atelier uses a dedicated membership path. Keep raw1150 capture-only until proven.
