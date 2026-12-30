@@ -18,7 +18,7 @@ This is a crosswalk, not yet a complete DB seed specification:
 - The Client stores that field as a WORD and has two room-count paths that count the base index and base+1 separately. This is room-list index behavior only, not proof of two EventType34 score factions.
 - An earlier GameRoomUI entry (Last Chaos) uses base 127; its paired Winter2024 scenario resource names Devil/Angel PartyTypes 127/128. This is a matching historical pattern.
 - Type47's separate PartyType gate accepts only 148 or 149 (147 < PartyType < 150). This numerically agrees with the 148/149 room-index pair, but the TeamIndex field is not the operand read by the Type47 PartyType gate.
-- Atelier's ItemPoint catalogue contains PartyType 148 rows but no PartyType 149 row. This confirms an Atelier item-point mapping for 148; it does not invalidate 149 as the other team.
+- Atelier's ItemPoint catalogue contains PartyType 148 rows but no PartyType 149 row. This confirms an Atelier item-point mapping for 148 only; the absence of a 149 row leaves that PartyType's role unresolved and does not establish it as a second scoring faction.
 - The current Atelier scenario file still says Angel=128 / Devil=127, the same values as Winter2024. It should be treated as copied legacy scenario data unless a current Type47/Scenario call edge proves it is consumed for Atelier PartyJoin.
 
 Do not combine selector TypeID 47, backend EventType 34, TeamIndex 148, PartyType 148/149, SeasonPass kind 19, Collection group/type 23/187, or harvest type 386 into one ID namespace.
