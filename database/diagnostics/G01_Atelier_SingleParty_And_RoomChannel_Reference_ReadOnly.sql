@@ -3,51 +3,90 @@
 -- No INSERT/UPDATE/DELETE/DDL/CALL is performed.
 --
 -- Purpose:
--- EventType34 currently has no Essen/GameData/member rows. EventType32 is the
--- only EventType in the supplied inventory with one PartyType (140), so inspect
--- it as a structural comparison only. Also inspect how the AgentServer loads
--- RoomKindInfo.Channel and PlayerCount limits before inferring whether Atelier
--- room kinds 392-402 enter the generic Channel46/47 QuickJoin side-capacity path.
+-- EventType34 currently has no Essen/GameData/member rows. The supplied event
+-- catalogue has multiple legacy EventTypes with one PartyType; compare all of
+-- them, especially the newest 31/136 and 32/140 rows. Also inspect how the
+-- AgentServer loads RoomKindInfo.Channel and PlayerCount limits before inferring
+-- whether Atelier room kinds 392-402 enter the generic Channel46/47 room path.
 
--- 1. Full definition for the single-candidate comparison (EventType32/PartyType140).
-SELECT *
-FROM EssenCompetitionEventInfo
-WHERE fdEventType = 32 OR fdPartyType = 140
-ORDER BY fdEventType, fdPartyType;
+-- 1. All legacy EventTypes with exactly one PartyType and their Essen definitions.
+SELECT e.*
+FROM EssenCompetitionEventInfo e
+INNER JOIN (
+    SELECT fdEventType
+    FROM EssenCompetitionEventInfo
+    GROUP BY fdEventType
+    HAVING COUNT(*) = 1
+) oneParty ON oneParty.fdEventType = e.fdEventType
+ORDER BY e.fdEventType, e.fdPartyType;
 
-SELECT *
-FROM GameDataCompetitionEventInfo
-WHERE fdEventType = 32 OR fdPartyType = 140
-ORDER BY fdEventType, fdPartyType;
-
--- 2. Optional SubParty relations for the reference PartyType140.
-SELECT *
-FROM EssenCompetitionEventSubParty
-WHERE fdMainPartyType = 140
-ORDER BY fdMainPartyType, fdSubPartyType;
-
-SELECT *
-FROM GameDataCompetitionEventSubParty
-WHERE fdSubPartyType IN (
-    SELECT fdSubPartyType
-    FROM EssenCompetitionEventSubParty
-    WHERE fdMainPartyType = 140
+-- 2. Corresponding GameData candidates for the same one-PartyType event set.
+SELECT g.*
+FROM GameDataCompetitionEventInfo g
+WHERE g.fdEventType IN (
+    SELECT fdEventType
+    FROM EssenCompetitionEventInfo
+    GROUP BY fdEventType
+    HAVING COUNT(*) = 1
 )
-ORDER BY fdSubPartyType;
+ORDER BY g.fdEventType, g.fdPartyType;
 
--- 3. Legacy PartyJoin reward references for the single-candidate comparison.
+-- 3. Optional SubParty definitions belonging to those one-party definitions.
+SELECT s.*
+FROM EssenCompetitionEventSubParty s
+WHERE s.fdMainPartyType IN (
+    SELECT e.fdPartyType
+    FROM EssenCompetitionEventInfo e
+    INNER JOIN (
+        SELECT fdEventType
+        FROM EssenCompetitionEventInfo
+        GROUP BY fdEventType
+        HAVING COUNT(*) = 1
+    ) oneParty ON oneParty.fdEventType = e.fdEventType
+)
+ORDER BY s.fdMainPartyType, s.fdSubPartyType;
+
+SELECT g.*
+FROM GameDataCompetitionEventSubParty g
+WHERE g.fdSubPartyType IN (
+    SELECT s.fdSubPartyType
+    FROM EssenCompetitionEventSubParty s
+    WHERE s.fdMainPartyType IN (
+        SELECT e.fdPartyType
+        FROM EssenCompetitionEventInfo e
+        INNER JOIN (
+            SELECT fdEventType
+            FROM EssenCompetitionEventInfo
+            GROUP BY fdEventType
+            HAVING COUNT(*) = 1
+        ) oneParty ON oneParty.fdEventType = e.fdEventType
+    )
+)
+ORDER BY g.fdSubPartyType;
+
+-- 4. Join-ratio reward rows for the legacy single-party event set.
 SELECT *
 FROM EssenCompetitionEvent_JoinRatioReward
-WHERE fdCompetitionType = 32 AND fdPartyType = 140
-ORDER BY fdDiffPercent;
+WHERE fdCompetitionType IN (
+    SELECT fdEventType
+    FROM EssenCompetitionEventInfo
+    GROUP BY fdEventType
+    HAVING COUNT(*) = 1
+)
+ORDER BY fdCompetitionType, fdPartyType, fdDiffPercent;
 
--- 4. Personal/group point-reward setup for the same reference EventType.
+-- 5. Point reward rows for the same single-party event set.
 SELECT *
 FROM EssenCompetitionPointReward
-WHERE fdCompetitionType = 32
-ORDER BY fdPartyType, fdRewardLevel, fdSeasonPass;
+WHERE fdCompetitionType IN (
+    SELECT fdEventType
+    FROM EssenCompetitionEventInfo
+    GROUP BY fdEventType
+    HAVING COUNT(*) = 1
+)
+ORDER BY fdCompetitionType, fdPartyType, fdRewardLevel, fdSeasonPass;
 
--- 5. Read the Server procedure definition that supplies RoomKindInfo.Channel.
+-- 6. Read the Server procedure definition that supplies RoomKindInfo.Channel.
 -- Inspect this result before running any CALL; this diagnostic deliberately
 -- does not execute usp_getRoomKindID.
 SELECT ROUTINE_NAME, ROUTINE_TYPE, SQL_DATA_ACCESS, ROUTINE_DEFINITION
@@ -55,13 +94,13 @@ FROM information_schema.ROUTINES
 WHERE ROUTINE_SCHEMA = DATABASE()
   AND ROUTINE_NAME = 'usp_getRoomKindID';
 
--- 6. The Server only loads active PlayerCount rows for these Atelier room kinds.
+-- 7. The Server only loads active PlayerCount rows for these Atelier room kinds.
 SELECT fdRoomKindID, fdUse, fdMin, fdMax
 FROM EssenCompetitionEvent_PlayerCount
 WHERE fdRoomKindID BETWEEN 392 AND 402
 ORDER BY fdRoomKindID;
 
--- 7. Confirm the PlayerCount descriptor schema/index contract.
+-- 8. Confirm the PlayerCount descriptor schema/index contract.
 SELECT TABLE_NAME, ORDINAL_POSITION, COLUMN_NAME, COLUMN_TYPE,
        IS_NULLABLE, COLUMN_DEFAULT, COLUMN_KEY
 FROM information_schema.COLUMNS

@@ -10,12 +10,12 @@
 
 ## 1. Result
 
-The R188607 Atelier resource and Client code provide substantially stronger support for a two-team index pair 148/149 than for using the copied 127/128 values in atelier_scenariodata.data as the current Atelier party assignment.
+The R188607 Atelier resource and Client code show a GameRoomUI room-index base of 148 and a separate Type47 PartyType acceptance interval of 148/149; the checked ItemPoint catalogue maps only PartyType148. These facts do not establish two competing EventType34 scoring teams. The copied 127/128 values in atelier_scenariodata.data are legacy candidates, not a proven current Atelier assignment.
 
 This is a crosswalk, not yet a complete DB seed specification:
 
 - Atelier's GameRoomUI resource sets TeamIndex1=148.
-- The Client stores that field as a WORD and has two room-count paths that compare room entries against the base TeamIndex and against base plus one.
+- The Client stores that field as a WORD and has two room-count paths that count the base index and base+1 separately. This is room-list index behavior only, not proof of two EventType34 score factions.
 - An earlier GameRoomUI entry (Last Chaos) uses base 127; its paired Winter2024 scenario resource names Devil/Angel PartyTypes 127/128. This is a matching historical pattern.
 - Type47's separate PartyType gate accepts only 148 or 149 (147 < PartyType < 150). This numerically agrees with the 148/149 room-index pair, but the TeamIndex field is not the operand read by the Type47 PartyType gate.
 - Atelier's ItemPoint catalogue contains PartyType 148 rows but no PartyType 149 row. This confirms an Atelier item-point mapping for 148; it does not invalidate 149 as the other team.
@@ -46,7 +46,7 @@ The executable contains the literal TeamIndex1 at file offset 0x1CDE760 / VA 0x1
 - Consumer at 0x1401D66BA–0x1401D66EA loads object+0x3BFC, walks entries with stride 0x368, and counts room entries whose 16-bit field at entry+0x8C equals the configured base index.
 - A second consumer at 0x1401D8748–0x1401D877C compares each room entry's field against the configured TeamIndex and TeamIndex+1, maintaining separate counts for both values.
 
-This demonstrates that TeamIndex1 is an active GameRoomUI base selector and that the associated room-list logic treats the base and its next index as two distinct team-index values. It does not prove a direct assignment from this struct field into CNetClientManager+0x9788 or a PartyUserInfo header; Type47 PartyType must still be treated as a separate Client field.
+This demonstrates that TeamIndex1 is an active GameRoomUI base selector and that the room-list logic counts the base and base+1 buckets separately. It does not prove EventType34 has competing score sides, nor a direct assignment from this struct field into CNetClientManager+0x9788 or a PartyUserInfo header; Type47 PartyType remains a separate Client field.
 
 ### 2.3 Historical pair cross-check
 
@@ -79,7 +79,7 @@ The Atelier item-point resource script/clientiteminfo/essencompetitionevent_item
 | 132400 | 10,000 | 148 | false |
 | 132406 | 50,000 | 148 | false |
 
-No PartyType 149 row occurs in this file. The item catalogue therefore proves a PartyType-148 point source, not a full mapping for both teams. It is not safe to infer from its omission that PartyType149 is invalid.
+No PartyType 149 row occurs in this file. The item catalogue therefore proves a PartyType-148 point source only. It does not justify inventing a second score faction, PartyType-149 ItemPoint mapping or team aggregate. PartyType149 remains within the Type47 gate's accepted range, but its EventType34 DB role is unresolved.
 
 ## 4. Server data provenance and stale-row risk
 
@@ -114,14 +114,14 @@ The current unscoped UserCompetitionEventPartyInfo lookup is a compatibility ris
 
 Safe conclusions:
 
-1. The current Atelier GameRoomUI base is 148, and Client room-list code recognises the base and base+1 pair 148/149.
+1. The current Atelier GameRoomUI base is 148, and Client room-list code counts base and base+1 room-index values separately; this is not proof of a two-team score model.
 2. Type47's PartyType gate independently allows 148 and 149.
 3. PartyType148 is directly referenced by Atelier item-point data.
 4. The 127/128 values in Atelier Scenario data match the previous Winter2024 Last Chaos pair and must not be copied into an EventType-34 DB seed without a proven current Scenario/PartyJoin edge.
 5. Existing Server lookup can reuse a prior event's latest PartyType row because it does not filter by EventType.
 
 Still open:
-- Exact meaning of each side (Angel/Devil or other team names) for the 2025 Atelier pair.
+- The user-confirmed scoring model has no competing sides. PartyType149's role inside the Type47 acceptance interval remains unresolved; do not infer Angel/Devil score factions from stale Scenario fields.
 - Direct Client dataflow, if any, from GameRoomUI TeamIndex base into PartyJoin / manager PartyType.
 - Whether EventType34 is definitively the Server backend discriminator for this active event, and which current DB rows/procedure tables define it.
 - MemberCount/capacity values for GameDataCompetitionEventInfo rows.
@@ -131,7 +131,7 @@ Still open:
 ## 7. Next actions
 
 1. Trace the same-session PartyType resolution source (login vs persisted UserCompetitionEventPartyInfo) and decide how the current schema must isolate EventType34 without importing old rows.
-2. Trace the Type47 team-choice GUI/Scenario callback to determine whether the TeamIndex 148/149 values are passed as PartyType values or selected from another current resource.
+2. Keep the Type47 PartyType source trace separate from the GUI's TeamJoin label and room-list TeamIndex. Verify the exact PartyJoin wire220 request independently; do not treat raw207 RandomJoin as EventType membership.
 3. Derive member-count, SubPartyType and PartyJoin reward result sets from current R188607 Client behavior/resources; do not copy old 2021 table values.
 4. Continue PartyUserInfo nested row/footer analysis before changing the populated serializer or creating new tables/procedures.
 

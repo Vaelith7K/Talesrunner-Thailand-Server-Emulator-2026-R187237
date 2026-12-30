@@ -148,7 +148,7 @@ ok(partyJoinSeedDiagnostic.includes('READ ONLY') && partyJoinSeedDiagnostic.incl
    'new follow-up is a read-only query of event-definition, GameData and PartyJoin routine contracts');
 ok(liveItemPointDbReport.includes('no EventType-34 PartyType definition') && liveItemPointDbReport.includes('LEAVE main_proc') && liveItemPointDbReport.includes('usp_competitionEvent_partyJoin'),
    'report records the silent AddPoint no-op and legacy PartyJoin dependency on event/GameData rows');
-ok(atelierPartyTypeReport.includes('Atelier EventType 34 points are personal points') && atelierPartyTypeReport.includes('does not establish two competing score teams') && atelierPartyTypeReport.includes('only PartyType 148'),
+ok(atelierPartyTypeReport.includes('Atelier EventType 34 points are personal points') && atelierPartyTypeReport.includes('do not establish two competing EventType34 scoring teams') && atelierPartyTypeReport.includes('only PartyType 148'),
    'Atelier PartyType crosswalk preserves the user-confirmed personal-score/no-competing-teams contract');
 ok(type47Matrix.includes('RandomJoin') && type47Matrix.includes('raw207') && type47Matrix.includes('Handle_RandomEnterRoom') && type47Matrix.includes('raw220') && type47Matrix.includes('Handle_PartyJoin'),
    'Type47 RandomJoin room-entry route is guarded as separate from Competition Event membership PartyJoin');

@@ -305,7 +305,7 @@ The user supplied the complete READ-ONLY follow-up result for MariaDB 10.4.28 / 
 - EssenCompetitionEventSubParty has a composite primary key (fdMainPartyType,fdSubPartyType); GameDataCompetitionEventSubParty is keyed by fdSubPartyType.
 - UserCompetitionEventPartyInfo has a composite primary key (fdUserNum,fdPartyType); it has no fdEventType column. Event scope is recovered through the Essen definition join.
 - No rows were returned for EventType 34 / PartyTypes 148 or 149 in EssenCompetitionEventInfo or GameDataCompetitionEventInfo. No SubParty mapping rows were returned for 148/149, and no membership rows were returned for the user who owns ItemNum 132400.
-- The user's full EssenCompetitionEventInfo event-type inventory lists legacy EventTypes 0–32 (with gaps) and no 34. The only one-PartyType EventType in that list is EventType 32 → PartyType 140; this is now the best available comparison candidate, not a specification for Atelier.
+- The user's full EssenCompetitionEventInfo event-type inventory lists legacy EventTypes 0–32 (with gaps) and no 34. Several EventTypes in that inventory have one PartyType (including 7, 19–24, 26–29, 31 and 32). EventType32 → PartyType140 is the highest listed EventType and the closest listed PartyType to 148/149, making it a useful comparison candidate, not the only single-party model nor a specification for Atelier.
 - Exact signatures are confirmed: usp_competitionEvent_addPoint(userNum INT, point BIGINT); usp_competitionEvent_partyJoin(userNum INT, eventType SMALLINT); usp_competitionEvent_partyJoin_AfterProcess(userNum INT, joinPartyType SMALLINT, subPartyType SMALLINT, diffPercent INT); usp_competitionEvent_partyUserInfo(userNum INT).
 - Active settings remain competitionEventOn=true, useCompetitionEvent=34.
 
@@ -313,7 +313,7 @@ The user supplied the complete READ-ONLY follow-up result for MariaDB 10.4.28 / 
 
 The legacy PartyJoin procedure chooses the least-populated row from GameDataCompetitionEventInfo for the active EventType, then invokes AfterProcess to read the matching EssenCompetitionEventInfo row and insert UserCompetitionEventPartyInfo. Adding both PartyTypes 148 and 149 as GameData candidates would deliberately distribute members between the two rows; that is not justified for a user-confirmed personal-score event and would also place users into PartyType 149 even though the only proven ItemPoint mappings target 148. Do not seed two candidate rows as a supposed two-team setup.
 
-The evidence presently favors testing a single PartyType-148 candidate as the smallest old-procedure compatibility shape, but it is not yet authorized for DB mutation: required values such as fdName, fdRewardGroupID, fdGroup, and PartyJoin reward behavior must be compared with the existing EventType-32 / PartyType-140 single-candidate row first. Also inspect the raw220 Client request body; raw207 TeamJoin RandomJoin is a separate QuickJoin-to-room packet.
+The evidence presently favors testing a single PartyType-148 candidate as the smallest old-procedure compatibility shape, but it is not yet authorized for DB mutation: required values such as fdName, fdRewardGroupID, fdGroup, and PartyJoin reward behavior must be compared with existing single-candidate definitions, especially EventType31 / PartyType136 and EventType32 / PartyType140, first. Also inspect the raw220 Client request body; raw207 TeamJoin RandomJoin is a separate QuickJoin-to-room packet.
 
 The Client Type47 gate accepts 148 and 149, but the gate interval alone does not require the Server to assign both. PartyType149's exact role remains unresolved. No team score aggregate will be implemented. No DB rows or procedures were changed; no PartyJoin/QuickJoin was executed by this session.
 
@@ -328,4 +328,4 @@ Static Server source review of AgentServer/AgentServer.Network.Connection/Client
 
 This generic room-side filter is not a team-score update. EventType34 AddPoint updates the personal UserCompetitionEventPartyInfo row; do not add any EventType34 party/team aggregate.
 
-Next read-only comparison: inspect EventType32/PartyType140's full Essen/GameData rows, optional subparty and Join/PointReward references; inspect the definition of usp_getRoomKindID and EssenCompetitionEvent_PlayerCount rows for 392–402. This will refine, not bypass, the Client-derived personal-score rule.
+Next read-only comparison: inspect full Essen/GameData rows for all single-PartyType legacy EventTypes (especially EventType31/PartyType136 and EventType32/PartyType140), optional subparty and Join/PointReward references; inspect the definition of usp_getRoomKindID and EssenCompetitionEvent_PlayerCount rows for 392–402. This will refine, not bypass, the Client-derived personal-score rule.
