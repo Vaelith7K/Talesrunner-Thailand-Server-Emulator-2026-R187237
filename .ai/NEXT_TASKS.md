@@ -1,5 +1,33 @@
 # ACTIVE NEXT TASKS — R188607
 
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier MapInfo + room-create blockers)
+
+**This checkpoint supersedes the prior instruction to run the MapInfo/MapOption/RoomKindAttr diagnostic.** The user returned all six result sets. Keep G01 Lobby Event as the only active workstream.
+
+### New DB results
+- `tblMapInfo`: no rows for Atelier MapNums 5314, 5315, 80301, 80302, 5316, 5317, 5318.
+- `EssenCompetitionEvent_MapOption`: only two returned rows: 394 / 5314 / gameMode1 / stepping1 / item0 / min8 / max8; 395 / 5315 / gameMode0 / stepping1 / item1 / min12 / max12.
+- `EssenRoomKindAttr` for 381–402: no rows. `EssenMapEvent` for the target RoomKinds/MapNums: no rows.
+- `EssenMapNumByRoomKind`: only control mappings 381→5308, 382→5309, 383→80201, 384→80202, 385→5310, 386→5311; no Atelier 392–400/402 rows.
+- Settings: `competitionEventOn=true`, `useCompetitionEvent=34`, `useMapNumByRoomKindIDCheck=false`.
+
+### Code-level conclusion
+- AgentServer `RoomHolder.LoadRoomKindInfo()` loads RoomKindID/GameMode/Channel/PlayMode from `usp_getRoomKindID`; user-confirmed procedure is a direct projection of `essenroomkindid`. No target rows means RoomKinds392–400/402 are absent from `RoomKindInfos`.
+- AgentServer `TryCreateRoomForQuickJoin()` rejects at the RoomKindInfo lookup before forwarding an empty-room create. Event eligibility then requires Channel=61 OR (RoomKindID>=310 AND an enabled PlayerCount entry exists). Normal AgentServer MAKE_ROOM also rejects a missing RoomKindInfo.
+- PlayerCount changes actual behavior: MaxUser overrides NormalRoom's GameMode default; MinUser participates in start validation; PlayMode2 auto-readies the entrant. Do not guess values.
+- Missing `EssenMapNumByRoomKind` is not the current RoomServer create blocker because `useMapNumByRoomKindIDCheck=false`. RoomServer map mismatch handling itself logs and continues.
+- Missing `tblMapInfo` rows do not directly reject initial NormalRoom construction: `setMapNum()` stores the map and only copies RuleType fields when MapInfo exists. However NormalRoom's goal-time path later reads `value.GoalInLimitTime` after TryGetValue without checking lookup success; an absent map record can therefore cause a null dereference when this path executes.
+
+### Guardrails / next steps
+- Do not use MapOption fdNum 394/395, map-level fdGameMode or map-level Min/Max as Server RoomKind fields. No relationship has been proven.
+- Do not transplant Summer control RoomKind 381–386 values to Atelier.
+- Run `database/diagnostics/G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql` and return its one result set. It compares existing Summer control maps 5308/5309/80201/80202/5310/5311 with all seven Atelier maps to determine whether tblMapInfo is missing only Atelier entries or a wider set.
+- After that compare, continue searching for authoritative RoomKind GameMode/Channel/PlayMode and PlayerCount Min/Max/Use. No RoomKind migration is safe until those values are sourced. Keep empty-room creation fail-closed.
+- Focused report: `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md`. New read-only diagnostic: `database/diagnostics/G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql`.
+- No production code/DB was changed; no Release build or live Client test is claimed.
+
+---
+
 ## AUTHORITATIVE G01 SERVER-FIRST CHECKPOINT — 2026-12-31 (RoomKind DB gap)
 
 **Direction:** G01 Lobby Event remains the only active implementation group. Continue with server/database contracts that can be proven from R188607 resources and the deployed Server/DB. Do not guess RoomKind values or switch into unrelated Client reverse work.
