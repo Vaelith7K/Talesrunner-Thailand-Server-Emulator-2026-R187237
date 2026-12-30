@@ -71,10 +71,15 @@ At `0x140D51AA2`, the Client loads RDATA `0x141E8A5F0`, the literal `RandomJoin_
 
 No known Client action in this trace has yet been linked to Competition Event PartyJoin raw220. The server-side raw220 handler and the Client raw220 ACK parser are separate existing evidence, but they do not provide the missing outgoing request callsite/body.
 
-## 6. Generic opcode mapper 0x1405CE050 is a candidate only, not proof of Atelier PartyJoin
+## 6. Internal kind-to-code lookup 0x1405CE050 is not a raw220 sender
 
-The generic helper at `0x1405CE050` reads a 32-bit kind value from [argument+0x04] and maps kind 0x0C to opcode 0xDC (decimal 220). Its two direct callsites found by the image-wide call scan are `0x1403CF439` and `0x1405CECDC`. The callers route the returned value through other generic packet/protocol helper functions; neither caller has been shown to originate from the Atelier `Join_`, `RandomJoin_`, `TeamJoin_` or `GroupJoin_` path. Treat this as a protocol-generation lead, not as a discovered raw220 PartyJoin sender.
+The helper at `0x1405CE050` reads a 32-bit kind at [argument+0x04] and returns a mapped code; kind 0x0C returns the numeric value `0xDC` (220). It is tempting to call this a raw opcode mapping, but its callers show that this return value is consumed as a field/code in higher-level protocol builders, not written as the outer raw opcode 220.
 
+- Caller `0x1403CF439` passes the mapped value into `0x14070BB30`, whose serialization writes outer WORD `0x0409` (decimal 1033), then a DWORD mapped value, a DWORD argument, and a byte.
+- Caller `0x1405CECDC` passes the mapped value to `0x14070B6A0` (outer WORD `0x0536`), `0x14070B7B0` (outer WORD `0x00E7`), and `0x14070B970` (outer WORD `0x01AB`).
+- Thus, the kind=12→0xDC branch is an internal protocol code/field in these callers. These call paths do not establish that the Client emits the top-level raw220 `eServer_COMPETITION_EVENT_PARTY_JOIN_REQ` packet.
+
+The raw220 Client sender and body remain unidentified. Do not use this lookup as evidence of the Atelier PartyJoin request; continue from the GroupJoin_/TeamJoin_ callback consumers or other confirmed event-action roots.
 ## 7. Capture boundary
 
 The uploaded capture files were checked against the R188607 opcode table:
@@ -106,3 +111,8 @@ These files do not include a completed Atelier Join/PartyJoin interaction. Their
 **Next:** finish the downstream consumer of the TeamJoin_/GroupJoin_ virtual callbacks only where it enters the G01 Atelier flow; separately continue raw220 sender discovery through exact callers of the generic opcode mapper without assuming its meaning. Execute the already-added read-only RoomKind diagnostic before proposing any RoomKind metadata/capacity seed. Preserve personal scoring; no PartyType149, subparty/team, or reward seeds are justified.
 
 No C# production code, database rows, stored procedures, opcode maps or Client files were changed in this checkpoint. No build or live Client test was run.
+
+
+## 2026-12-30 follow-up — kind 0xDC versus outer raw opcode
+
+The kind mapper result is not itself the top-level raw opcode in the two direct callers examined. `0x1403CF439` flows into builder `0x14070BB30` which writes outer opcode `0x0409`; `0x1405CECDC` flows into builders writing outer `0x0536`, `0x00E7`, and `0x01AB`. Numeric equality with raw220 is therefore coincidental at this proof layer; the raw220 PartyJoin sender remains unresolved.
