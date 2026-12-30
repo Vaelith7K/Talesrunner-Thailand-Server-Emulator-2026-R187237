@@ -56,6 +56,34 @@ namespace AgentServer.Packet
 				eCompetitionEventResult result;
 				int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
 				bool isR188607 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				if (isR188607 && reader != null)
+				{
+					// Observe the Client's PartyJoin request without advancing PacketReader.
+					// The R188607 sender currently known from the Client image has a WORD body,
+					// but its semantic meaning and Atelier callback owner are not proven yet.
+					byte[] requestBuffer = reader.Buffer;
+					int requestOffset = reader.Offset;
+					int requestRemaining = reader.Remaining;
+					int captureLength = requestRemaining > 0 ? Math.Min(requestRemaining, 16) : 0;
+					bool validOffset = requestBuffer != null && requestOffset >= 0 && requestOffset <= requestBuffer.Length;
+					if (!validOffset)
+					{
+						captureLength = 0;
+					}
+					else if (captureLength > requestBuffer.Length - requestOffset)
+					{
+						captureLength = requestBuffer.Length - requestOffset;
+					}
+					string requestHex = captureLength > 0
+						? BitConverter.ToString(requestBuffer, requestOffset, captureLength)
+						: string.Empty;
+					string firstWordLE = validOffset && requestRemaining >= 2 && requestOffset + 2 <= requestBuffer.Length
+						? "0x" + BitConverter.ToUInt16(requestBuffer, requestOffset).ToString("X4")
+						: "<unavailable>";
+					Log.Information(
+						"R188607 PartyJoin request body (non-consuming) user={0} offset={1} remaining={2} captured={3} firstWordLE={4}",
+						currentAccount.UserNum, requestOffset, requestRemaining, requestHex, firstWordLE);
+				}
 				bool alreadyJoined = isR188607
 					? TryLoadExistingPartyForEvent(currentAccount.UserNum, activeEventType, out joinPartyType, out SubPartyType)
 					: TryLoadExistingParty(currentAccount.UserNum, out joinPartyType, out SubPartyType);
