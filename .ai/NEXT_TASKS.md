@@ -18,7 +18,7 @@
 - User's current DB still lacks EventType34 definitions/membership, so raw1150 must fail closed without consuming ItemNum132400 until this seed is reviewed/applied and PartyJoin creates the membership.
 
 ### Verification boundary
-- Static source-text assertions against the latest GitHub files: 23/23 passed.
+- Static source-text assertions against the latest GitHub files: 27/27 passed.
 - Committed Node acceptance script: `tools/tests/r188607_atelier_server_adapter_acceptance.js`; local Node script execution was not performed.
 - No Release build, DB DML, AgentServer startup, raw capture or live Client test has been run. Do not call the feature client-verified.
 
