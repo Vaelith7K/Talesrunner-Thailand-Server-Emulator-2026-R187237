@@ -1230,3 +1230,16 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - **Current next user action:** run the catalog SQL and return all six result sets. Keep DB migration and empty-room QuickJoin fail-closed until authoritative target RoomKind and PlayerCount values are established.
 - No DB write, production C# change, Release build or live Client test was performed.
 - Detailed result and diagnostic boundary: `reports/R188607/G01_Atelier_DB_Source_Catalog_2026-12-31.md`.
+
+
+## 2026-12-31 — Secondary RoomKind source catalog returned
+
+- [x] User returned the database-wide table/column, routine-definition, trigger and view catalog.
+- [x] Confirmed `usp_getRoomKindID` still reads only `essenroomkindid`; no supplied routine definition uses `EssenMapEvent` or `EssenMapBoardInfo` as an alternate loader.
+- [x] Trigger and view result sets are empty.
+- [x] Identified secondary candidate tables: `EssenMapEvent(fdRoomkindID,fdMapNum,fdUseRoomKind)`, `EssenMapBoardInfo(fdRoomKindID,fdMapNum)`, `GameDataCompetitionEventRoomKindInfo(schedule,party,roomkind,accpoint)`, and `EssenCompetitionEventPoint2_Logic_RoomKind_GameMode(fdRoomKind,fdGameMode)`.
+- [ ] Run `database/diagnostics/G01_Atelier_Secondary_RoomKind_Map_Sources_ReadOnly.sql` and return all eight result sets.
+- [ ] Determine whether EssenMapEvent / EssenMapBoardInfo contain authoritative Atelier RoomKind↔MapNum rows; keep their role separate from AgentServer RoomKindInfo until source code proves consumption.
+- [ ] Check whether scoring/competition tables contain Atelier IDs, but do not use them as substitutes for RoomKind GameMode/Channel/PlayMode or PlayerCount Min/Max/Use.
+- [ ] No migration until direct values for RoomKindInfo and PlayerCount are established. Empty-room QuickJoin and normal MAKE_ROOM remain fail-closed.
+- Evidence: `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md`.
