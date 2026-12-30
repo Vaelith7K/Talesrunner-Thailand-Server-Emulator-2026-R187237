@@ -1690,3 +1690,17 @@ Detailed parameter report: reports/R188607/G01_Atelier_CollectionResource_Schedu
 
 ### Next exact step
 Trace child vtable slot +0xD8 reached from `0x1416D8720` (base CGUIControl target `0x1416D90F0`) and identify where flags bit0x02 affects rendering/input. Keep `DisMent` final presentation and runtime ClientScheduleOpen_Test value as separate unknowns; do not modify Server/DB date gates until a Client-owned or Server-owned schedule source is proven.
+
+
+## G01 ADDENDUM — DisableImg child layout/update path (2026-12-31)
+
+- Client binary SHA256 remains 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- `0x1416D8720` is a generic child traversal helper. It checks child flags DWORD at +0x18: bit0x40 set, bit0x02 set, bit0x01 clear; only then invokes child vtable slot +0xD8.
+- Base CGUIControl implementation of +0xD8 is `0x1416D90F0`. It checks child layout descriptor at object +0xF0, reads parent pointer +0x80 and parent bounds +0xD0..+0xDC, calls geometry helper `0x1416E6D50`, and writes the child rectangle at +0xF4.
+- Therefore bit0x02 is proven as a prerequisite for this child layout/update traversal. It is not the direct visible byte: `0x1416D9170` recursively checks parent +0x80 and returns local visibility byte +0x5C when no parent is visible. The setter `0x140E6B520` changes bit0x02 at +0x18, not +0x5C.
+- Remaining unknown: whether the date-gated `DisableImg` control is hidden, displayed, enabled, disabled, or otherwise affected by separate render/input logic. Do not name a visual meaning solely from its resource field name.
+- Detailed report sections 9.5, 13–15 updated: `reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`.
+- No production code or DB change; no local Node test, Release build or live Client test. The committed source-level Server-boundary guard remains included in the manual workflow and is not yet executed.
+
+### Next exact Client target
+Trace the actual renderer/input path that consumes the `CGUIControl` flags bit0x02 or the `DisableImg` control's own type (TabBtn1DisImg in both supplied resources). Determine whether the control is visually drawn, receives hit testing, or merely gets layout refreshed. Do not change resource dates or add Server date enforcement until that Client behavior and Server authority requirement are proven.
