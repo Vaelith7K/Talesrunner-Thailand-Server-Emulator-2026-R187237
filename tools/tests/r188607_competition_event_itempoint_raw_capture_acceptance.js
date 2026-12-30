@@ -88,12 +88,16 @@ ok(pairReport.includes('Raw1303 DWORD2 is an inventory refresh ItemNum') && pair
    'report records the DWORD2 refresh identity and preserves the unproven request echo relation');
 ok(pairReport.includes('0x140CBF290') && pairReport.includes('0x14070DA90') && pairReport.includes('0x047E') && pairReport.includes('[ItemNum:Int32, 1:Int32]'),
    'Client action pair-check is linked to the exact raw1150 serializer and 8-byte body');
+ok(pairReport.includes('0x1412BFBEE') && pairReport.includes('0x14134909C') && pairReport.includes('three callers of helper `0x140CBF290`'),
+   'multiple UI action handlers share the exact ItemNum/PartyType ItemPoint gate');
 ok(pairReport.includes('Status 4 branch') && pairReport.includes('Status 0 branch') && pairReport.includes('0x021E') && pairReport.includes('0x0500'),
    'raw1303 status0/status4 personal counter updates and raw542/raw1280 refreshes are recorded');
 ok(pairReport.includes('status4 is required for the raw1303 ACK path to update the Type47 EventType34 point pair') && pairReport.includes('status0 hardcodes key `0`') && pairReport.includes('does not update the Type47 point pair'),
    'status4 updates active EventType34 key while status0 updates fixed key zero');
 ok(pairReport.includes('0x9F8') && pairReport.includes('MSG_ADD_COMPETITION_EVENT_POINT') && pairReport.includes('0xB01') && pairReport.includes('MSG_CONTRIBUTE_SUCCESS'),
    'raw1303 status4/status0 callback keys resolve to the correct string-table success messages');
+ok(pairReport.includes('three numeric conversions') && pairReport.includes('12-byte map record') && pairReport.includes('fourth `fdAddSeasonPassPoint` boolean is not converted or stored by this parser path'),
+   'Client ItemPoint map stores three numeric columns, not the fourth boolean');
 ok(pairReport.includes('0x777') && pairReport.includes('HS_ERR_UNKNOWN') && pairReport.includes('0x3C7') && pairReport.includes('FAILED_CANNOT_CONTRIBUTE_MORE_TODAY') && pairReport.includes('0xB1D') && pairReport.includes('MSG_DRHELL_BATTLE_CANNOT_INPUT'),
    'raw1303 status1/status2/status3 callback keys resolve to the explicit Client error messages');
 ok(pairReport.includes('0x14074BF4F') && pairReport.includes('0x140767300') && pairReport.includes('0x04EA') && pairReport.includes('0x0517') && pairReport.includes('two WORD response IDs'),

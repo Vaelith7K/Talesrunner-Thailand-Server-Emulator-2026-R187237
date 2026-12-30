@@ -1451,3 +1451,10 @@ The raw1303 status feedback is also mapped in Section 16 of the focused report. 
 The raw1303 parser updates different pair-store keys by status. Status4 reads `useCompetitionEvent` and uses its integer value (34 for Type47 Atelier) as the key, updating the active EventType pair. Status0 explicitly parses literal `"0"`, updates only key 0, and additionally requests raw1280 PartyInfo refresh. Thus status0 cannot by itself update Type47's key-34 point display; status4 is required for the raw1303 ACK path to increment the Atelier score shown by that page.
 
 This is static Client proof, not a live Server packet sample. Keep raw1150 capture-only until persistent inventory debit and personal-score update are one atomic DB operation and the raw1303 response is validated. No team aggregate.
+
+
+## 2026-12-30 G01 — Shared ItemPoint UI gate / fourth resource field boundary
+
+Client disassembly shows three UI callers of the shared exact ItemNum/PartyType helper `0x140CBF290`: `0x140F1D648`, `0x1412BFBEE`, `0x14134909C`. Each checks action `0x00B2`, passes the selected ItemNum and current PartyType, and reuses confirmation callback `0x140F23050` plus the raw1150 serializer `0x14070DA90`. The full screen labels of the two extra callers are not assigned yet.
+
+The dedicated ItemPoint parser `0x140CE2E40` performs three integer conversions and stores a 12-byte record (first two numbers in the first eight bytes, third number at +8); it does not convert/store the fourth `fdAddSeasonPassPoint` boolean in this runtime map. Server-side use of that boolean remains unknown, so do not infer `fdAccPoint` update amount from the boolean alone.

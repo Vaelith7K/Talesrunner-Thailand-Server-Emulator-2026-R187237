@@ -47,7 +47,7 @@ A cross-reference scan found function 0x140CE6B60 and its single caller 0x14011C
 **Proven:** startup load and shared registry identity; 12-byte ItemPoint row layout; Potion lookup by `(ItemNum, PartyType)`; raw1150 body `[Int32 ItemNum, Int32 1]`; raw1303 13-byte body and branch arithmetic; raw327 initializes pair-store by EventType and names the fields as personal `point/fdPoint` and `accPoint/fdAccPoint`; Type47 EventType34 UI reads the personal point field.
 
 **Still open:**
-1. Status 4 uses the active `useCompetitionEvent` key (34 for Atelier) while status 0 uses fixed key `0`. Status 4 is the only raw1303 score branch that updates the Type47 EventType34 point pair. Whether the Server emits status 4 for raw1150 still needs a live response or Server-side contract.
+1. Whether the Server emits status 4 for raw1150 still needs a live response or Server-side contract. Client-side map semantics are resolved: status 4 updates the active `useCompetitionEvent` pair (34 for Atelier), while status 0 updates fixed key `0` only.
 2. Raw1303 DWORD2 / `InventoryRefreshItemArg` exact relationship to raw1150 ItemNum.
 3. Raw1258 failure semantics (no dedicated receive-dispatch case was found in the examined dispatcher).
 4. The authoritative DB routine/transaction for consuming one Potion ItemNum and adding its configured personal score atomically; `usp_competitionEvent_addPoint` matches status-0 arithmetic but is not yet proven as the intended raw1150 producer.
@@ -58,7 +58,7 @@ Do not seed team aggregates, do not infer that 148/149 are teams, and do not pat
 
 ## 5. Next trace frontier
 
-Continue from the raw1150 server consume/persistence gap: run the expanded READ-ONLY inventory diagnostic against active `tr_game_db` to identify descriptor class, actual inventory table, and all persistent item mutators/triggers/scheduled events. Obtain exact deployed `SHOW CREATE` definitions for the relevant routines. The raw1303 callback messages and map keys are resolved: status 4 uses active `useCompetitionEvent` (34 for Atelier); status 0 uses fixed key `0`. Remaining Client-side edges are DWORD2-to-request ItemNum relation and the fourth resource boolean. The Server raw1150 status4 implementation remains unconfirmed. Only then design one atomic personal-score + inventory update; no team aggregate.
+Continue from the raw1150 server consume/persistence gap: run the expanded READ-ONLY inventory diagnostic against active `tr_game_db` to identify descriptor class, actual inventory table, and all persistent item mutators/triggers/scheduled events. Obtain exact deployed `SHOW CREATE` definitions for the relevant routines. Client-side raw1303 map-key behavior is resolved: status 4 updates active `useCompetitionEvent` (34 for Atelier); status 0 updates fixed key `0`. The ItemPoint resource loader parses only the first three numeric columns into its 12-byte map record; the fourth `fdAddSeasonPassPoint` boolean is not part of this Client map. Remaining Client-side edge is the DWORD2-to-request ItemNum relation. The Server raw1150 status4 implementation remains unconfirmed. Only then design one atomic personal-score + inventory update; no team aggregate.
 
 ## 6. Verification boundary
 
@@ -203,7 +203,7 @@ The Client-visible outcomes and map keys are now mapped: status0 is `MSG_CONTRIB
 - **Confirmed statically:** raw327 dispatcher/parser and eventType-keyed pair-store writes; raw1303 pair-store arithmetic/status branches; Type47 EventType34 pair reader.
 - **Confirmed from active Server source:** raw327 ACK serializer field order and semantic member names (`eventType`, `point`, `accPoint`); R188607 raw327→logical358 mapping; C# DB row mapping to `point`/`accPoint`.
 - **Correlated with user-supplied live DB contract:** `UserCompetitionEventPartyInfo.fdPoint/fdAccPoint` and `usp_competitionEvent_addPoint` personal-score path.
-- **Still unresolved:** the Server's raw1150 result implementation and 13-byte raw1303 body values (status4 is the Client-required form to update the EventType34 pair); meaning of raw1150 DWORD1 literal 1; exact relationship between raw1303 DWORD2 and request ItemNum; runtime use of the fourth ItemPoint boolean; authoritative persistent item-consumption routine and duplicate/replay rules; raw1739/1224 semantics.
+- **Still unresolved:** the Server's raw1150 result implementation and 13-byte raw1303 body values (status4 is the Client-required form to update the EventType34 pair); meaning of raw1150 DWORD1 literal 1; exact relationship between raw1303 DWORD2 and request ItemNum; whether any separate path consumes `fdAddSeasonPassPoint` outside the three-field Client ItemPoint map; authoritative persistent item-consumption routine and duplicate/replay rules; raw1739/1224 semantics.
 - **Not performed:** Release build, Node acceptance-script execution, database mutation/test, AgentServer startup, raw packet capture, or live Client test.
 
 ## 13. Server inventory-consumption path audit for raw1150
@@ -387,3 +387,21 @@ A targeted re-read of the status branches in `0x14079E780` establishes a key dif
 - **Status 0:** the parser constructs literal string `"0"`, parses it to key 0 through the same helper, and increments both pair fields at key 0 by DWORD0. It also requests raw1280 PartyInfo refresh. It does not update the Type47 EventType34 point pair.
 
 Consequently, status4 is not merely the callback with the better matching toast: it is the raw1303 branch that updates the pair consumed by the Type47 page. If raw1303 is expected to update the Atelier display immediately after raw1150, status4 is required. This is a Client-side requirement; the exact Server response body and persistent counter deltas still need implementation from the DB/item contract and live validation. Do not treat status0 as an equivalent Atelier success ACK.
+
+
+## 20. ItemPoint action gate has multiple UI callers
+
+Cross-reference search on the SHA-verified Client executable finds three callers of helper `0x140CBF290`, all within UI action paths that test action/type `0x00B2` and pass the selected object's DWORD at `+0x1C` (ItemNum) together with current PartyType from `[NetClientManager+0x9788]`:
+
+- `0x140F1D648` — the already traced Type47 ItemPoint button path.
+- `0x1412BFBEE` — a second UI action handler; on match it opens the same `MSG_USE_COMPETITION_POINT_POTION_CHECK` dialog and registers confirmation callback `0x140F23050`.
+- `0x14134909C` — a third UI action handler; it uses the same pair lookup and prompt, then registers callback `0x140F23050`.
+
+Both additional callsites pass the same candidate ItemNum and current PartyType into `0x140CBF290`; both reuse the same confirmation callback and raw1150 serializer. This proves that the pair-existence gate is shared across three UI callers, but does not identify the full screen/business label of the two additional callsites. It does not change the wire contract or the requirement to validate the active event membership on the Server.
+
+
+## 21. Fourth ItemPoint resource field is not stored by this Client parser
+
+The Research resource header has four columns: `fdItemNum,fdPoint,fdPartyType,fdAddSeasonPassPoint`. In parser `0x140CE2E40`, the row path performs three numeric conversions (calls to IAT integer helper `0x141C67320` at `0x140CE338F`, `0x140CE344A`, and `0x140CE3505`). The third conversion is narrowed to WORD at stack offset `+0x58`. It then allocates a 12-byte map record (`mov ecx,0x0C` at `0x140CE35A0`), writes the first two converted values into the first QWORD, and writes the third value at record offset `+8` as a DWORD. The fourth `fdAddSeasonPassPoint` boolean is not converted or stored by this parser path.
+
+This is scoped to the Client ItemPoint runtime map. It does not prove that the Server ignores the boolean, nor that no other resource/Server path reads it. Do not treat the false values as a proven rule for `fdAccPoint` without locating the Server-side consumer.

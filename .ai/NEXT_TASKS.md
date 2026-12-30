@@ -872,3 +872,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Status0 parses literal `"0"` and updates only pair key 0, while also requesting raw1280 PartyInfo refresh. It does not update the Type47 key-34 score pair.
 - Therefore status4 is required for the raw1303 ACK path itself to update the Atelier score shown by Type47. This is Client-side behavior; the Server raw1150 response still needs implementation and live confirmation.
 - Next: owner-run DB inventory diagnostics and exact persistent item mutator definitions, then atomic personal score + one-item debit. No team aggregate.
+
+
+### 2026-12-30 — Shared ItemPoint gate and fourth field parser boundary
+
+- Found three UI callers of `0x140CBF290`: `0x140F1D648`, `0x1412BFBEE`, `0x14134909C`. All test action `0x00B2`, pass selected ItemNum plus current PartyType and reuse confirmation callback `0x140F23050` / raw1150 serializer `0x14070DA90`.
+- Rechecked ItemPoint parser `0x140CE2E40`: it performs three numeric conversions, stores a 12-byte record for ItemNum/Point/PartyType, and does not convert/store the fourth `fdAddSeasonPassPoint` boolean in this Client runtime map.
+- This does not prove the Server ignores the boolean. Continue to locate server-side use before deriving `fdAccPoint` behavior from false.
+- Next: owner-run expanded read-only DB diagnostic and exact persistent item-debit definitions; resolve DWORD2 equality. No team aggregate.

@@ -6161,3 +6161,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Status0 is not an equivalent success ACK for the Atelier page: only status4 updates the Type47 key-34 personal point pair. This is Client-side behavior; the server raw1150 result implementation remains unverified.
 - Updated report, continuity and acceptance guard to enforce the map-key distinction. No production handler or DB mutation was added. No tests/build/live client run claimed.
 - Next: user-run read-only inventory diagnostics + exact deployed persistent mutator definitions, then atomic one-item debit + personal score. Do not add team aggregate.
+
+
+### 2026-12-30 — Additional ItemPoint UI caller and Client parser field-count proof
+
+- Cross-referenced `0x140CBF290`: callers are `0x140F1D648`, `0x1412BFBEE`, and `0x14134909C`, all action `0x00B2` paths. The two additional sites pass ItemNum and PartyType, present the same Potion check dialog and reuse callback `0x140F23050` / raw1150 serializer.
+- Parsed `0x140CE2E40`: three numeric conversions feed a 12-byte runtime row; fourth `fdAddSeasonPassPoint` boolean is not parsed/stored in this Client map. Server-side use remains unproven.
+- Added acceptance assertions and updated task/continuity/worklog. No Server handler, SQL or DB rows changed; no build/test/live client test performed.
+- Next: await read-only DB mutator outputs; resolve DWORD2 identity and server persistence/atomicity. No team aggregate.
