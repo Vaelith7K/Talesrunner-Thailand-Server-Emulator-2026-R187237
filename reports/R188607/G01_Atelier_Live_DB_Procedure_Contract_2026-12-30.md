@@ -255,8 +255,42 @@ The shared `MySqlCommandHelper` opens a fresh `MySqlConnection` in its construct
 The existing Server code already uses direct `MySqlConnection` and `MySqlCommand` for event-scoped lookups. A future handler may own one direct connection plus `MySqlTransaction`, then set that same transaction on every command and call the verified transaction-neutral `usp_competitionEvent_addPoint` using that connection. The stored procedure must remain free of `START TRANSACTION`/`COMMIT`; the C# wrapper is the sole transaction owner. Any failure to find the locked inventory/membership rows or to observe the exact before/after score deltas must roll back and withhold raw1303 status4.
 
 
-## 17. Separate test-stock grant route — signature still to verify
+## 17. Test-stock grant contract — signature verified; no grant needed
 
-The supplied definition of `usp_giveItemByUserNum` confirms that it looks up `tblAvatarItemDesc` using `fdCharacter,fdPosition,fdItemKind`, then updates/inserts the ordinary `tblAvatarUser` ownership/count row. It starts and commits its own transaction, so it is suitable only as an independent, normal grant operation before the raw1150 test. It must not be called within the debit+score transaction.
+The live MariaDB metadata result confirms the full signature of `usp_giveItemByUserNum`:
+`IN usernum INT, IN pcharacter INT, IN position INT, IN itemkind INT, IN pGiveCount INT, OUT ret INT`.
+The related `usp_giveItemByDescNum` signature is also confirmed as four IN arguments (`usernum, itemDescNum, pcheck, pGiveCount`) plus `OUT ret`. `usp_deleteUserItem` accepts `usernum, itemdescnum, Count, deleteAll` plus `OUT retval`; `usp_competitionEvent_addPoint` accepts `userNum INT, point BIGINT`.
 
-The four descriptor tuples are `(0,178,69..72)` for ItemNums 132388/132394/132400/132406. The next READ-ONLY query now retrieves exact parameter signatures for `usp_giveItemByUserNum`, `usp_giveItemByDescNum`, `usp_deleteUserItem` and `usp_competitionEvent_addPoint`. No grant command is authorized or executed yet; first confirm the signature, `fdCanStack`, and a dedicated test user.
+The cleanup diagnostic now found one existing row for ItemNum `132400` in `tblAvatarUser`, with count 1. No grant is needed for this current inventory snapshot. The four descriptors are stackable (`fdCanStack=1`) and report `fdNotDeleteWhenExpired=0`. The previous no-owner condition is superseded by this result. No grant or other database write was performed.
+
+## 18. Live cleanup result and EventType-34 membership blocker
+
+The user's follow-up READ-ONLY SQL output (MariaDB 10.4.28, `tr_game_db`) resolves the cleanup questions:
+
+- `EssenItemCollectionDesc` has no matching rows for ItemNums 132388, 132394, 132400 or 132406.
+- `UserItemCollectionElements` has no matching rows for those four ItemNums.
+- All five relevant tables are InnoDB: `EssenCompetitionEventInfo`, `EssenItemCollectionDesc`, `UserCompetitionEventPartyInfo`, `UserItemCollection`, and `UserItemCollectionElements`.
+- The returned columns show the expected fields for inventory, membership and Collection records. The `tblAvatarUser` index output includes the user/item lookup key; `UserCompetitionEventPartyInfo` has its composite primary key on user and PartyType; `UserItemCollectionElements` has a user index.
+- Settings remain `competitionEventOn=true` and `useCompetitionEvent=34`.
+- The EventType-34 lookup for PartyTypes 148/149 in `EssenCompetitionEventInfo` returned no rows. The corresponding join to `UserCompetitionEventPartyInfo` also returned no rows.
+
+### Consequence for the raw1150 transaction
+
+The direct inventory debit can reproduce the ordinary `tblAvatarUser` count decrement without omitting any currently applicable Item Collection effect for these four ItemNums: the descriptor mapping and matching Collection elements are absent. The current ItemNum 132400 has one owned item to exercise the debit path once the event membership prerequisite exists.
+
+However, the current AddPoint stored procedure still cannot award points in this database snapshot. Its own lookup resolves the user's PartyType by selecting `UserCompetitionEventPartyInfo` rows whose PartyType belongs to `EssenCompetitionEventInfo` for the active `useCompetitionEvent`. With no EventType-34 PartyType definition and no joined membership row, the procedure takes its normal `LEAVE main_proc` path without raising an error. A caller must not treat a zero-error CALL as proof that a score was added.
+
+### Existing PartyJoin flow is not a seed shortcut
+
+The uploaded live definition of `usp_competitionEvent_partyJoin` shows that it:
+1. Checks existing membership against PartyTypes listed in `EssenCompetitionEventInfo` for the requested EventType.
+2. Starts its own transaction.
+3. Selects `joinPartyType` from `GameDataCompetitionEventInfo` filtered by `fdEventType=eventType`, ordered by member count.
+4. Selects an optional subparty using `GameDataCompetitionEventSubParty` and `EssenCompetitionEventSubParty`.
+5. Calls `usp_competitionEvent_partyJoin_AfterProcess`, which reads `EssenCompetitionEventInfo` again for reward group and member-count limit and then inserts/updates `UserCompetitionEventPartyInfo`.
+
+Therefore, the legacy Join routine requires more than a UserCompetitionEventPartyInfo row: its event-definition and GameData candidate rows are part of the selection contract. The diagnostic did not query the complete `GameDataCompetitionEventInfo` / subparty seed state, so their EventType-34 state is still **unknown**, not presumed absent. The next diagnostic checks the exact column/index contracts and all relevant 148/149/34 rows before choosing whether to build an R188607-only membership adapter or a compatible event-data seed.
+
+This does not turn PartyTypes 148/149 into teams. The user's correction remains authoritative: Atelier points are individual player points; no team aggregate is required. The only proven ItemPoint resource mapping currently targets PartyType 148. PartyType 149's role remains unresolved.
+
+No database write, test-stock grant, PartyJoin execution, raw1150 persistence change, production ACK, build, test run, AgentServer startup or live Client test was performed.

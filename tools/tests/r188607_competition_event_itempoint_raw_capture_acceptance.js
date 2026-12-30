@@ -89,11 +89,12 @@ ok(personalAddPointReport.includes('EventType 34') && personalAddPointReport.inc
    'EventType34 AddPoint crosswalk preserves the personal-only contract and blocks a non-atomic raw1150 shortcut');
 const liveItemPointDbReport = read('reports/R188607/G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md');
 const itemPointCleanupDiagnostic = read('database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql');
+const partyJoinSeedDiagnostic = read('database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql');
 ok(itemPointCleanupDiagnostic.includes('information_schema.PARAMETERS') && itemPointCleanupDiagnostic.includes('usp_giveItemByUserNum'),
    'follow-up diagnostic retrieves the separate normal test-stock grant procedure signature without executing it');
 
-ok(liveItemPointDbReport.includes('132388,0,178,69') && liveItemPointDbReport.includes('no owned row for any of the four ItemNums'),
-   'live diagnostic proves the four Potion descriptors route to ordinary inventory but no test owner row currently exists');
+ok(liveItemPointDbReport.includes('132388,0,178,69') && liveItemPointDbReport.includes('one existing row') && liveItemPointDbReport.includes('ItemNum `132400`') && liveItemPointDbReport.includes('fdCanStack=1'),
+   'latest live diagnostic proves one stackable 132400 Potion already exists in ordinary inventory');
 ok(liveItemPointDbReport.includes('usp_deleteUserItem') && liveItemPointDbReport.includes('START TRANSACTION') && liveItemPointDbReport.includes('COMMIT'),
    'legacy item deletion helper owns and commits its own transaction');
 ok(liveItemPointDbReport.includes('usp_subtractByType') && liveItemPointDbReport.includes('suitable nested debit helper'),
@@ -140,5 +141,9 @@ ok(pairReport.includes('0x140767240') && pairReport.includes('client+0x188') && 
 ok(pairReport.includes('LANGUAGECODE') && pairReport.includes('language header') && pairReport.includes('strongest Client-side candidate'),
    'report documents the header-adjusted string-table ordinal and distinguishes the Client-required status4 key from the unverified Server response');
 
+ok(partyJoinSeedDiagnostic.includes('READ ONLY') && partyJoinSeedDiagnostic.includes('EssenCompetitionEventInfo') && partyJoinSeedDiagnostic.includes('GameDataCompetitionEventInfo') && partyJoinSeedDiagnostic.includes('GameDataCompetitionEventSubParty') && partyJoinSeedDiagnostic.includes('information_schema.PARAMETERS'),
+   'new follow-up is a read-only query of event-definition, GameData and PartyJoin routine contracts');
+ok(liveItemPointDbReport.includes('no EventType-34 PartyType definition') && liveItemPointDbReport.includes('silently leaves') && liveItemPointDbReport.includes('usp_competitionEvent_partyJoin'),
+   'report records the silent AddPoint no-op and legacy PartyJoin dependency on event/GameData rows');
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
-console.log('INFO: raw1150 sender body is statically [ItemNum:Int32, 1:Int32]; raw1303 status4 is required to update EventType34, but the Server response and persistent debit/transaction remain unverified, but server status selection and persistent debit/transaction remain pending.');
+console.log('INFO: raw1150 sender body is statically [ItemNum:Int32, 1:Int32]; raw1303 status4 is required to update EventType34, but the Server response and persistent debit/transaction remain unverified.');

@@ -4,6 +4,16 @@ Last consolidated: 2026-12-29
 Canonical scope authority: `.ai/WORK_REGISTRY.md`
 Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`
 
+## Latest G01 frontier — EventType-34 membership/PartyJoin DB gap (2026-12-30)
+
+- The user executed `G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. Current inventory now has one owned ItemPoint Potion: `tblAvatarUser`, ItemNum 132400, count 1. All four descriptors (132388/132394/132400/132406) are `fdCharacter=0`, `fdPosition=178`, `fdCanStack=1`, `fdNotDeleteWhenExpired=0`.
+- No matching `EssenItemCollectionDesc` or `UserItemCollectionElements` rows exist for the four ItemNums. Their current debit path needs no Collection point/element cleanup. Relevant Collection, inventory, membership and event-definition tables are InnoDB.
+- Settings: `competitionEventOn=true`, `useCompetitionEvent=34`. Yet there are no `EssenCompetitionEventInfo` definitions for EventType34/PartyTypes148 or 149, and no linked UserCompetitionEventPartyInfo membership rows.
+- This blocks `usp_competitionEvent_addPoint`: its event-scoped membership lookup can `LEAVE main_proc` silently. Do not treat a successful CALL/no SQL exception as a point award.
+- Live `usp_competitionEvent_partyJoin` also selects the join PartyType from `GameDataCompetitionEventInfo` for the requested EventType, then delegates to AfterProcess which reads `EssenCompetitionEventInfo` and inserts UserCompetitionEventPartyInfo. Full GameData/subparty seed state has not yet been queried.
+- Routine signatures now confirmed: `usp_giveItemByUserNum(usernum,pcharacter,position,itemkind,pGiveCount,OUT ret)`; `usp_deleteUserItem(usernum,itemdescnum,Count,deleteAll,OUT retval)`; `usp_competitionEvent_addPoint(userNum,point BIGINT)`. No grant is needed for the current snapshot and no grant was executed.
+- **Next:** run the new READ-ONLY `G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql` to inspect full schema/indexes and existing 34/148/149 rows across Essen and GameData main/subparty tables, including membership rows for the existing Potion owner. Then decide the narrow R188607-only membership/PartyJoin compatibility path. Keep raw1150 capture-only; do not create speculative team totals, rewards, rows or ACK semantics.
+
 ## Latest G01 frontier — Atelier 148/149 team-index crosswalk (2026-12-29)
 
 - Focused report: reports/R188607/G01_Atelier_2025_PartyType_TeamIndex_Crosswalk.md; PartyUserInfo report §§23–24.
