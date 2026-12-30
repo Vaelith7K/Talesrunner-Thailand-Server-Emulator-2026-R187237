@@ -20,16 +20,17 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 - One selected profile/server instance at a time; support multiple profiles in server architecture with isolated per-profile handlers/mappings. Do not add profile-specific ports without evidence.
 - Work in large coherent batches; report only milestones/blockers. Never claim tests/build/runtime/live-client validation unless observed.
 
-## CURRENT G01 FRONTIER — 2026-12-31 (Atelier MapInfo and room-create blockers)
+## CURRENT G01 FRONTIER — 2026-12-31 (Atelier DB gaps; control maps compared)
 
-- Latest user DB results: no `tblMapInfo` rows for Atelier MapNums 5314, 5315, 80301, 80302, 5316, 5317, 5318; two MapOption rows only (394/5314 and 395/5315); no RoomKindAttr or EssenMapEvent rows; EssenMapNumByRoomKind only has the existing Summer control mappings 381–386; settings are competitionEventOn=true, useCompetitionEvent=34, useMapNumByRoomKindIDCheck=false.
-- Immediate empty-room blocker is missing `essenroomkindid` rows for Atelier RoomKinds392–400/402: AgentServer cannot load RoomKindInfo from `usp_getRoomKindID`, so both QuickJoin auto-create and normal MAKE_ROOM fail closed before RoomServer.
-- QuickJoin Event classification is Channel=61 OR (RoomKindID>=310 and enabled PlayerCount row exists). PlayerCount also changes capacity/minimum-start behavior; do not guess values.
-- Missing EssenMapNumByRoomKind is not an active creation blocker with map-check false.
-- Missing tblMapInfo does not directly reject initial NormalRoom construction, but the goal-time code later dereferences MapInfo without verifying TryGetValue succeeded; treat this as a separate gameplay risk.
-- MapOption fdNum/GameMode/Min/Max are not proven Server RoomKind fields. Do not transplant Summer RoomKind381–386 values.
-- Next: run `database/diagnostics/G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql`; report results in `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md`. Then continue seeking authoritative RoomKind and PlayerCount values. No migration/build/live test is approved or verified yet.
-
+- User's MapInfo control query returned Summer rows5308,5309,5310,5311,80201,80202, but none for Atelier5314,5315,80301,80302,5316,5317,5318. See parameter report for exact fields.
+- Control Server MapInfo rows vary: PlayMode1/2/3 and fdRuleType1/64/45568. Do not copy a common MapInfo row to Atelier.
+- Summer2025 Client fdRoomMode318–323 while DB Server GameMode=54 for RoomKinds381–386; fdRoomMode is not Server GameMode.
+- MapOption fdNum is not RoomKindID: resource fdNum392→Map5313 and fdNum393→Map98035, while Atelier RoomKind392/393→Map5314/5315. Summer Map5308 MapOption Min/Max=8/8 but Server RoomKind381 PlayerCount=4/8. Do not copy MapOption GameMode/Min/Max to Server fields.
+- Client gamemoderule.data lists 80301/80302→RuleNum117 and5317→RuleNum118, but this is not mapped to Server MapInfo fdRuleType/fdMapRuleType.
+- Immediate empty-room creation blocker remains missing essenroomkindid rows for RoomKinds392–400/402; AgentServer cannot load RoomKindInfo. Enabled PlayerCount rows are also absent and control eligibility/capacity/start limits. Missing MapInfo is a later gameplay risk because goal-time code dereferences the lookup result without checking success.
+- New next action: run `database/diagnostics/G01_Atelier_MapOption_RoomKind_Routine_FK_ReadOnly.sql` to inspect routine references, FK links, triggers and DDL. Only use MapOption as RoomKind/PlayerCount evidence if a direct relation is returned.
+- Parameter report: `reports/R188607/G01_Atelier_MapInfo_MapOption_Parameters_2026-12-31.md`; source/runtime report: `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md`.
+- Keep empty-room creation fail-closed. No migration, production C# change, Release build, or full Client test has been verified.
 
 ## Resume now: Lobby Event Type 47 — 2025 Atelier (P0; corrected 2026-12-21)
 
