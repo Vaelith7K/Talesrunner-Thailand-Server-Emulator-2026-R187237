@@ -1477,3 +1477,28 @@ Next exact callsites: trace initialization/writers for singleton fields +0x9708/
 Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
 
 **Next action:** consolidated AgentServer Release build, restart AgentServer, capture outgoing raw381 and verify its success body/timestamps; test Atelier before 04:00 and within the active window, then separately trace the reported 04:59–05:00 close display.
+
+
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (ScheduleInfo closing-minute transition added)
+
+### Client state-machine proof
+- Native updater VA 0x140170140 first sets ScheduleInfo to `--:--`, reads start/end from singleton +0x9708/+0x9710, and compares Client time.
+- Before start: state1, placeholder remains.
+- Within [start,end] inclusive: state2, formats `HH:mm ~ HH:mm`.
+- After end: state0, placeholder remains.
+- Therefore the separate close label requires a second raw381 bounds update during the 04:59 minute.
+
+### Implemented
+- `LoginTrafficManager.SendR188607ScheduleInfo` chooses Daily (04:00:00.000–04:59:59.999) or Closing (04:59:00.000–05:00:00.000) according to local GameDate.
+- Login sends this shared helper after the existing Party/Event setup.
+- Added `R188607ScheduleInfoActor` in existing compiled `LoginTrafficActor.cs`; `LoginTrafficManager.Init` starts a uniquely named one-second Quartz job independent of `useLoginTrafficManager`. In the minute 04:59 it sends the Closing bounds once per local date to logged-in R188607 accounts only.
+- Acceptance test expanded to cover the closing selection and daily broadcast.
+
+### Verification
+- GitHub source readback assertions: **31/31** passed across C# source, project inclusion, test and raw381 map.
+- No Node process execution, Release build, DB change, server restart, simulated clock test, raw381 capture or live Client test.
+- Closing-minute broadcast is based on the user's described daily UI phase; it is not gated by a separately verified CompetitionEvent activation flag.
+
+Detailed report: `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+
+**Next:** Release build; boundary tests at 03:59, 04:00–04:58, 04:59 and after 05:00 with raw381 capture and visible ScheduleInfo verification.
