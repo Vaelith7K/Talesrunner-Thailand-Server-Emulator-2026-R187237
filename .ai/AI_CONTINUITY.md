@@ -1951,3 +1951,32 @@ Next:
 2. Try only Atelier Join_1 (RoomKind392, Map5314), observe AgentServer QuickJoin creation log, RoomServer creation/entry logs, and Client room entry.
 3. Do not Ready/start/GoalIn. All seven Atelier tblMapInfo records remain absent; PlayerCount and EssenMapNumByRoomKind remain unpopulated.
 4. Keep rollback ledger until test accepted or rolled back. Do not run rollback yet.
+
+
+## 2026-12-31 — Screenshot diagnosis: Atelier mode buttons and partial Event GUI
+
+User supplied a live R188607 screenshot: Atelier page opens, but all ten map/mode cards show disabled/grey artwork and "กำลังเตรียม".
+
+### High-confidence map-card cause: missing enabled PlayerCount rows
+- Client `atelier_roominfo.txt` defines the ten Join_1..Join_10 entries for RoomKinds392–400/402 and their MapNums. The SelectModeDlg GUI blob `c6bdd72e24dea33d10919ac6c2435a5c26891358` contains Join_1..Join_10, DisJoin_* and map image/title controls. The GUI controls exist; the symptom is consistent with a disabled state, not a missing GUI layout file.
+- User Library `intercept.txt` line624 shows Client PlayerCount request raw1122/logical455 followed by ACK raw481/logical1624, 430 bytes, count35. Decoded 35 records include historical event RoomKinds369–374 and381–387, but none of Atelier392–400/402.
+- Active AgentServer RoomHolder loads RoomKindPlayerNum only from `EssenCompetitionEvent_PlayerCount WHERE fdUse=1`. `CompetitionEvent_RoomKindPlayerNum` serializes only that dictionary. Its source comment explicitly says incomplete filtering shrank the list 35→17 and left event tabs with no enterable modes.
+- User's DB results show no PlayerCount rows for Atelier, and the RoomKindInfo Apply test did not touch PlayerCount. This is now the strongest explanation for all ten disabled Atelier map entries. Exact Client Join/DisJoin state branch is not yet independently disassembled, so classify the control-specific binding as strongly supported rather than full parser proof.
+- MapOption values are not the PlayerCount contract. Do not use Map5314=8/8 or Map5315=12/12 as PlayerCount; Map5308 proved a historical MapOption/PlayerCount mismatch.
+
+### Distinguish the three separate dependencies
+- RoomKindInfo: ten rows have been inserted and SELECT-verified. AgentServer and RoomServer must restart to reload their startup caches; this enables room creation metadata, not the PlayerCount allowlist.
+- PlayerCount: no Atelier rows. This allowlist drives the player-count ACK and also controls MaxUser/MinUser runtime behavior. Exact Min/Max/Use for each target kind remains unknown.
+- MapInfo: all seven Atelier MapInfo rows still missing; separate risk at map-rule/gameplay/GoalIn, not the best-supported reason for disabled lobby cards.
+
+### Partial Event GUI: separate no-ACK feature gap
+Active R188607 capture handler `EventChannelRenewalR188607Handle` consumes raw requests726,799,1070,1227,1579,1797,1811 and deliberately sends no ACK while their request/response payload contracts remain pending (expected ACKs2036,1007,450,1237,927,748,1277 respectively). Panels that issue these requests cannot receive their expected data yet. Current screenshot does not identify which individual missing panel maps to which request; inspect AgentServer `R188607 EventChannelRenewal request captured` logs after opening those panels. Do not add guessed ACKs.
+- Raw1811 is the Event Channel Get User Point request mapped to logical3006. Separate Client raw1463 is Channel Info Request mapped to logical1811; active capture interception checks the raw wire ID before logical dispatch. Keep them distinct.
+
+### Next
+1. Run `database/diagnostics/G01_Atelier_PlayerCount_Schema_Preflight_ReadOnly.sql` and return all five result sets (especially DDL and historical rows).
+2. Find authoritative per-RoomKind fdMin/fdMax/fdUse; do not use MapOption or copy one common historical cap.
+3. Prepare a guarded PlayerCount test only after values are justified. Keep current RoomKindInfo ledger.
+4. After both services restart and PlayerCount data is present, verify the PlayerCount ACK includes IDs392–400/402, then test Join_1 room creation/entry.
+5. Diagnose remaining Event GUI panels from the EventChannelRenewal capture logs and implement exact ACKs one by one after payload proof.
+No PlayerCount DML, handler/ACK changes, service restart, build or current-session live-client retest was performed.
