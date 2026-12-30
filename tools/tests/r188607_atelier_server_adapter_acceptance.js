@@ -22,6 +22,7 @@ const txBroad = read('protocol-maps/R188607/agent_tx_broad.tsv');
 const dbReport = read('reports/R188607/G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md');
 const itemPointReport = read('reports/R188607/G01_Atelier_EventType34_Personal_AddPoint_DB_Crosswalk_2026-12-30.md');
 const roomReport = read('reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md');
+const atelierSeed = read('database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql');
 
 ok(itemPoint.includes('Profile.ProfileId, "R188607"'),
    'ItemPoint handling is isolated to R188607');
@@ -131,5 +132,13 @@ ok(room.includes('if (!RoomHolder.RoomKindInfos.TryGetValue(roomkindid, out var 
    'empty-room creation still fails closed when DB RoomKind metadata is absent');
 ok(!txBroad.split(/\r?\n/).some(line => line.includes('POINT_ADD_USE_ITEM_ACK')),
    'raw1303 success is not sent through the broad logical TX map');
+ok(atelierSeed.includes('EssenCompetitionEvent_JoinRatioReward') &&
+   atelierSeed.includes('fdCompetitionType = 34 AND fdPartyType = 148') &&
+   atelierSeed.includes('Expected: ZERO rows') &&
+   atelierSeed.includes('no 148 SubParty row exists'),
+   'operator seed preflights and postflights the independent EventType34 JoinRatioReward cursor');
+ok(atelierSeed.includes('START TRANSACTION;') &&
+   !atelierSeed.includes('\nCOMMIT;\n'),
+   'EventType34 seed remains open for explicit operator review/commit');
 
 process.stdout.write('All R188607 Atelier Server adapter assertions passed.\n');
