@@ -134,10 +134,13 @@ ok(room.includes('if (!RoomHolder.RoomKindInfos.TryGetValue(roomkindid, out var 
 ok(!txBroad.split(/\r?\n/).some(line => line.includes('POINT_ADD_USE_ITEM_ACK')),
    'raw1303 success is not sent through the broad logical TX map');
 ok(atelierSeed.includes('EssenCompetitionEvent_JoinRatioReward') &&
-   atelierSeed.includes('fdCompetitionType = 34 AND fdPartyType = 148') &&
+   atelierSeed.includes('fdCompetitionType = 34 AND fdPartyType IN (148,149)') &&
+   atelierSeed.includes('FROM EssenCompetitionEventSubParty') &&
+   atelierSeed.includes('FROM GameDataCompetitionEventSubParty') &&
+   atelierSeed.includes('fdMainPartyType IN (148,149)') &&
    atelierSeed.includes('Expected: ZERO rows') &&
    atelierSeed.includes('no 148 SubParty row exists'),
-   'operator seed preflights and postflights the independent EventType34 JoinRatioReward cursor');
+   'operator seed preflights and postflights both PartyTypes and both SubParty tables');
 ok(partyJoinSeedDiagnostic.includes('EssenCompetitionEvent_JoinRatioReward') &&
    partyJoinSeedDiagnostic.includes('fdCompetitionType = 34 AND fdPartyType IN (148,149)') &&
    partyJoinSeedDiagnostic.includes('expected output is ZERO rows'),
