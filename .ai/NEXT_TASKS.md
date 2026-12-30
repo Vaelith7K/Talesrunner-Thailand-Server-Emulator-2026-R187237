@@ -1243,3 +1243,17 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - [ ] Check whether scoring/competition tables contain Atelier IDs, but do not use them as substitutes for RoomKind GameMode/Channel/PlayMode or PlayerCount Min/Max/Use.
 - [ ] No migration until direct values for RoomKindInfo and PlayerCount are established. Empty-room QuickJoin and normal MAKE_ROOM remain fail-closed.
 - Evidence: `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md`.
+
+
+## G01 Atelier — secondary RoomKind/Map sources returned (2026-12-31)
+
+- [x] User returned candidate row queries: EssenMapEvent, EssenMapBoardInfo, EssenMapNumByRoomKind, Point2 Logic, GameDataCompetitionEventRoomKindInfo, and additional RoomKind limit/bonus tables.
+- [x] Confirmed no target rows in EssenMapEvent or EssenMapBoardInfo.
+- [x] Confirmed EssenMapNumByRoomKind still contains only Summer control rows 381–386; no Atelier 392–400/402.
+- [x] Confirmed no target rows in the returned scoring/competition/limit/bonus candidates.
+- [x] Re-inspected active Server callsites: RoomHolder reads RoomKindInfo only from usp_getRoomKindID and PlayerCount separately; MapHolder reads MapInfo from usp_getMapInfo and map crosswalk from EssenMapNumByRoomKind; inspected loaders do not use EssenMapEvent/EssenMapBoardInfo.
+- [x] Confirmed R188607 Atelier MapNum switch in AgentServer supports existing-room filtering but does not bypass the missing RoomKindInfo lookup for empty-room creation.
+- [ ] Find an authoritative source for Server RoomKind392–400/402 GameMode/Channel/PlayMode and PlayerCount Min/Max/Use. Do not derive from Client fdRoomMode or MapOption values.
+- [ ] Establish complete Atelier tblMapInfo rows / exact map-rule metadata before full race testing; missing MapInfo remains a goal-time null risk.
+- [ ] Only after direct source proof, prepare guarded migration and test QuickJoin empty-room create, normal MAKE_ROOM, entry, start and goal path.
+- Evidence: reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md. No DB mutation, C# change, build, startup or live Client test in this checkpoint.
