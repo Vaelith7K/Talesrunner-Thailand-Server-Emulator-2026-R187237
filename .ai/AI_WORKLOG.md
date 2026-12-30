@@ -6262,3 +6262,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - `usp_getRoomKindID` reads RoomKindID/GameMode/Channel/PlayMode from `essenroomkindid`. PlayerCount table uses PK fdRoomKindID plus fdMin/fdMax/fdUse; actual 392–402 row values are still missing.
 - Added read-only diagnostic `database/diagnostics/G01_Atelier_RoomKind_PlayerCount_PartyJoin_ReadOnly.sql` and focused report `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md`.
 - No database changes, production handler/ACK changes, PartyType seeds, rewards, builds or live tests. Next is exact 392–402 room/player-cap data and live PartyJoin/AfterProcess definitions, then raw220 payload crosswalk.
+
+### 2026-12-30 — Live PartyJoin procedure and empty Atelier RoomKind rows
+
+- User returned schema/index metadata and live PartyJoin/AfterProcess bodies. Confirmed Essen PK PartyType; GameData PK (EventType,PartyType); UserCompetitionEventPartyInfo PK (UserNum,PartyType), storing personal fdPoint/fdAccPoint and no EventType.
+- No RoomKind392–402 or playercount rows were returned. Do not invent Channel/PlayMode/caps.
+- Active setting is competitionEventOn=true/useCompetitionEvent=34. Generic PartyJoin requires GameData rows for active EventType to select a PartyType; AfterProcess requires matching Essen EventType+PartyType configuration and inserts the membership row. With no EventType34 Party definitions, the generic path cannot currently create a valid membership. It also performs optional rewards, so speculative seeds could cause unintended grants.
+- User's personal Atelier score requirement remains authoritative. PartyType148 is a resource-derived candidate only; no evidence here authorizes PartyType149 or Team A/B.
+- Updated report `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md`, commit `7f59b8ea1a2718f7ebf7e9bd280c766985efa56d`. No DB or production code changed.
+- Next: inspect raw220 Client callsite and R188607 handler, then independently trace room IDs392–402 through client resources/server RoomKind loader. Keep raw1150 capture-only until membership and atomic personal score/debit are proven.
