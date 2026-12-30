@@ -6302,3 +6302,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 
 - Traced both direct callsites of `0x1405CE050`. It returns 0xDC for kind12, but callers feed this as a field/code into separate protocol builders: `0x14070BB30` writes outer 0x0409; caller `0x1405CECDC` routes to builders writing outer 0x0536, 0x00E7 and 0x01AB. This does not identify a top-level raw220 PartyJoin request.
 - Updated exact Client trace §6, Feature Request Matrix, G01 follow-up, NEXT_TASKS and AI continuity. Raw220 request sender/body remains unproven; no code/DB change, build or client test.
+
+
+### 2026-12-30 — raw220 serializer and caller ownership classification
+
+- Confirmed top-level raw220 helper at `0x14070D860`: outer 0xDC and a single WORD body field. Enumerated direct callers `0x140171260`, `0x1401DD1A0`, `0x1401F28E0`, `0x140D49170`, `0x14106B560` family, and `0x1412E15E0`.
+- `0x1401F28E0` uses current PartyType range and record+0x0C+1, but resources prove this is legacy EventChannelRenewalUI selecting 2023 Dimension TryOut. Not Atelier.
+- `0x1412E15E0` checks exact JoinBtn name and PartyType gate; on one branch sends WORD [object+0x28]. Atelier TeamJoinBase instead exposes JoinTeam, so the two have not been linked.
+- Two methods send WORD0 once behind object flag; another action branch sends WORD [r14+0x18]. Owners remain unresolved.
+- Added dedicated report `G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md`; updated Matrix, follow-up, continuity and NEXT_TASKS to reflect correct boundary. General raw220 body known; Atelier callback mapping remains open. No production C# or database writes, build or live test.
