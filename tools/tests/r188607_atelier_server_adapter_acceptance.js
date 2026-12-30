@@ -24,6 +24,7 @@ const itemPointReport = read('reports/R188607/G01_Atelier_EventType34_Personal_A
 const roomReport = read('reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md');
 const atelierSeed = read('database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql');
 const partyJoinSeedDiagnostic = read('database/diagnostics/G01_Atelier_EventType34_PartyJoin_SeedContract_ReadOnly.sql');
+const partyJoinPostflight = read('database/diagnostics/G01_Atelier_EventType34_PartyJoin_PostJoin_ReadOnly.sql');
 
 ok(itemPoint.includes('Profile.ProfileId, "R188607"'),
    'ItemPoint handling is isolated to R188607');
@@ -145,6 +146,13 @@ ok(partyJoinSeedDiagnostic.includes('EssenCompetitionEvent_JoinRatioReward') &&
    partyJoinSeedDiagnostic.includes('fdCompetitionType = 34 AND fdPartyType IN (148,149)') &&
    partyJoinSeedDiagnostic.includes('expected output is ZERO rows'),
    'read-only PartyJoin diagnostic exposes the EventType34 JoinRatioReward stop condition');
+ok(partyJoinPostflight.includes('e.fdEventType = 34') &&
+   partyJoinPostflight.includes('u.fdPartyType = 148') &&
+   partyJoinPostflight.includes('u.fdSubPartyType') &&
+   partyJoinPostflight.includes('fdPoint') &&
+   partyJoinPostflight.includes('fdAccPoint') &&
+   partyJoinPostflight.includes('SET @userNum := 0'),
+   'post-PartyJoin read-only diagnostic checks personal Party148 membership and point baseline');
 ok(atelierSeed.includes('START TRANSACTION;') &&
    !atelierSeed.includes('\nCOMMIT;\n'),
    'EventType34 seed remains open for explicit operator review/commit');
