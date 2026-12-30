@@ -138,3 +138,17 @@ Rollback script: `database/diagnostics/G01_Atelier_RoomKindInfo_Rollback_Test.sq
 The apply script inserts all ten or zero: it refuses to insert if any target ID already exists or if a trigger is attached to `essenroomkindid`. A dedicated rollback ledger records the batch only after all ten rows insert. Rollback removes only ledger-recorded rows still matching the exact tuple and NULL names. Both AgentServer and RoomServer must restart to reload the startup caches.
 
 **Test boundary:** validate empty-room QuickJoin creation/room entry only. With no PlayerCount rows, GameMode54 uses the eight-slot default and no PlayerCount minimum gate is loaded. PlayMode3 does not auto-ready. MapOption 12/12 for map5315 is not a PlayerCount contract. All seven Atelier MapInfo rows remain missing, so do not start, finish or GoalIn a race.
+
+
+## 8. Live DB apply result — operator verified (2026-12-31)
+
+User ran `G01_Atelier_RoomKindInfo_Apply_Test.sql` in Navicat and returned:
+- Gate open: existing target rows 0, triggers 0.
+- Inserted rows: 10.
+- Rollback ledger rows: 10.
+- Follow-up SELECT showed all ten target rows (392–400 and 402) with GameMode54 / Channel61 / PlayMode3. Nullable name columns are blank/NULL.
+- Ledger SELECT contained all ten corresponding IDs and values.
+
+**Status:** RoomKindInfo test candidate has been applied and DB-readback verified in the user's live DB. The values remain historically inferred rather than source-declared Atelier values. Do not label the feature runtime-verified until services restart and the Client successfully creates/enters an Atelier room.
+
+Next: restart AgentServer and RoomServer, then test Join_1 / RoomKind392 / Map5314 room creation and entry only. Do not Ready/start/GoalIn: Atelier MapInfo remains absent for all seven maps, and no PlayerCount or EssenMapNumByRoomKind rows were added. Keep the rollback ledger until the controlled test is accepted or rolled back.
