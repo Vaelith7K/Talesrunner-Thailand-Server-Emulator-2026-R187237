@@ -6481,3 +6481,13 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Important: existing PartyType148 members will not receive a retroactive reward because the deployed PartyJoin procedure rejects repeat joins before AfterProcess. Do not delete/reset membership to force a grant. Test first-join with a user who has never joined PartyType148.
 - Script was committed and read back from GitHub. It has NOT been executed against MariaDB. No DB write, build, startup or Client test is claimed.
 - Next: user reviews/runs the migration in Navicat, checks inserted header=1, updated Atelier rows=1, exact postflight outputs, and explicitly COMMITs only if all values match; otherwise ROLLBACK. Then test first join on a fresh membership and repeat join for no duplicate.
+
+
+## 2026-12-31 — Atelier first PartyJoin reward live test passed
+
+- User confirmed the guarded migration was committed in Navicat Premium.
+- User then registered a fresh account and reported the Atelier first-join reward test as **passed**.
+- This closes the G01 first PartyJoin reward configuration/test item for EventType34 / PartyType148 and RewardGroup11961.
+- The configured detail rows are ItemNums 132340, 132338 and 132379, one each (rewardType100, count1, giveRate100). The deployed procedure path grants rewardType100 through `usp_giveItemByDescNum` and returns the reward list through the existing PartyJoin ACK.
+- No C# handler, stored procedure, or opcode mapping change was required for this reward fix. No build result is claimed as part of this DB/runtime test.
+- Evidence boundary: the user reported the test passed; no raw client log, inventory screenshot, UserNum, or independent DB query output for the fresh account was supplied in this message. Do not invent those details.
