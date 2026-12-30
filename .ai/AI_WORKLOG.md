@@ -6720,3 +6720,15 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Added guarded Apply and conservative Rollback SQL. Apply inserts all ten or zero, requires no existing target rows, no triggers and exact RoomKindInfo 54/61/3 for all ten, and creates a dedicated rollback ledger. Rollback deletes only unchanged rows from that ledger and preserves it for manual verification.
 - Updated PlayerCount parameter report, historical comparison report, NEXT_TASKS, AI_CONTINUITY and AI_WORKLOG.
 - No DB write, service restart, build or live Client retest performed. Next: operator backup + Apply in Navicat, return all result sets, then restart both services and verify ACK membership/card state/Join_1 entry only. Do not Ready/start/GoalIn while Atelier MapInfo is absent.
+
+
+### 2026-12-31 — Atelier PlayerCount controlled test applied; DB readback passed
+
+- User executed the guarded PlayerCount Apply SQL in Navicat.
+- Gate: 0 existing target rows and 0 triggers; inserted_rows=10; rollback_ledger_rows=10.
+- Both result sets show RoomKinds392–400/402 with fdMin=1, fdMax=8, fdUse=1.
+- Marked operator-applied / DB-readback verified only. Values remain reversible UI-eligibility test candidates, not recovered Atelier production values.
+- Together with the prior RoomKindInfo 54/61/3 batch, the two required startup-cache datasets are now present in DB.
+- Next runtime step: restart AgentServer and RoomServer; verify PlayerCount ACK includes all ten IDs, card enabled state, then Join_1 room creation/entry only.
+- Keep both rollback ledgers. Do not start/finish a race because all seven Atelier tblMapInfo rows remain missing and GoalIn is unsafe.
+- No service restart, build, or live Client verification has been reported.
