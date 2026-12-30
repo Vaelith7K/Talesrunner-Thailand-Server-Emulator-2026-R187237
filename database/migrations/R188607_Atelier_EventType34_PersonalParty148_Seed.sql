@@ -128,11 +128,11 @@ SELECT COUNT(*) AS existingParty148MembershipRows
 FROM UserCompetitionEventPartyInfo
 WHERE fdPartyType = 148;
 
--- Final no-surprise check: expected ZERO EventType34 / PartyType148 ratio rewards.
+-- Final no-surprise check: expected ZERO EventType34 / PartyTypes148/149 ratio rewards.
 SELECT fdCompetitionType, fdPartyType, fdDiffPercent, fdRewardGroupID
 FROM EssenCompetitionEvent_JoinRatioReward
-WHERE fdCompetitionType = 34 AND fdPartyType = 148
-ORDER BY fdDiffPercent, fdRewardGroupID;
+WHERE fdCompetitionType = 34 AND fdPartyType IN (148,149)
+ORDER BY fdPartyType, fdDiffPercent, fdRewardGroupID;
 
 -- After inspecting the postflight rows:
 -- COMMIT;
