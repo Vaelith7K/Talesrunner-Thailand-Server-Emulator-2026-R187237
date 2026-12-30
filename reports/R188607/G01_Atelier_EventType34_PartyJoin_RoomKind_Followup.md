@@ -139,3 +139,10 @@ Added `database/diagnostics/G01_Atelier_RoomKind_Data_Contract_ReadOnly.sql`, st
 Confirmed: the Client resource crosswalk; the RoomKind402/count-list discrepancy; DB-backed Server loading; raw207/raw220 dispatch separation; exact Server QuickJoin filter/auto-create conditions. Unconfirmed: actual DB metadata/cap/map rows; intended Channel for Atelier; Join_10 count semantics; raw220 Client payload/action; successful live room entry or auto-create.
 
 No production C#, DB rows, stored procedures, PartyType/SubParty/reward seeds or capacity values changed. No build or live Client test was run. Next: execute the new read-only diagnostic, then resume only the SelectJoin callback until its actual outgoing wire builder is identified. Keep Atelier point accounting personal and do not add team balancing as a score model.
+
+
+## Fourth follow-up — SelectModeDlg binary resource cross-check (2026-12-30)
+
+The binary resource `gui3/2025_atelier/lobby/2025_atelier_selectmodedlg.gui` (Research main blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`) is a `TRGUIDescFile` titled `2025_Atelier_SelectModeDlg`. Its printable control names include all ten ImageButtons `Join_1` through `Join_10`, matching the ten-row `atelier_roominfo.txt` crosswalk; it also has `DisJoin_*`, `InfoBtn*`, global `JoinBtn` and `RandomInfoBtn` controls. This independently confirms Join_10 is present in the Atelier map-selection dialog even though RoomKind402 is omitted from GameRoomUI's SingleTeamCountRoomKind list.
+
+**Limit:** the extracted strings do not reveal the controls' callback binding or packet serializer. The global JoinBtn is not proven to be Type47 `SelectJoin`, and this GUI does not establish raw207/raw220 body fields. The parameter report has the exact list and blob provenance. No Client binary disassembly or callback change was made in this step.
