@@ -1609,3 +1609,10 @@ Next: inspect Client raw220 PartyJoin callsite + R188607 handler; separately tra
 
 - Commit e70059f38a3273624931dd922da4494a5ffdd649 adds R188607-only, non-consuming logging in Handle_PartyJoin: reader offset, remaining, first 16 bytes, and first LE WORD. It reads Buffer directly; no Offset change or state mutation. Other profiles skip it.
 - Build was not run: no dotnet SDK/runtime on PATH, GitHub DNS/network unavailable. No GitHub Actions status or push workflow exists for the commit. Static inspection only; do not report a successful compile. Next Client run/capture should establish actual handler-entry bytes, then resolve caller ownership before interpreting them.
+
+
+### Current G01 Atelier TeamJoinStart raw220 trigger (2026-12-30)
+
+- Exact trigger now proven: pressing Close on the Atelier TeamJoinStart controller invokes Scenario _endText lambda_1 and sends raw220 with WORD 0 (once per Scenario instance). Detailed report: G01_Atelier_TeamJoinStart_Close_Raw220_Trigger_2026-12-30.md.
+- Correction: controller+0x90 is not a distinct callback; it is the erased callable target for wrapper at +0x58 installed by _endText. Close handler 0x14030E5D0 calls its vtable+0x10, then cleanup. Prev/Next use 0x14030CF30 and only navigate pages.
+- This proves one Atelier raw220 sender path; it does not define WORD0 meaning. Do not map zero to PartyType148/127/128 or infer join/leave/reset. Next trace the scenario TypeSelectDlg/TeamSelectDlg and Angel/Devil selection callbacks to raw220 to identify nonzero argument behavior.
