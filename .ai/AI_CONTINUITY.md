@@ -24,6 +24,8 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 
 ### Current G01 RoomKind / PartyJoin frontier (2026-12-30)
 
+- Additional cross-check: binary `2025_Atelier_SelectModeDlg` (Research blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`) contains ImageButton names Join_1..Join_10, plus DisJoin/InfoBtn controls and a global JoinBtn. This confirms the Join_10 dialog control, but no callback or raw opcode can be inferred from strings. See the exact parameter report.
+
 - Resource crosswalk: `reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md`. Atelier Join_1..10 map to RoomKind 392–400 and 402; TeamMode=0; maps are recorded there. GameRoomUI TeamIndex1=148 and SingleTeamCountRoomKind lists 392–400 but not 402. Do not merge these two resource lists.
 - User SQL returned no `essenroomkindid` or `essencompetitionevent_playercount` rows for 392–402. Server RoomHolder loads RoomKind metadata through `usp_getRoomKindID` and enabled capacity from EssenCompetitionEvent_PlayerCount. Without RoomKindInfo, empty-room QuickJoin auto-create cannot proceed; when metadata is absent an existing-room search also cannot apply the requested MapNum filter. Actual Channel/GameMode/PlayMode/caps remain unknown. Run `database/diagnostics/G01_Atelier_RoomKind_Data_Contract_ReadOnly.sql` before any seed.
 - raw207 routes to GameRoomHandle.Handle_RandomEnterRoom; raw220 routes to CompetitionEventHandle.Handle_PartyJoin. RandomJoin is quick room entry, not membership. SelectJoin's Client wire builder/body is still unresolved. Existing raw220 handler does not parse reader fields; it calls generic PartyJoin SP with active EventType34, which is missing its required definitions.
