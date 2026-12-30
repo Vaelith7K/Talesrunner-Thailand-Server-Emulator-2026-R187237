@@ -1095,3 +1095,13 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Updated static acceptance assertions to require the expanded reward predicate and both SubParty-table checks.
 - Seed remains insert-only and does not add PartyType149, subparties, rewards or team rows; no auto-COMMIT.
 - **Next:** operator reviews/runs the guarded seed and returns postflight output. Do not claim Node test/build/DB execution; none was run here.
+
+
+## 2026-12-30 — User returned EventType34/PartyType148 seed postflight
+
+- User supplied all 12 result sets from the guarded Atelier seed. Preflight: no Essen/GameData definition, no EventType34 JoinRatioReward for PartyTypes148/149, no Essen/GameData SubParty rows, and PartyType148 user membership count=0.
+- Postflight: exactly one Essen row (34,148,'2025 Atelier', rewardGroup=0, point=0, memberCount=0, limitExp=0, group=0); exactly one GameData row (34,148,point=0,memberCount=0); no Essen/GameData SubParty rows; PartyType148 membership count=0; no EventType34 JoinRatioReward for 148/149.
+- Assessment: all 12 result sets match the expected personal EventType34/PartyType148 seed contract.
+- **Transaction durability is unconfirmed.** The seed leaves COMMIT commented. Ask operator whether they executed COMMIT or ROLLBACK. If COMMIT, verify rows from a fresh connection before runtime tests. If ROLLBACK, rerun guarded seed and inspect all result sets before COMMIT.
+- After durable commit: PartyJoin(EventType34) for controlled test user -> verify PartyUserInfo PartyType148/SubPartyType0 -> raw1150 ItemNum132400 -> verify inventory -1 and personal fdPoint/fdAccPoint +10,000 -> raw1303 status4.
+- Detailed user-result report: `reports/R188607/G01_Atelier_EventType34_Seed_Postflight_Results_2026-12-30.md`. No runtime/build/client validation is claimed.
