@@ -1935,3 +1935,19 @@ Candidate values for RoomKinds392–400/402: GameMode54/Channel61, strongly supp
 
 Next: user backs up and runs the Apply test in Navicat; report inserted_rows/ledger_rows and target row set. Restart both AgentServer and RoomServer to reload startup caches, then test empty-room QuickJoin creation/entry. Do not start or finish races: no PlayerCount/MapInfo/crosswalk has been inserted; MapInfo absence remains a GoalIn null risk. MapOption 12/12 for 5315 must not be substituted for PlayerCount.
 No DB operation was executed by this work session.
+
+
+## 2026-12-31 — Atelier RoomKindInfo test applied and DB-readback verified
+
+User supplied Apply result:
+- Insert gate open: existing target rows0, triggers0.
+- inserted_rows=10; rollback_ledger_rows=10.
+- Result query confirmed RoomKinds392–400 and402 all set GameMode54/Channel61/PlayMode3; nullable name fields blank/NULL.
+- Ledger contains all ten.
+This advances status from prepared to **operator-applied / DB-readback verified**. Do not mark service/runtime or live Client verified yet.
+
+Next:
+1. Restart AgentServer and RoomServer to reload RoomKindInfo startup caches.
+2. Try only Atelier Join_1 (RoomKind392, Map5314), observe AgentServer QuickJoin creation log, RoomServer creation/entry logs, and Client room entry.
+3. Do not Ready/start/GoalIn. All seven Atelier tblMapInfo records remain absent; PlayerCount and EssenMapNumByRoomKind remain unpopulated.
+4. Keep rollback ledger until test accepted or rolled back. Do not run rollback yet.
