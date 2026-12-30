@@ -120,7 +120,7 @@ namespace AgentServer.Packet
 					TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_alreadyJoined_PartyUserInfo_ACK");
 					Client.SendAsync(new CompetitionEvent_PartyUserInfo(joinPartyType, SubPartyType, existingInfo, last));
 					Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
-					Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+					SendSeasonChannelSchedule(Client, last);
 					return;
 				}
 				if (result == eCompetitionEventResult.eCompetitionEventResult_OK)
@@ -149,7 +149,7 @@ namespace AgentServer.Packet
 					TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_PartyUserInfo_ACK");
 					Client.SendAsync(new CompetitionEvent_PartyUserInfo(joinPartyType, SubPartyType, partyUserInfo, last));
 					Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
-					Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+					SendSeasonChannelSchedule(Client, last);
 				}
 			}
 		}
@@ -190,7 +190,7 @@ namespace AgentServer.Packet
 					// Never emit JoinOK here — empty JoinOK still pops first-join reward UI.
 					currentAccount.CompetitionEventJoinAckSent = true;
 					Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
-					Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+					SendSeasonChannelSchedule(Client, last);
 				}
 				TraceR188607Type47GateWrite(Client, partyType, activeSubPartyType, "Handle_PartyUserInfo_REQ");
 				Client.SendAsync(new CompetitionEvent_PartyUserInfo(partyType, activeSubPartyType, activeRows, last));
@@ -223,7 +223,7 @@ namespace AgentServer.Packet
 			{
 				currentAccount.CompetitionEventJoinAckSent = true;
 				Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
-				Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+				SendSeasonChannelSchedule(Client, last);
 			}
 			TraceR188607Type47GateWrite(Client, partyType, SubPartyType, "Handle_PartyUserInfo_REQ");
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(partyType, SubPartyType, CompetitionPartyInfo, last));
@@ -353,7 +353,7 @@ namespace AgentServer.Packet
 			TraceR188607Type47GateWrite(Client, account.PartyType, sub, "Login_PartyUserInfo_ACK");
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));
 			Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
-			Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+			SendSeasonChannelSchedule(Client, last);
 		}
 
 		public static void Handle_TodayGameInfo(ClientConnection Client, byte last)
@@ -366,9 +366,16 @@ namespace AgentServer.Packet
 			Client.SendAsync(new FronTier_SchduleInfo(last));
 		}
 
+		private static void SendSeasonChannelSchedule(ClientConnection Client, byte last)
+		{
+			bool useR188607WireLayout = string.Equals(
+				Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last, useR188607WireLayout));
+		}
+
 		public static void Handle_SEASON_CHANNEL_SCHEDULE_REQ(ClientConnection Client, byte last)
 		{
-			Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+			SendSeasonChannelSchedule(Client, last);
 		}
 
 		public static void Handle_PointReward(ClientConnection Client, PacketReader reader, byte last)
