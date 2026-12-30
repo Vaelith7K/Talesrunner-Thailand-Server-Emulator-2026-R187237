@@ -1257,3 +1257,17 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - [ ] Establish complete Atelier tblMapInfo rows / exact map-rule metadata before full race testing; missing MapInfo remains a goal-time null risk.
 - [ ] Only after direct source proof, prepare guarded migration and test QuickJoin empty-room create, normal MAKE_ROOM, entry, start and goal path.
 - Evidence: reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md. No DB mutation, C# change, build, startup or live Client test in this checkpoint.
+
+
+## G01 Atelier — additional Room Entry Guard / Map Support diagnostic (2026-12-31)
+
+- [x] Re-inspected the full NormalRoom.EnterRoomCheck path. It has password/session/game-state/capacity/kick/admin/Assault AttackPoint/GuildMatch checks; no running-distance/EXP guard is read from EssenRoomKindEntryCondition or EssenRoomKindLevelLimit in this active method.
+- [x] Reconfirmed RoomKindInfo loaders: usp_getRoomKindID only; enabled EssenCompetitionEvent_PlayerCount rows loaded separately. MapInfo is from usp_getMapInfo; RoomServer separately loads EssenMapNumByRoomKind and EssenRunlympicMap.
+- [x] Cross-checked additional Client resources: no Atelier IDs in Client roomkind-not-use-character, map-not-use-character, start-item, Team League reward, guild roomkind list, or collection-renewal map settings. Assist-item RoomKind allowlist does include 392–400, 401, 402, but it is not a RoomKindInfo contract and 401 is not an Atelier room.
+- [x] Recorded Client-only Join_2 entry condition (kind1 running distance, mode0 at-or-above, raw threshold0; unit/sentinel unknown) in reports/R188607/G01_Atelier_RoomEntryCondition_Parameters_2026-12-31.md.
+- [x] Added 18-result SELECT-only diagnostic database/diagnostics/G01_Atelier_Entry_Guards_And_Map_Support_ReadOnly.sql.
+- [x] Added focused source report reports/R188607/G01_Atelier_Entry_Guards_And_Map_Support_Source_2026-12-31.md.
+- [ ] Run the new diagnostic in Navicat and return all 18 result sets: RoomKind entry condition/level/character/penalty tables plus Atelier MapNum support tables.
+- [ ] Review any returned auxiliary rows against actual active Server consumer callsites; do not let scoring/map-feature rows substitute for RoomKindInfo, PlayerCount or tblMapInfo.
+- [ ] Continue locating authoritative RoomKind392–400/402 GameMode/Channel/PlayMode, PlayerCount Min/Max/Use, and seven Atelier tblMapInfo profiles. Keep empty-room QuickJoin and normal MAKE_ROOM fail-closed until values are proven.
+- Evidence: reports/R188607/G01_Atelier_Entry_Guards_And_Map_Support_Source_2026-12-31.md and reports/R188607/G01_Atelier_RoomEntryCondition_Parameters_2026-12-31.md. No DB mutation, production C# change, build, startup or live Client test in this checkpoint.
