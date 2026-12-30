@@ -182,14 +182,17 @@ The blocked branch of this method contains no send/dispatch of an Event Channel 
 **TabBtnName — selected-state control**
 - The gate's successful selection path later traverses the TabData collection and resolves the control named by the row's string at +`0x30` via name resolver `0x1416D6C70`.
 - It compares the row Index at +`0x28` with current Index at collection object +`0x2740` and passes the resulting Boolean to helper `0x1416D4610`.
-- This proves `TabBtnName` identifies the tab control whose selected state is updated. It is not the disabled-state image or a schedule field.
+- Helper `0x1416D4610` writes the selected Boolean to the resolved control's byte flag at +`0x1FF`; when the control is in its state-2 path it also walks related controls and invokes a virtual transition method at slot +`0x168`.
+- This proves `TabBtnName` identifies the tab control whose selected-state flag is updated. It is not the disabled-state image or a schedule field.
 
 **DisableImg — date-dependent disabled-state control**
 - Refresh method: VA `0x1401FFB30` (collection vtable slot +`0xD8`).
 - For each row it repeats the strict time check against +`0x70`/+ `0x78`, and checks `ClientScheduleOpen_Test`.
 - It sets a Boolean to 1 when the row is outside its interval and the test override is zero; otherwise it sets the Boolean to 0.
 - It resolves the control named by the row string at +`0x50` using `0x1416D6C70`, then invokes that returned object's virtual method at vtable offset +`0x08` with the Boolean.
-- The fact that the Boolean is passed is proven. The exact semantic of that object's slot +`0x08` (visibility, enabled state, or another GUI control-state setter) has not yet been identified. Do not claim a particular visual effect beyond a date-dependent Boolean state update to the `DisableImg`-named control.
+- RTTI/vtable cross-check: the vtables for `CGUIControl` (VA `0x141F60B78`), `CGUIImageCtrl` (VA `0x141F62230`), `CGUIButton` (VA `0x141F60410`) and `CGUIImageButton` (VA `0x141F61F88`) all have the same slot +`0x08` target, VA `0x140E6B520`. This makes the slot a common base-control method, not a collection-specific method.
+- Method `0x140E6B520` receives the Boolean in DL and toggles bit `0x02` in the GUI control flags DWORD at object +`0x18`. When the control flag bit `0x100` is set it returns without changing that bit; otherwise it sets or clears bit `0x02` according to the passed Boolean, writes the updated flags and also clears bit `0x04`.
+- Thus the date gate definitely updates a common GUI-control state flag on the control resolved by `DisableImg`. The semantic/UI rendering meaning of flag bit `0x02` (for example, whether it hides, disables, or otherwise suppresses the image control) has not been independently named from the binary, so do not claim a specific visual effect.
 
 **DisMent — blocked-selection message parameter**
 - Only the out-of-range path shown in `0x1401FF210` passes the row string at +`0x88` into helper `0x1400CA740`.
