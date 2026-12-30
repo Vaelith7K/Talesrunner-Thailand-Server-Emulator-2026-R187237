@@ -1912,3 +1912,26 @@ Focused report: `reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Ma
 Separate parameter report: `reports/R188607/G01_Atelier_Server_RoomProvisioning_Parameters_2026-12-31.md`.
 
 Next operator action: run `database/diagnostics/G01_Atelier_RoomKindInfo_Schema_Preflight_ReadOnly.sql` and return its three results. Use the exact DDL to prepare a reversible RoomKindInfo-only test; keep PlayerCount and MapInfo as separate blockers.
+
+
+## 2026-12-31 — RoomKindInfo schema verified; reversible test scripts prepared
+
+User returned exact `SHOW CREATE TABLE essenroomkindid`:
+- fdRoomKind varchar(100) NULL
+- fdRoomKindName varchar(50) NULL
+- fdRoomKindID int NOT NULL
+- fdGameMode smallint NOT NULL
+- fdChannel tinyint NOT NULL
+- fdPlayMode int NULL
+- sole index PRIMARY(fdRoomKindID); InnoDB utf8mb4_general_ci.
+
+Active AgentServer/RoomServer RoomHolder loaders consume only RoomKindID, GameMode, Channel and PlayMode from usp_getRoomKindID. Test leaves two name columns NULL rather than inventing symbols; PlayMode must be a concrete value for Convert.ToInt32.
+
+Created guarded test-only SQL:
+- `database/diagnostics/G01_Atelier_RoomKindInfo_Apply_Test.sql`
+- `database/diagnostics/G01_Atelier_RoomKindInfo_Rollback_Test.sql`
+
+Candidate values for RoomKinds392–400/402: GameMode54/Channel61, strongly supported as the historical Event Channel family tuple; PlayMode3 supported by all newer 2024–2025 Event Channel records but not direct Atelier DB evidence. These remain a reversible test candidate, not claimed fact. Apply script inserts all ten or zero, refuses if any target ID exists or a trigger exists, and records the exact inserted batch in a dedicated ledger. Rollback only removes ledger-marked rows that remain unchanged.
+
+Next: user backs up and runs the Apply test in Navicat; report inserted_rows/ledger_rows and target row set. Restart both AgentServer and RoomServer to reload startup caches, then test empty-room QuickJoin creation/entry. Do not start or finish races: no PlayerCount/MapInfo/crosswalk has been inserted; MapInfo absence remains a GoalIn null risk. MapOption 12/12 for 5315 must not be substituted for PlayerCount.
+No DB operation was executed by this work session.
