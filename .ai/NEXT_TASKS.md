@@ -4,6 +4,17 @@ Last consolidated: 2026-12-29
 Canonical scope authority: `.ai/WORK_REGISTRY.md`
 Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`
 
+
+
+## Superseding G01 update — Atelier RoomKind resource crosswalk (2026-12-30)
+
+- Research R188607 `atelier_roominfo.txt` maps Join_1..Join_10 to RoomKind 392–400 and 402 and MapNum 5314, 5315, 80301, 80302, 5316, 5317, 5314, 5314, 5314, 5318. All ten rows are TeamMode=0 (Single); this is lobby/game-room configuration, not a backend score aggregation rule. Detailed raw values and provenance: `reports/R188607/G01_Atelier_RoomKind_Resource_Parameters_2026-12-30.md`.
+- GameRoomUI entry 8 has TeamIndex1=148 and SingleTeamCountRoomKind=392–400, omitting 402 although Join_10 uses 402. Keep the entry list and count subset separate. 401 is absent from this Atelier roominfo list.
+- Server RoomHolder reads RoomKind/GameMode/Channel/PlayMode through `usp_getRoomKindID` and enabled Min/Max/Use through `EssenCompetitionEvent_PlayerCount`. User reported no 392–402 rows in either table. Thus Server cannot load those RoomKind metadata records and empty-room QuickJoin creation cannot pass its RoomKindInfo lookup; actual Channel/capacity values remain unknown. Existing-room search can still match by RoomKindID but cannot apply the configured MapNum filter when RoomKindInfo is absent.
+- Server ClientConnection dispatch confirms raw207 QuickJoin and raw220 Competition PartyJoin are distinct routes. RandomJoin is not PartyJoin. SelectJoin's final raw220 builder/body remains unproven.
+- Added strictly READ-ONLY `database/diagnostics/G01_Atelier_RoomKind_Data_Contract_ReadOnly.sql` for RoomKind/PlayerCount 381–402, optional map lookup and deployed `usp_getRoomKindID` definition. Execute and return results before proposing any RoomKind/cap/map seed.
+- Do not infer Channel/GameMode/PlayMode/min/max, do not copy older Channel46/47 team balancing, do not add PartyType149/SubParty/rewards, and preserve personal Atelier score semantics. No DB or production C# changes, build or live test in this checkpoint.
+
 ## Superseding G01 update — EventType34 seed contract complete; personal score model (2026-12-30)
 
 - The latest user result confirms no rows for EventType34/PartyTypes148/149 in EssenCompetitionEventInfo or GameDataCompetitionEventInfo; no SubParty mappings for 148/149; and no membership for the user holding ItemNum132400. The full event-type inventory contains legacy rows through EventType32, with no 34. Several entries have one PartyType; EventType32 → PartyType140 is the highest listed EventType and closest listed PartyType to 148/149.
