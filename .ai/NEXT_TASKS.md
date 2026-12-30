@@ -1129,3 +1129,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Current EventType34/PartyType148 seed has `fdRewardGroupID=0`, so the main PartyJoin reward list is disabled. Do not guess a nonzero group or direct-grant items in C#.
 - **Next:** run `database/diagnostics/G01_Atelier_FirstPartyJoin_RewardItem_Crosswalk_ReadOnly.sql` and return every result set. Inspect deployed PartyJoin/AfterProcess procedure bodies, reward group schema and indexes, and exact mapping of all three ItemNums to rewardType/rewardItem/rewardCount. Confirm whether the procedure's DB path grants inventory or only returns the reward payload before changing DB config.
 - Report: `reports/R188607/G01_Atelier_First_PartyJoin_Reward_132340_132338_132379_2026-12-30.md`. No C#/DB reward change, SQL execution, build or live reward test is claimed.
+
+## G01 Atelier first-join reward — next action (2026-12-31)
+
+- [x] Crosswalked ItemNums 132340, 132338, 132379 to RewardGroupID 11961 detail rows (type 100, count 1 each).
+- [x] Confirmed current EventType34/PartyType148 main reward group remains 0; no JoinRatioReward rows reported.
+- [ ] Resolve missing EssenRewardGroup header for 11961.
+- [ ] Inspect deployed usp_giveReward implementation and establish required header semantics.
+- [ ] Only then prepare minimal EventType34/PartyType148 DB change; preserve already-joined no-regrant behavior.
+- [ ] Client-test first PartyJoin grants exactly once, repeat PartyJoin grants nothing.
