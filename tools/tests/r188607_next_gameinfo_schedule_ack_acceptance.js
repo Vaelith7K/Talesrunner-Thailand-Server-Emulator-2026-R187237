@@ -74,7 +74,7 @@ const initStart = login.indexOf('public static void Init()');
 const initEnd = login.indexOf('public static bool canAcceptLogin()', initStart);
 const init = login.slice(initStart, initEnd);
 ok(init.includes('new R188607ScheduleInfoActor()') &&
-   init.includes('x.WithIntervalInSeconds(1).RepeatForever()'),
+   init.includes('x.WithIntervalInSeconds(1).RepeatForever()') && init.includes('R188607ScheduleInfoDailyClose'),
    'closing-window actor is started independently of the optional login queue');
 
 ok(actor.includes('class R188607ScheduleInfoActor') &&
