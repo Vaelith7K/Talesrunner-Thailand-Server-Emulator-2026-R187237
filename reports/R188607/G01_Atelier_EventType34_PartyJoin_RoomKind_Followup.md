@@ -164,3 +164,18 @@ No production changes, DB seeds, build or live Client test were made.
 ## Correction — internal 0xDC mapping is not raw220 (2026-12-30)
 
 Additional callsite tracing shows `0x1405CE050` is a kind-to-code lookup, not the top-level raw opcode emitter. Its two callers pass the returned 0xDC value as a field/code to packet builders whose outer opcode words are 0x0409, 0x0536, 0x00E7 and 0x01AB. Do not treat kind 12→0xDC as discovery of the Competition PartyJoin raw220 sender. The actual raw220 request callsite/body remains open. See `G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md` §6.
+
+
+## Sixth follow-up — top-level raw220 serializer/caller classification (2026-12-30)
+
+New focused report: `G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md`.
+
+The hash-verified Client has a true top-level raw220 sender at `0x14070D860`. It initializes opcode 0xDC and writes a single 16-bit value in the body. This closes the general raw220 body-width question, but it does not close the Atelier-specific action owner.
+
+Notable callers:
+- `0x1401F28E0` uses a PartyType range gate and sends selected record WORD+1, but its class/resource is EventChannelRenewalUI and the checked-in active configuration selects 2023 Dimension TryOut. Do not reuse this as Atelier proof.
+- `0x1412E15E0` recognizes GUI action `JoinBtn`, checks the current PartyType, and on one branch sends object WORD at +0x28. The 2025 Atelier GUI descriptor exposes `JoinTeam`, not `JoinBtn`; current evidence does not bind them.
+- `0x140171260` and `0x140D49170` send WORD0 once behind object state flags. `0x14106B560` action-dispatch family sends [r14+0x18] on one branch; class/resource attribution is not enough to call it Atelier.
+- A prior possible lead `0x1405CE050` is definitively not a raw220 outer sender; it yields an internal field value used by outer opcodes 0x0409/0x0536/0x00E7/0x01AB.
+
+Correction to frontier wording: the general raw220 sender/body is now known. The remaining blocker is tracing which 2025 Atelier callback invokes it and what the WORD means. Current Server's raw220 handler has not been proven to parse/validate this WORD, so no Server code change is yet safe.
