@@ -21,7 +21,7 @@
 --   3. Execute COMMIT only if exactly one EventType34/PartyType148 definition
 --      and one GameData candidate exist with fdGroup=0 and reward group 0,
 --      no prior UserCompetitionEventPartyInfo PartyType148 membership exists,
---      no 148 SubParty row exists, and JoinRatioReward returns zero rows.
+--      no 148/149 SubParty rows exist in either SubParty table, and JoinRatioReward returns zero rows for both PartyTypes.
 --      Otherwise execute ROLLBACK.
 --   4. This file intentionally does NOT COMMIT automatically.
 --   5. It does not create PartyType149, any SubParty, reward rows, or room caps.
