@@ -1725,3 +1725,13 @@ User's GroupID11961 reference scan returned no matching rows (the UNION query re
 The script inserts only the missing Group11961 parent if the exact details and expected EventType34/PartyType148 row match, then updates only that Atelier row from rewardGroup0 to11961. It verifies the parent settings, captures the pre-change Atelier row in a connection-local temporary table, reports affected-row counts and postflight results, and leaves COMMIT manual. Commit: `a99cfeae8ea0c4b3a3fa34fd1a23530441a92d51`. Readback verified. Script has not been run against MariaDB.
 
 Do not expect existing PartyType148 members to receive the reward after changing config; PartyJoin rejects repeat membership before reward execution. Do not delete/reset memberships. Use a never-joined test user for first-join validation, then test repeat behavior. Next: operator runs the migration and reviews all postflight outputs; COMMIT only for inserted header=1, updated Atelier row=1 and exact values, otherwise ROLLBACK.
+
+
+## 2026-12-31 — Atelier first PartyJoin reward live test passed
+
+- User confirmed the guarded migration was committed in Navicat Premium.
+- User then registered a fresh account and reported the Atelier first-join reward test as **passed**.
+- This closes the G01 first PartyJoin reward configuration/test item for EventType34 / PartyType148 and RewardGroup11961.
+- The configured detail rows are ItemNums 132340, 132338 and 132379, one each (rewardType100, count1, giveRate100). The deployed procedure path grants rewardType100 through `usp_giveItemByDescNum` and returns the reward list through the existing PartyJoin ACK.
+- No C# handler, stored procedure, or opcode mapping change was required for this reward fix. No build result is claimed as part of this DB/runtime test.
+- Evidence boundary: the user reported the test passed; no raw client log, inventory screenshot, UserNum, or independent DB query output for the fresh account was supplied in this message. Do not invent those details.
