@@ -6542,3 +6542,25 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Research gamemoderule.data associates MapNums80301/80302 with RuleNum117 and MapNum5317 with RuleNum118; this is Client rule metadata only.
 - Added database/diagnostics/G01_Atelier_MapInfo_MapOption_RoomKindAttr_ReadOnly.sql to retrieve exact live tblMapInfo, MapOption, RoomKindAttr and EssenMapEvent rows. It is SELECT-only.
 - Next: user returns diagnostic outputs; then assess only values directly supported by those DB/resource sources. RoomKind inserts, PlayerCount inserts, build and empty-room Client test remain pending.
+
+### 2026-12-31 — Atelier MapInfo runtime risk and QuickJoin blockers confirmed
+
+- User returned all six result sets from `G01_Atelier_MapInfo_MapOption_RoomKindAttr_ReadOnly.sql`:
+  - No `tblMapInfo` rows for Atelier maps 5314, 5315, 80301, 80302, 5316, 5317, 5318.
+  - `EssenCompetitionEvent_MapOption` returned only 394/5314/1/1/0/8/8 and 395/5315/0/1/1/12/12.
+  - No `EssenRoomKindAttr` rows for RoomKinds381–402 and no matching `EssenMapEvent` rows.
+  - `EssenMapNumByRoomKind` returned only 381→5308, 382→5309, 383→80201, 384→80202, 385→5310, 386→5311; no Atelier mappings.
+  - Settings confirmed `competitionEventOn=true`, `useCompetitionEvent=34`, `useMapNumByRoomKindIDCheck=false`.
+- Read the canonical `.ai/WORK_REGISTRY.md` and confirmed G01 remains the sole active implementation group.
+- Static source inspection on `work/r187237-room-inner-opcode-compat`:
+  - `AgentServer/AgentServer.Holders/RoomHolder.cs`: `LoadRoomKindInfo()` reads RoomKindID/GameMode/Channel/PlayMode via `usp_getRoomKindID`; loads only `EssenCompetitionEvent_PlayerCount.fdUse=1` into RoomKindPlayerNum.
+  - `AgentServer/AgentServer.Packet/GameRoomHandle.cs`: `TryCreateRoomForQuickJoin()` requires RoomKindInfo; Event classification is Channel61 OR (RoomKindID>=310 and an enabled PlayerCount row exists). AgentServer normal MAKE_ROOM also rejects an absent RoomKindInfo row.
+  - `RoomServer/RoomServer.Packet/GameRoomHandle.cs`: missing map-to-kind rows only enter the mismatch branch when `useMapNumByRoomKindIDCheck` is true; current false setting bypasses it.
+  - `RoomServer/RoomServer.Holders/MapHolder.cs`: MapInfos loads from `usp_getMapInfo`.
+  - `RoomServer/RoomServer.Structuring/NormalRoom.cs`: `setMapNum()` does not reject a missing MapInfo row; it only copies RuleType fields when lookup succeeds. Goal-time handling later calls TryGetValue and reads `value.GoalInLimitTime` without checking success, creating a null-dereference risk when a map record is absent.
+  - `NormalRoom.setGameMode()` selects default capacity from GameMode, overrides max from PlayerCount.MaxUser, and applies PlayMode2 auto-ready; MinUser is used during start validation.
+- Conclusion: missing target RoomKindInfo is the immediate blocker for both empty-room QuickJoin creation and normal MAKE_ROOM. Missing PlayerCount may also block Event classification where Channel is not 61 and changes real room capacity/minimum-start behavior. Missing MapInfo is not the initial constructor blocker but remains a gameplay risk. The map-to-kind crosswalk is not currently the active blocker with the server setting false.
+- No transfer of MapOption fdNum/GameMode/Min/Max into Server RoomKind fields is justified. No Summer RoomKind381–386 values were copied.
+- Added SELECT-only `database/diagnostics/G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql` to compare tblMapInfo rows for Summer control maps 5308/5309/80201/80202/5310/5311 against all seven Atelier map numbers.
+- Added focused report `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md` documenting exact user results, code callsites, confirmed blockers, and evidence boundaries.
+- Next: user runs the control-map comparison diagnostic. Then continue the proof search for authoritative target RoomKind GameMode/Channel/PlayMode and PlayerCount Min/Max/Use before any guarded migration. Keep empty-room creation fail-closed. No DB writes, production C# edits, Release build, or live Client test were performed.
