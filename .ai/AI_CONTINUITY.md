@@ -1868,3 +1868,18 @@ Current next operator action: run database/diagnostics/G01_Atelier_Entry_Guards_
 The new Atelier Entry Guards / Map Support diagnostic now has **19** result sets (not 18). Result 19 queries EssenAssaultModeLimitInfo for RoomKinds392–400/402. This is a verified Server consumer: RoomServer MapHolder loads fdRoomKindID/fdAttackLimit, and NormalRoom.EnterRoomCheck enforces the AttackPoint minimum. It is an additional entry gate, not a source for RoomKindInfo GameMode/Channel/PlayMode or PlayerCount Min/Max/Use.
 
 Updated SQL commit: 29610c12daf5ebe43046d3ef867a78e665fc2f5e. Run the current 19-result diagnostic revision.
+
+
+## 2026-12-31 — User returned all 19 Atelier Entry Guard / Map Support results empty
+
+- User confirmed that Result 1–19 in database/diagnostics/G01_Atelier_Entry_Guards_And_Map_Support_ReadOnly.sql all returned no rows.
+- Close these candidate target-data sources for Atelier RoomKinds392–400/402 and maps5314/5315/80301/80302/5316/5317/5318: RoomKind EntryCondition, LevelLimit, NotUseCharacter, PenaltyInfo, Alchemist QuickJoin search, Contents Mileage, TalesKnight stage boost, MapGenerateItem, MapNotUseCharacter, MapCheckPointLapTimeInfo, MapStartItem, MapSpecificCompetitionPoint, CollectionRenewal setting, SmartChannel, Runlympic, ItemRacing map setting, MapGroup membership, TeamLeague RoomKind reward, and Server-loaded EssenAssaultModeLimitInfo.
+- This confirms no populated auxiliary guard/map-support rows were found for the target IDs. It does not create an alternate source for GameMode/Channel/PlayMode, PlayerCount Min/Max/Use or tblMapInfo. No migration values are justified.
+- Compared Client historical Event Channel roominfo resources:
+  - Spring2025 RoomKinds369–374; Summer2025 381–386; Conan2025 388–390; Atelier392–400/402.
+  - Winter2024 352–360; Prewinter2024 350–351; other event seasons were also catalogued in the historical comparison report.
+  - Summer2025 Client RoomKinds381–386 align to the user's live Server rows GameMode54/Channel61/PlayMode3, but this is a comparison anchor only. Do not copy this tuple to Atelier without further proof.
+- New live DB comparison diagnostic: database/diagnostics/G01_EventChannel_Historical_RoomKind_Map_Comparison_ReadOnly.sql (9 SELECT-only result sets, RoomKinds285–402 and map sets from the historical event resources + Atelier).
+- Detailed report: reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md.
+- Next: user runs the nine-result historical comparison SQL and returns all results. Review actual provisioned Server rows for historical Event Channel RoomKinds/maps to determine if any exact analogue exists for Atelier. Keep RoomKind creation, PlayerCount and MapInfo DML blocked until proven.
+- No DB mutation, production source change, build, startup or live Client test in this checkpoint.
