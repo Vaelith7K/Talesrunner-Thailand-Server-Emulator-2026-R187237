@@ -6652,3 +6652,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Added database/diagnostics/G01_EventChannel_Historical_RoomKind_Map_Comparison_ReadOnly.sql with nine SELECT-only results for Server RoomKind rows, PlayerCount, map crosswalk, historical+Atelier tblMapInfo, map options, RoomKind attributes, MapEvent, MapBoard and Assault limits.
 - Next: user runs all nine results. Compare live Server-provisioned historical Event Channel rows against the matching Client resource tuples and classify exact analogues. Do not write Atelier values until the match is sufficiently authoritative and reviewed.
 - No DB mutation, production C# change, build, startup or live Client test occurred.
+
+
+### 2026-12-31 — Historical Event Channel field semantics
+
+- Inspected AgentServer TryCreateRoomForQuickJoin: RoomKindInfo is mandatory; Channel61 alone qualifies Event, otherwise RoomKindID>=310 requires an enabled PlayerCount entry.
+- Inspected RoomServer NormalRoom.setGameMode and CheckReadyPlayerNum: GameMode54 defaults to 8 slots/is8Player; enabled PlayerCount overrides maximum and supplies the MinUser start check.
+- Inspected PlayMode behavior: PlayMode2 auto-readies entrants; PlayMode3 does not.
+- Inspected map startup/goal path: setMapNum tolerates absent MapInfo, but GoalIn dereferences MapInfo.GoalInLimitTime without validating TryGetValue.
+- Added the source-verified runtime semantics to G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md. This explains why the historical diagnostic must query RoomKindInfo, PlayerCount and tblMapInfo independently; it does not authorize copying Summer values to Atelier.
