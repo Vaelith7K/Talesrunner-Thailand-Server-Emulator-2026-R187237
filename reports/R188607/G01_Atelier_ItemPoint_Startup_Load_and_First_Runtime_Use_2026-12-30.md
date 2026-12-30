@@ -463,3 +463,16 @@ This makes the existing AddPoint routine a candidate to be called inside a singl
 4. The current database has no owned potion rows for any of the four ItemNums, so the debit/rollback path cannot yet be exercised against an existing inventory row. Do not fabricate a test owner or mutate live inventory as part of this research checkpoint.
 
 No DB writes, production handler changes, stored-procedure changes, build, test execution, AgentServer startup, packet capture, or live Client test were performed in this milestone.
+
+
+## 23. Legacy delete helper has Collection side effects — follow-up required
+
+The live `usp_deleteUserItem` body also:
+- obtains a point delta from `EssenItemCollectionDesc` (defaulting its local variable to zero when no row is found);
+- updates `UserItemCollection.fdPoint`;
+- deletes a matching `UserItemCollectionElements` row;
+- decrements `UserItemCollection.fdReleasedItemCount` when such an element was removed.
+
+The current inventory diagnostic did not query `EssenItemCollectionDesc` or `UserItemCollectionElements` for the four ItemPoint ItemNums. These effects must be resolved before replacing the helper with narrower direct DML; otherwise the new transaction could leave Collection state inconsistent. The known descriptor shape (`fdCharacter=0, fdPosition=178`) does rule out the legacy wear-off branch that runs only for positions 0–14, 106, 117, 604 or 607.
+
+A focused READ-ONLY follow-up is now committed at `database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. It checks the full descriptor fields, Collection definition rows, existing Collection elements and post-grant inventory count/expiry. No procedure is called and no data is modified.

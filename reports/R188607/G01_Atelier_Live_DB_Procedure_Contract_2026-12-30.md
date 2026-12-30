@@ -218,6 +218,12 @@ The same SQL result returns the full `usp_competitionEvent_addPoint` body. For E
 
 Important failure-path caveat: AddPoint uses `LEAVE main_proc` when the active setting or matching membership is absent; it does not raise an error to force the caller's transaction to roll back. A wrapper must lock/prevalidate the EventType-34 membership first and verify the exact point delta before committing. No actual raw1150 Server call path has been changed.
 
+### Collection-cleanup dependency discovered
+
+The live `usp_deleteUserItem` body also queries `EssenItemCollectionDesc`, updates `UserItemCollection.fdPoint`, deletes matching `UserItemCollectionElements`, and decrements `UserItemCollection.fdReleasedItemCount` when a Collection element was present. The first ItemPoint inventory diagnostic did not query those two Collection tables for the four ItemNums. Therefore a raw1150 direct-DML wrapper must not omit these effects until their applicability is checked.
+
+New focused READ-ONLY follow-up: `database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. It queries the four descriptor rows including `fdType/fdCanStack/fdNotDeleteWhenExpired`, their `EssenItemCollectionDesc` mappings, any matching `UserItemCollectionElements`, and the inventory count/expiry rows after a normal Potion grant. No data is changed.
+
 ### Current implementation decision
 
 The best next design is a dedicated, atomic raw1150 procedure/handler for PartyType-148 ItemPoint rows:

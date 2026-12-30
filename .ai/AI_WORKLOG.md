@@ -6202,3 +6202,10 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - MariaDB's official START TRANSACTION reference confirms that START TRANSACTION implicitly commits any active transaction. Thus the old delete/subtract wrappers cannot participate as nested helpers in the intended atomic item-debit + personal-score transaction.
 - Updated both G01 focused reports, NEXT_TASKS, continuity and ItemPoint acceptance assertions. This was documentation/test-guard work only: no production source, SQL migration, DB row, handler, or ACK changed. The static Node acceptance test was not run; no build, AgentServer startup, packet capture, or live Client validation is claimed.
 - Next: design a dedicated raw1150 transaction using direct `tblAvatarUser` DML and personal EventType34 score mutation with membership/expiry checks and explicit post-delta verification. A dedicated test account needs one Potion from the normal reversible grant path before consumption can be tested. Maintain raw1150 capture-only and no team/PartyType149 assumptions.
+
+
+### 2026-12-30 — ItemPoint delete-helper Collection side effects identified
+
+- Followed the complete live `usp_deleteUserItem` body beyond its Inventory UPDATE. It reads `EssenItemCollectionDesc.fdPoint`, adjusts `UserItemCollection.fdPoint`, deletes matching `UserItemCollectionElements`, and decrements `UserItemCollection.fdReleasedItemCount` if an element was removed.
+- The first read-only result file did not query these tables for the four Potion ItemNums. A narrow follow-up file was added: `database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. It also captures descriptor `fdType/fdCanStack/fdNotDeleteWhenExpired` and Inventory expiry/count after a normal test grant.
+- Added report/task/continuity links and an acceptance guard. No DB writes or production code changes. Do not implement direct inventory debit until the Collection side effects are shown to be irrelevant or are carried into the same outer transaction.

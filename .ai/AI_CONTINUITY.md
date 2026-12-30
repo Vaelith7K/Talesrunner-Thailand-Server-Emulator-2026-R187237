@@ -1488,3 +1488,10 @@ User supplied the executed READ-ONLY SQL output (`ผลsql.txt`) from `tr_game_
 - Live `usp_deleteUserItem` and `usp_deleteUserItemList` bodies start transactions and commit internally. `usp_subtractByType` types 100/400 call the former. Exclude all three from a wrapper that needs a single atomic inventory+score transaction: MariaDB documents that `START TRANSACTION` implicitly commits an existing transaction.
 - Live `usp_competitionEvent_addPoint` updates personal `fdPoint) and `fdAccPoint) for EventType34 and its aggregate whitelist excludes 34. The body has no explicit transaction start/commit or nested procedure calls, making it a candidate inside a single outer transaction. It silently leaves when the active setting or membership row is absent; validate membership and verify score deltas before commit.
 - Next frontier: design a dedicated raw1150 transaction with direct DML on `tblAvatarUser` plus personal EventType34 score update, and obtain one Potion on a dedicated test account through the normal reversible grant path before exercising consumption. Keep raw1150 capture-only until implementation/build/live verification. No team aggregate or PartyType149 potion assumptions.
+
+
+## 2026-12-30 G01 — ItemPoint Collection-cleanup side effects remain to be checked
+
+The live `usp_deleteUserItem` routine does more than decrement `tblAvatarUser.fdCount`: it looks up `EssenItemCollectionDesc.fdPoint`, adjusts `UserItemCollection.fdPoint`, deletes a matching `UserItemCollectionElements` row, and decrements `UserItemCollection.fdReleasedItemCount` if that row existed. The first diagnostic did not inspect these rows for ItemNums 132388/132394/132400/132406.
+
+A focused READ-ONLY diagnostic is now committed at `database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. Do not replace the helper with narrower direct DML until the Collection effects are checked; otherwise the new raw1150 operation could desynchronize Collection state.

@@ -77,6 +77,7 @@ ok(inventoryDiagnostic.includes('tblAvatarItemDesc') && inventoryDiagnostic.incl
 ok(personalAddPointReport.includes('EventType 34') && personalAddPointReport.includes('personal') && personalAddPointReport.includes('does not consume inventory') && personalAddPointReport.includes('must not be patched by adding 34 to a team aggregate list'),
    'EventType34 AddPoint crosswalk preserves the personal-only contract and blocks a non-atomic raw1150 shortcut');
 const liveItemPointDbReport = read('reports/R188607/G01_Atelier_Live_DB_Procedure_Contract_2026-12-30.md');
+const itemPointCleanupDiagnostic = read('database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql');
 ok(liveItemPointDbReport.includes('132388,0,178,69') && liveItemPointDbReport.includes('no owned row for any of the four ItemNums'),
    'live diagnostic proves the four Potion descriptors route to ordinary inventory but no test owner row currently exists');
 ok(liveItemPointDbReport.includes('usp_deleteUserItem') && liveItemPointDbReport.includes('START TRANSACTION') && liveItemPointDbReport.includes('COMMIT'),
@@ -85,6 +86,8 @@ ok(liveItemPointDbReport.includes('usp_subtractByType') && liveItemPointDbReport
    'subtractByType is blocked from use inside an outer atomic raw1150 transaction');
 ok(liveItemPointDbReport.includes('usp_competitionEvent_addPoint') && liveItemPointDbReport.includes('transaction-neutral candidate') && liveItemPointDbReport.includes('silent no-op path'),
    'existing personal AddPoint can only be composed after membership prevalidation and delta verification');
+ok(liveItemPointDbReport.includes('UserItemCollectionElements') && liveItemPointDbReport.includes('fdReleasedItemCount') && itemPointCleanupDiagnostic.includes('READ ONLY') && itemPointCleanupDiagnostic.includes('EssenItemCollectionDesc'),
+   'atomic-debit design preserves the legacy Item Collection cleanup effects pending their read-only verification');
 
 ok(opcodeTable.includes('new Entry("eServer_GET_AVATAR_ITEM_ONE_REQ", 542, 1324)'),
    'raw542 maps to the legacy inventory-refresh request handler');

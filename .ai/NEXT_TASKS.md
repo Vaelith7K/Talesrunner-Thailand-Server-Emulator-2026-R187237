@@ -906,3 +906,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Live routine bodies show `usp_deleteUserItem` and `usp_deleteUserItemList` each issue `START TRANSACTION`/savepoint and their own `COMMIT`; `usp_subtractByType` routes type100/400 through `usp_deleteUserItem`. MariaDB `START TRANSACTION` implicitly commits an existing transaction, so these are excluded from the new combined debit+score transaction.
 - The returned `usp_competitionEvent_addPoint` body updates personal `fdPoint/fdAccPoint) for EventType34 and excludes 34 from the party-aggregate whitelist. It has no explicit transaction start/commit or nested calls, but silently leaves when active membership is absent; prevalidate and verify score deltas before committing an outer wrapper.
 - **Next:** create the minimal raw1150 atomic design using direct `tblAvatarUser` row DML plus the personal EventType34 score update, with explicit membership/item/expiry validation and rollback checks. Before live acceptance, grant one Potion through a reversible normal item-grant path to a dedicated test account. Do not call the legacy delete/subtract helpers; do not add PartyType149 rows or team aggregate.
+
+
+### 2026-12-30 — ItemPoint delete-helper Collection side effects pending
+
+- The returned `usp_deleteUserItem` body also updates `UserItemCollection.fdPoint`, deletes `UserItemCollectionElements`, and decrements `fdReleasedItemCount` when an element existed. The first inventory diagnostic did not query these Collection relations for ItemNums 132388/132394/132400/132406.
+- A narrower READ-ONLY follow-up is now committed: `database/diagnostics/G01_Atelier_ItemPoint_AtomicDebit_Cleanup_ReadOnly.sql`. It checks full descriptor fields, `EssenItemCollectionDesc`, existing Collection elements, and inventory count/expiry after a normal test grant.
+- Do not implement a simplified direct inventory UPDATE until these possible side effects are classified. Keep the debit+personal score in one outer transaction; do not call legacy delete/subtract helpers that start and commit their own transactions.
