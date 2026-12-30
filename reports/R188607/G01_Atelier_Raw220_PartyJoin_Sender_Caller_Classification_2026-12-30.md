@@ -155,3 +155,14 @@ This reads PacketReader.Buffer directly. It does not call reader.Read..., does n
 The log label explicitly says non-consuming and the WORD is logged as a raw hex value only; it is not named PartyType because the Atelier callback and WORD semantics remain unproven. This diagnostic is designed to capture the next Client attempt without changing the current behavior.
 
 Validation boundary: GitHub combined status for this commit returned no status entries and GitHub Actions listed no push workflow runs. The available execution environment did not have dotnet on PATH and could not resolve github.com for a local clone. Therefore no local compile, unit test, integration test or live Client test was run. The source diff was checked statically; build remains pending.
+
+
+## 11. Confirmed trigger: the Atelier TeamJoinStart Close button invokes lambda_1 and raw220 WORD 0
+
+Dedicated address-level trace: reports/R188607/G01_Atelier_TeamJoinStart_Close_Raw220_Trigger_2026-12-30.md.
+
+Correction to the earlier interpretation of object field +0x90: it is **not a separate callback**. The Scenario _endText method (vtable slot +0xB8, VA 0x14016B830) constructs lambda_1 (invoke VA 0x140171260; closure vtable 0x141CD9E58; captured Scenario this at closure+0x08) and moves it into callable wrapper storage at the TeamJoinStart controller+0x58 via 0x14002F470. The wrapper's erased target pointer is at controller+0x90 (wrapper+0x38).
+
+The controller's GUI handler is 0x14030E5D0 (vtable 0x141CDA368 slot+0x28). When the actual control name is Close, at 0x14030E654–0x14030E667, it loads [controller+0x90] at 0x14030E669, invokes vtable+0x10 at 0x14030E678, and then cleans up at 0x14030E67E. That invoke slot is lambda_1. The lambda checks Scenario+0x1E0 (one-shot), sets it, zeroes EDX, and jumps to sender 0x14070D860. That sender emits outer raw220 and one WORD, so the Close control sends raw220 with WORD 0 once per Scenario instance.
+
+PrevBtn and NextBtn instead call 0x14030CF30 to navigate pages; no direct raw220 send in those branches. This resolves the exact trigger; it does **not** resolve what WORD 0 means or whether it denotes membership/random join/reset/UI close. Do not map it to PartyType148 or faction PartyType127/128 without tracing TypeSelectDlg/TeamSelectDlg separately.
