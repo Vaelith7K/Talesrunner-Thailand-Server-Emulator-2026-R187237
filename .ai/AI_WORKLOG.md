@@ -6675,3 +6675,14 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - EssenRoomKindAttr has Spring2025 control rows only; no Atelier attributes. No EssenMapEvent, no relevant MapBoard rows and no Assault limits.
 - Updated historical comparison report and created separate Room Provisioning Parameters report. Added a SELECT-only schema preflight for essenroomkindid as the next operator action.
 - No DB mutation, production C# change, build, startup or live Client test performed.
+
+
+### 2026-12-31 — Exact RoomKindInfo schema returned; reversible test prepared
+
+- User supplied SHOW CREATE TABLE for essenroomkindid: fdRoomKind varchar(100) NULL, fdRoomKindName varchar(50) NULL, fdRoomKindID int PK NOT NULL, fdGameMode smallint NOT NULL, fdChannel tinyint NOT NULL, fdPlayMode int NULL; sole index is PRIMARY(fdRoomKindID), InnoDB utf8mb4_general_ci.
+- Re-inspected the active AgentServer and RoomServer RoomHolder loaders: they consume only RoomKindID, GameMode, Channel and PlayMode; nullable text columns are not used by these loaders. Test uses NULL names rather than inventing enum strings.
+- Prepared a controlled RoomKindInfo-only test for IDs392–400/402 using historical-family candidates GameMode54/Channel61/PlayMode3. GameMode/Channel are supported by the full returned Event Channel history; PlayMode3 is supported by recent 2024–2025 seasonal records, but all remain test candidates, not direct Atelier DB facts.
+- Added all-or-none guarded Apply SQL and exact-value ledger-based Rollback SQL. Apply refuses if a target ID already exists or a trigger is attached; records rollback markers only after all ten rows insert. Rollback deletes only unchanged rows recorded by the test batch.
+- No PlayerCount, MapOption, map crosswalk, MapInfo or RoomKindAttr changes are included. Both AgentServer and RoomServer require restart to reload RoomKindInfo caches.
+- Test boundary is empty-room QuickJoin creation/entry only. Missing Atelier MapInfo still makes race GoalIn unsafe; PlayerCount remains unknown; MapOption12/12 for map5315 is not a substitute.
+- No DB write, service restart, build or live Client test was performed by this work session.
