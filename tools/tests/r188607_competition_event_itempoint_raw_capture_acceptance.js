@@ -143,7 +143,7 @@ ok(pairReport.includes('LANGUAGECODE') && pairReport.includes('language header')
 
 ok(partyJoinSeedDiagnostic.includes('READ ONLY') && partyJoinSeedDiagnostic.includes('EssenCompetitionEventInfo') && partyJoinSeedDiagnostic.includes('GameDataCompetitionEventInfo') && partyJoinSeedDiagnostic.includes('GameDataCompetitionEventSubParty') && partyJoinSeedDiagnostic.includes('information_schema.PARAMETERS'),
    'new follow-up is a read-only query of event-definition, GameData and PartyJoin routine contracts');
-ok(liveItemPointDbReport.includes('no EventType-34 PartyType definition') && liveItemPointDbReport.includes('silently leaves') && liveItemPointDbReport.includes('usp_competitionEvent_partyJoin'),
+ok(liveItemPointDbReport.includes('no EventType-34 PartyType definition') && liveItemPointDbReport.includes('LEAVE main_proc') && liveItemPointDbReport.includes('usp_competitionEvent_partyJoin'),
    'report records the silent AddPoint no-op and legacy PartyJoin dependency on event/GameData rows');
 console.log('R188607 Competition Event ItemPoint raw capture acceptance: PASS');
 console.log('INFO: raw1150 sender body is statically [ItemNum:Int32, 1:Int32]; raw1303 status4 is required to update EventType34, but the Server response and persistent debit/transaction remain unverified.');
