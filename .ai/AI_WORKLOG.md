@@ -6641,3 +6641,14 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Added Result 19 for Atelier RoomKinds392–400/402 to the new SELECT-only diagnostic. This is a real Server-consumed entry restriction, unlike merely schema-shaped candidates.
 - Current diagnostic has 19 result sets. Commit: 29610c12daf5ebe43046d3ef867a78e665fc2f5e.
 - Next operator action: run the current 19-result diagnostic, return every result. Do not mistake Assault AttackPoint data for GameMode/Channel/PlayMode or PlayerCount values.
+
+
+### 2026-12-31 — All 19 Atelier auxiliary guard/map-support result sets returned empty
+
+- User reported all 19 results in G01_Atelier_Entry_Guards_And_Map_Support_ReadOnly.sql had no rows.
+- Closed that candidate table set as having no target data for the Atelier RoomKind/MapNum ranges. This includes the verified Server-consumed EssenAssaultModeLimitInfo table; no Atelier AttackPoint restriction rows exist there either.
+- Compared historical R188607 Client Event Channel roominfo resources: Spring2025 369–374, Summer2025 381–386, Conan2025 388–390, Atelier 392–400/402, and earlier seasonal sets. Client RoomKind-to-MapNum resource tuples are now summarized with exact blob SHAs in reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md.
+- Summer2025 381–386 Server values (GameMode54/Channel61/PlayMode3) are useful controls but not an approved Atelier mapping. PlayerCount varies by RoomKind; do not infer one common Min/Max.
+- Added database/diagnostics/G01_EventChannel_Historical_RoomKind_Map_Comparison_ReadOnly.sql with nine SELECT-only results for Server RoomKind rows, PlayerCount, map crosswalk, historical+Atelier tblMapInfo, map options, RoomKind attributes, MapEvent, MapBoard and Assault limits.
+- Next: user runs all nine results. Compare live Server-provisioned historical Event Channel rows against the matching Client resource tuples and classify exact analogues. Do not write Atelier values until the match is sufficiently authoritative and reviewed.
+- No DB mutation, production C# change, build, startup or live Client test occurred.
