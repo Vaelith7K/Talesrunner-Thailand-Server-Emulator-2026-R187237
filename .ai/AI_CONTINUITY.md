@@ -1600,3 +1600,6 @@ Next: inspect Client raw220 PartyJoin callsite + R188607 handler; separately tra
 - Client top-level raw220 body is one WORD. Server Handle_PartyJoin accepts a PacketReader but currently reads none of it; it invokes the generic usp_competitionEvent_partyJoin(userNum,eventType) path. That is a protocol gap, but WORD meaning/Atelier ownership still unproven, so no speculative ReadLEInt16() or mapping to PartyType148.
 - Current raw1661 ACK body: result int32; on success PartyType int16, SubPartyType int16, reward count int32, then 5 int32s per reward. PartyUserInfo is a separate packet. Do not conflate these serializers.
 - Existing live DB lacks EventType34 Essen/GameData Party definition and RoomKind392–402 rows; diagnostics remain required before DB-dependent implementation.
+
+
+- New owner cross-check: generic JoinBtn handler 0x1412E15E0 is the first callback in vtable 0x141F068E0 created by 0x1412E7440; its only direct constructor callsites load legacy park/event UI paths PierootParty, Park_AssaultRaid and WinterFestival2016. Atelier TeamJoinBase only shows a JoinTeam ImageButton with visual properties and no embedded callback binding. No Atelier connection proven; see raw220 report §9.
