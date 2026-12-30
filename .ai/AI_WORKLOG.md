@@ -6412,3 +6412,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Updated `tools/tests/r188607_atelier_server_adapter_acceptance.js` static assertions to require both SubParty table checks and the expanded ratio-reward predicate.
 - No proposed data changed: one EventType34/PartyType148 personal definition and one GameData candidate; no PartyType149, SubParty, reward, or team rows. Seed remains open for operator review.
 - No SQL/DML/COMMIT, Node test execution, Release build, Server startup or Client test was performed.
+
+
+### 2026-12-30 — User supplied 12 Atelier seed postflight results
+
+- Recorded all 12 returned result sets in `reports/R188607/G01_Atelier_EventType34_Seed_Postflight_Results_2026-12-30.md`.
+- All returned data matches the seed contract: empty preflight, one Essen 34/148 row with 2025 Atelier/rewardGroup0/fdGroup0, one GameData 34/148 row, no subparties, no PartyType148 memberships, and no EventType34 JoinRatioReward rows for 148/149.
+- Transaction status is unknown because the user did not state whether COMMIT or ROLLBACK was executed. Do not treat postflight visibility as proof of durable commit.
+- Next: confirm transaction action; if committed, verify from a fresh connection. Then proceed to PartyJoin runtime and raw1150 ItemNum132400 point transaction.
+- No SQL execution, PartyJoin runtime, ItemPoint runtime, build, Server startup or Client test was performed by this assistant.
