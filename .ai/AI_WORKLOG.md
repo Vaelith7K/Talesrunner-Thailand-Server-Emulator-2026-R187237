@@ -6383,3 +6383,10 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Re-fetched all production adapter, ACK, seed, read-only diagnostic, test, focused report and continuity files from the active branch. Corrected a path/content mix-up in documentation updates: the implementation report, NEXT_TASKS, AI_CONTINUITY, AI_WORKLOG and acceptance script are now restored to their intended distinct paths and each file's header/content was verified.
 - Current readback checks passed 15/15 for transaction guards/order, ACK fields/status4, ten RoomKind/Map pairs, empty-room fail-closed behavior, both SQL seed stop conditions, diagnostic coverage and correct documentation paths.
 - The earlier 27/27 source-text sweep is retained as the implementation baseline. The committed Node acceptance script was updated but still was not executed. No Release build, SQL diagnostic/DML, Server startup, PartyJoin, raw capture or live Client test was performed.
+
+
+### 2026-12-30 — Historical PartyType148 membership guard recorded
+
+- Because UserCompetitionEventPartyInfo has no fdEventType column, inserting EssenCompetitionEventInfo(34,148) would cause every existing PartyType148 membership row to resolve as EventType34, regardless of its historical origin.
+- Added a pre-INSERT count to the write-capable seed and an aggregate-only count to the read-only seed-contract diagnostic. Both require the existing PartyType148 membership count to be zero; any nonzero result is a hard stop and must be reviewed before COMMIT.
+- The acceptance harness now asserts both safeguards. No membership rows were rewritten/deleted, no SQL was executed, and no database transaction was committed.
