@@ -225,3 +225,47 @@ Remaining proof:
 - Static Client disassembly and Research resource source inspection only.
 - No source code, Server packet, DB, event activation flag or parameter value was modified for these CollectionType date windows.
 - No committed Node test, Release build, Server restart or live R188607 Client verification was performed.
+
+
+## 10. Server-side date-gate and request-path cross-check
+
+The active R188607 Server paths were read back on the same working branch. This section distinguishes Client UI selection from Server-side request authorization; it does not change any handlers.
+
+### 10.1 CollectionGroup21 / CollectionType175 read
+
+- Dispatch: `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` intercepts raw2169 / inner2 / Group21 / flag0 for logged-in R188607 accounts and calls `AtelierCategoryGroup21R188607Handle.HandleProtocol` before the legacy logical switch.
+- Handler: `AgentServer/AgentServer.Packet/AtelierCategoryGroup21R188607Handle.cs` maps Group21 to CollectionType175.
+- DB query counts `COUNT(DISTINCT i.fdID)` from `essenitem_collectionrenewal_itemlist` joined with `tblavataruser`, filtered by user number, `fdType=175`, and `fdUse=1`.
+- It sends existing `PackedItemCollectionValueAck` (inner5, status0, count value) if the query succeeds. A DB failure withholds ACK.
+- The handler has no read of Schedule_Start/End, ClientScheduleOpen_Test, event activation flags, or any date/time comparison.
+
+### 10.2 My Atelier Group23 / CollectionType187 read
+
+- Dispatch: `ClientConnection.cs` intercepts raw2169 / inner2 / Group23 / flag0 for logged-in R188607 accounts and calls `MyAtelierGroup23R188607Handle.HandleProtocol` before legacy fallback.
+- Handler: `AgentServer/AgentServer.Packet/MyAtelierGroup23R188607Handle.cs` maps Group23 to CollectionType187 (not fdType23).
+- DB query counts distinct `fdID` from the same item-list table, filtered by user number, `fdType=187`, `fdUse=1`.
+- It returns inner5 status0/count on success; DB failure withholds ACK.
+- No Schedule_Start/End or event activation/date gate exists in this handler.
+
+### 10.3 My Atelier individual reward request
+
+- Dispatch: `ClientConnection.cs` intercepts raw2169 / inner6 through `ItemCollectionR188607Handle` before the legacy fallback.
+- `AgentServer/AgentServer.Packet/ItemCollectionR188607Handle.cs` is explicitly capture-only. It validates/logs the command shape, returns handled, but performs no DB write and sends no ACK because the expected Client response is the separate inner7 EVENT_REWARD_ACK contract and the active reward transaction/data source is not proven.
+- Therefore no Server-side date enforcement or authorization conclusion can be drawn for individual reward claims; the Server path is not implemented yet.
+
+### 10.4 Security / authority conclusion
+
+- The proven strict Start/End gate is a Client-side tab-selection/UI gate. Its blocked path returns without selecting the tab and routes DisMent through the Client message manager.
+- The currently implemented Group21/Group23 read handlers do not duplicate that date gate. A manually injected matching read request would still reach the count query for a valid logged-in R188607 connection; this only returns an owned-ID count and is not proof that item collection details or rewards are accessible.
+- The individual reward claim path is capture-only and does not grant rewards. No implemented claim path was found in this audit to assess for server-side enforcement.
+- Do not copy the Client resource dates directly into raw381 or a Server DB date setting. Before implementing authoritative Server gating, establish the intended source/ownership of schedule configuration and prove the Server behavior expected at exact start/end; the current Client resource file alone is not a Server-owned configuration contract.
+
+### 10.5 Exact source evidence
+
+- Main repo branch: `work/r187237-room-inner-opcode-compat` (re-fetch branch HEAD when resuming).
+- `ClientConnection.cs` blob at inspection: `c8eeb900b4e4a663d8b8d68f35564376fa188f60`.
+- `AtelierCategoryGroup21R188607Handle.cs`: `af425191ab522c1ac5748d5b38faff974915ecb6`.
+- `MyAtelierGroup23R188607Handle.cs`: `282b2617bc79d95c17c0c84ad93e56c379be02ad`.
+- `ItemCollectionR188607Handle.cs`: `ce76aa441880b0cc595cb191f2918334fe5384ee`.
+
+No DB data, Server code, resource schedule value or Client config was changed in this parameter investigation.
