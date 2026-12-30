@@ -9,18 +9,15 @@ namespace AgentServer.Packet.Send
 	{
 
 		/// <summary>
-		/// R188607 success body. Client parser 0x14079D9D0 requires result=0,
-		/// then 2/1/1 status bytes, followed by the 0x140762200 schedule structure.
-		/// Empty ancillary lists are intentional; the two timestamps are consumed
-		/// directly into the ScheduleInfo manager's +0x9708/+0x9710 fields.
+		/// R188607 raw381 body. The dispatcher calls parser 0x140762200 directly;
+		/// there is no result/status preamble. It reads two Int32 header fields,
+		/// an Int32 row count, then the two Int64 ScheduleInfo bounds.
+		/// Empty ancillary lists are intentional; the timestamps populate manager
+		/// offsets +0x9708/+0x9710 consumed by the Atelier ScheduleInfo renderer.
 		/// </summary>
 		public CompetitionEvent_NextGameInfo(byte last, DateTime scheduleStart, DateTime scheduleEnd)
 		{
 			ns.WriteOP(Opcodes.eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK);
-			ns.Write(0);                 // result: success
-			ns.Write((short)0);          // reserved/status
-			ns.Write((byte)0);           // reserved/status
-			ns.Write((byte)0);           // reserved/status
 			ns.Write(0);                 // schedule header field 1
 			ns.Write(0);                 // schedule header field 2
 			ns.Write(0);                 // schedule record count
