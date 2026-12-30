@@ -1699,3 +1699,11 @@ Critical boundary: transaction COMMIT/ROLLBACK status was not included in the us
 - Next decisive evidence: full deployed `usp_competitionEvent_partyJoin` and `usp_competitionEvent_partyJoin_AfterProcess` bodies, reward-group table metadata/indexes, and exact rows mapping 132340/132338/132379 to reward type/count. Then choose an EventType34-only idempotent configuration.
 - Do not conflate these first-join rewards with JoinRatioReward, pointReward, match-end rewards or ItemPoint potions. Do not guess IDs or add direct C# inventory grants.
 - No C#/DB reward changes, SQL execution, build, AgentServer startup or live Client reward test has occurred in this checkpoint.
+
+### G01 Atelier — first PartyJoin reward frontier (2026-12-31)
+
+- Confirmed detail rows: RewardGroupID 11961 contains ItemNums 132340, 132338, 132379, each reward type 100 and count 1.
+- User reports no matching `EssenRewardGroup` header row. Current Atelier config remains EventType34/PartyType148, `fdRewardGroupID=0`; `useCompetitionEvent=34`; no matching JoinRatioReward rows were returned.
+- Do not point Party148 at group 11961 yet. Need the deployed `usp_giveReward` body and exact header check first; group header settings must not be guessed.
+- Diagnostic: `database/diagnostics/G01_Atelier_RewardGroup11961_Header_And_GiveReward_ReadOnly.sql`.
+- Next concrete action: inspect `SHOW CREATE PROCEDURE usp_giveReward`, then decide whether group 11961 can be safely repaired/reused or whether equivalent valid group configuration exists.
