@@ -6749,3 +6749,30 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 
 ### Verification
 - GitHub source read only. No production source, DB, runtime configuration, build, service restart, or live Client test was changed/performed.
+
+
+## 2026-12-31 — G01 R188607 Season Channel Schedule ACK wire-order correction
+
+### Client parser evidence
+- Recovered the exact supplied R188607 Client executable from Library: 50,590,720 bytes, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Main dispatcher raw2117 case at VA `0x1406E51D3` calls parser `0x1407B3180`.
+- Parser reads Int32 count; for each row, three strings in order then Int32 ID. It constructs 0x68-byte rows with string fields at offsets 0x00/0x20/0x40 and ID at 0x60.
+- Each Client string is read by `0x1406BC330`: UInt16 byte length followed by exactly that many bytes.
+- Server `PacketWriter.WriteAnsiFixed_intSize` writes a 2-byte length plus TRAnsi bytes, so no string-prefix width change was required.
+
+### Defect and fix
+- Before correction the server serializer emitted ID first, then Start/End/RoomKinds. This does not match the R188607 parser and shifts parsing from the first field onward.
+- Added profile-specific serializer overload. R188607 now sends Start, End, RoomKinds, ID. Existing one-argument constructor defaults to the pre-existing legacy field order.
+- Added `SendSeasonChannelSchedule` profile helper in `CompetitionEventHandle.cs` and routed all six known send sites through it. Non-R188607 profiles retain their prior layout.
+- No opcode, DB data, activation value, schedule formatting, or RoomKind list was changed.
+
+### Test / status
+- Added `tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js`.
+- Re-fetched the changed serializer, handler, PacketWriter, opcode map and test from GitHub. In-memory source assertions: 16/16 passed.
+- Committed Node test was not run locally. No Release build, DB write, restart, live capture, or R188607 Client test occurred.
+- Atelier GUI contains `ScheduleInfo` with default `00:00 ~ 00:00`; the raw2117 parser's row vector is handed to an event-listener callback. Direct final setter-to-control correlation remains pending, so classify the schedule ACK as a strong cause candidate, not yet a live display fix.
+
+Detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md`.
+
+### Next action
+Perform Release build and controlled R188607 test; capture raw2117 and decode Start|End|RoomKinds|Id. Verify the visible ScheduleInfo control. If the packet parses but the control is still static, trace the callback-to-control setter. Independently verify the current `competitionEventUsingRoomKind` DB list includes RoomKinds392–400/402; this patch does not modify DB configuration.
