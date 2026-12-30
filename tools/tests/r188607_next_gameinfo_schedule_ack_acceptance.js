@@ -11,6 +11,7 @@ function ok(value, message) {
 
 const packet = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_NextGameInfo.cs');
 const login = read('AgentServer/AgentServer.Holders/LoginTrafficManager.cs');
+const actor = read('AgentServer/AgentServer.Holders/LoginTrafficActor.cs');
 const utility = read('AgentServer/LocalCommons.Utilities/Utility.cs');
 const opcodes = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 
@@ -44,31 +45,53 @@ for (const field of expectedFields) {
 }
 ok(success.includes('ns.WriteOP(Opcodes.eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK);'),
    'R188607 success body uses NEXT_GAMEINFO_ACK logical opcode');
-ok(legacyCtorStart >= 0 && packet.slice(legacyCtorStart).includes('ns.Write(1);') &&
+ok(packet.slice(legacyCtorStart).includes('ns.Write(1);') &&
    packet.slice(legacyCtorStart).includes('Utility.ConvertToTimestamp(DateTime.Today)'),
    'legacy one-argument packet body remains untouched');
 ok(utility.includes('DateTimeKind.Utc).ToLocalTime()') &&
    utility.includes('(GameDate.ToGregorian(value) - Time).TotalMilliseconds'),
    'timestamp helper uses local epoch milliseconds with Gregorian-normalized input');
 
-const pushAt = login.indexOf('Client.SendAsync(new CompetitionEvent_NextGameInfo(last, scheduleStart, scheduleEnd));');
-const guardAt = login.lastIndexOf('if (traceR188607Type47)', pushAt);
-ok(pushAt >= 0 && guardAt >= 0,
-   'NextGameInfo ACK is pushed only inside the R188607 profile guard');
-ok(login.includes('DateTime scheduleStart = scheduleNow.Date.AddHours(4);') &&
-   login.includes('scheduleStart.AddMinutes(59).AddSeconds(59).AddMilliseconds(999);'),
-   'daily schedule bounds encode 04:00 through 04:59:59.999');
-ok(login.includes('if (scheduleNow >= scheduleEnd)') &&
-   login.includes('scheduleStart = scheduleStart.AddDays(1);') &&
-   login.includes('scheduleEnd = scheduleEnd.AddDays(1);'),
-   'logins after today's window are assigned the next day's window');
-ok(login.indexOf('CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client, last);') < pushAt,
-   'NextGameInfo is sent after party/event login state');
-ok(login.includes('"R188607_NEXT_GAMEINFO userNum={UserNum} start={Start:yyyy-MM-dd HH:mm:ss.fff} end={End:yyyy-MM-dd HH:mm:ss.fff} ack=raw381"'),
-   'login emits a timestamped R188607 ACK diagnostic');
+const senderStart = login.indexOf('public static void SendR188607ScheduleInfo');
+const senderEnd = login.indexOf('public static void Logout', senderStart);
+const sender = login.slice(senderStart, senderEnd);
+ok(sender.includes('Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase'),
+   'schedule sender enforces the R188607 profile');
+ok(sender.includes('scheduleNow.Hour == 4 && scheduleNow.Minute == 59'),
+   'closing period is selected only during 04:59');
+ok(sender.includes('scheduleNow.Date.AddHours(4).AddMinutes(59)') &&
+   sender.includes('scheduleNow.Date.AddHours(5)'),
+   'closing schedule is exactly 04:59 through 05:00');
+ok(sender.includes('scheduleStart.AddMinutes(59).AddSeconds(59).AddMilliseconds(999)'),
+   'normal daily schedule is 04:00 through 04:59:59.999');
+ok(sender.includes('if (scheduleNow >= scheduleEnd)') &&
+   sender.includes('scheduleStart = scheduleStart.AddDays(1);'),
+   'normal schedule rolls to tomorrow after the active window');
+ok(login.includes('SendR188607ScheduleInfo(Client, last);'),
+   'login path uses the shared profile-guarded schedule sender');
+
+const initStart = login.indexOf('public static void Init()');
+const initEnd = login.indexOf('public static bool canAcceptLogin()', initStart);
+const init = login.slice(initStart, initEnd);
+ok(init.includes('new R188607ScheduleInfoActor()') &&
+   init.includes('x.WithIntervalInSeconds(1).RepeatForever()'),
+   'closing-window actor is started independently of the optional login queue');
+
+ok(actor.includes('class R188607ScheduleInfoActor') &&
+   actor.includes('now.Hour != 4 || now.Minute != 59') &&
+   actor.includes('_lastClosingBroadcastDate.Date == now.Date'),
+   'actor broadcasts at most once per day during 04:59');
+ok(actor.includes('account.isLogin') &&
+   actor.includes('connection.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase'),
+   'closing-window broadcast targets logged-in R188607 accounts only');
+ok(actor.includes('LoginTrafficManager.SendR188607ScheduleInfo(connection, 1);'),
+   'closing-window actor reuses the same schedule packet sender');
+
+ok(login.includes('"R188607_NEXT_GAMEINFO userNum={UserNum} segment={Segment}'),
+   'sender diagnostic identifies Daily versus Closing segment');
 ok(opcodes.includes('new Entry("eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK", 381, 546)'),
    'raw381 / logical546 mapping remains unchanged');
 
-console.log('PASS: ' + checks.length + ' R188607 NextGameInfo ACK assertions.');
+console.log('PASS: ' + checks.length + ' R188607 NextGameInfo schedule assertions.');
 for (const check of checks) console.log(' - ' + check);
 console.log('INFO: source-level assertions only; run/build/live Client checks remain separate.');
