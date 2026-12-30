@@ -36,7 +36,8 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 - New SQL: `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql`.
 - It inserts one EventType34/PartyType148 Essen definition and one matching GameData candidate; fdGroup=0 personal mode, fdRewardGroupID=0 (no fabricated join rewards), member-count EXP limit=0.
 - No PartyType149, SubParty, reward group, team aggregate or RoomKind data is seeded.
-- The seed leaves the transaction open for review; operator must inspect postflight and COMMIT only if values are exact, otherwise ROLLBACK. Guarded rollback file is adjacent.
+- The seed additionally preflights/postflights the independent EssenCompetitionEvent_JoinRatioReward cursor used by PartyJoin AfterProcess. EventType34 + PartyType148 must return zero rows before COMMIT; main fdRewardGroupID=0 alone does not close this reward path.
+- The seed leaves the transaction open for review; operator must inspect all postflight rows, confirm the ratio-reward result is empty, and COMMIT only if values are exact. Otherwise ROLLBACK. Guarded rollback file is adjacent.
 - User's current DB still lacks EventType34 definitions/membership, so raw1150 must fail closed without consuming ItemNum132400 until this seed is reviewed/applied and PartyJoin creates the membership.
 
 ### Verification boundary
@@ -45,7 +46,7 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 - No Release build, DB DML, AgentServer startup, raw capture or live Client test has been run. Do not call the feature client-verified.
 
 ### Next tasks (in this order)
-1. Have the operator review/run the minimal 34/148 seed and return the postflight rows.
+1. Have the operator review/run the minimal 34/148 seed and return all postflight rows, especially the EventType34/PartyType148 JoinRatioReward result (must be empty).
 2. Verify generic PartyJoin creates exactly one PartyType148 membership with SubPartyType 0; verify PartyUserInfo returns EventType34 and points=0.
 3. Test raw1150 using the already-owned ItemNum132400: inventory count -1, fdPoint +10000, fdAccPoint +10000, and raw1303 status4 queued only after commit.
 4. Obtain actual RoomKind392–402 and PlayerCount392–402 rows before enabling empty-room creation.
