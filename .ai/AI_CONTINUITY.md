@@ -1838,3 +1838,26 @@ Fresh active-branch source inspection:
 - NormalRoom consumes RoomKindInfo GameMode/Channel/PlayMode and PlayerCount Min/Max. Missing MapInfo is not rejected by setMapNum but remains a goal-time null-dereference risk.
 
 Current blocker unchanged: no target essenroomkindid rows, PlayerCount rows or Atelier tblMapInfo rows. Secondary candidate tables provide no target rows. No values can be copied or inferred; do not prepare DML/migration. Keep QuickJoin empty-room creation and normal MAKE_ROOM fail-closed. Focused report: reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md.
+
+
+## 2026-12-31 — Atelier Room Entry Guard / Map Support source review
+
+New active-branch diagnostic committed: database/diagnostics/G01_Atelier_Entry_Guards_And_Map_Support_ReadOnly.sql (18 SELECT-only result sets). It checks additional RoomKind guards and per-MapNum support tables not included in the previous secondary RoomKind query.
+
+New reports:
+- reports/R188607/G01_Atelier_RoomEntryCondition_Parameters_2026-12-31.md — exact Client Join_2 running-distance condition tuple and ownership boundary.
+- reports/R188607/G01_Atelier_Entry_Guards_And_Map_Support_Source_2026-12-31.md — Server callsite and Client resource cross-check.
+
+Server evidence:
+- NormalRoom.EnterRoomCheck in active RoomServer source checks session/password, running game, competition team capacity, room capacity, kick cooldown, GM/admin presence, Assault AttackPoint, duplicate accounts and GuildMatch conditions. It does not read running distance or the schema candidates EssenRoomKindEntryCondition / EssenRoomKindLevelLimit / EssenRoomKindNotUseCharacter.
+- RoomHolder loads RoomKindInfo from usp_getRoomKindID and enabled PlayerCount separately. MapHolder loads MapInfo from usp_getMapInfo; RoomServer also loads EssenMapNumByRoomKind and EssenRunlympicMap. No inspected loader uses EssenMapEvent or EssenMapBoardInfo as an alternative RoomKindInfo source.
+- Missing Atelier tblMapInfo remains a separate goal-time risk because NormalRoom.GoalIn dereferences MapInfo after TryGetValue without checking success.
+
+Client Research main resources checked:
+- atelier_roomentryinfo.txt blob d39c934612dd45ac2c8918f40706b5a4f50ffdfa has only Join_2,1,0,0. Comments define kind1=running-distance limit, mode0=threshold or higher, and say the script checks Client-side only. Unit/sentinel meaning of raw zero is unknown. It maps adjacent to RoomKind393/Map5315 through atelier_roominfo.txt.
+- essenroomkindnotusecharacter.txt blob 2e12df79b235790578baf39546b6aba2eeb3a181 has no Atelier RoomKinds392–400/402.
+- essenmapnotusecharacter.txt blob 72aeee6429ee2733da7eea7399d14091bf65d0b6, essenmapstartitem.txt blob 7ab7fdf660f847bb063961958d18e6511e794958 and collectionrenewal/essenmap_collectionrenewal_settinginfo.txt blob d738c352ff9d608e8c78319366bf7e80ff3cfb53 have no target Atelier maps.
+- essenteamleagueroomkindreward.txt blob 8a1fa12ee092ebc73b86aa5e2942aeeaa28624b4 lists RoomKinds246–275 only. guild/roomkind.data blob 449e88cbe3a82442a2ee87d0c806604b2ddf4fc1 lists guild-related values 136–142 and 268/296/297, not Atelier.
+- essenassistitemroomkind.txt blob 12180868f8526d35bcaafa7bb0bd4888a303f58b includes 392–400, 401 and 402, but this is only a Client assist-item eligibility list. It is not a Server GameMode/Channel/PlayMode/PlayerCount source; do not add 401 to Atelier.
+
+Current next operator action: run database/diagnostics/G01_Atelier_Entry_Guards_And_Map_Support_ReadOnly.sql in Navicat and return all 18 result sets. No DB mutation, production code change, build, startup or live Client test occurred. The immediate RoomKindInfo/PlayerCount/MapInfo gaps remain unresolved; do not prepare DML.
