@@ -6924,3 +6924,51 @@ It records proven Daily bounds 04:00:00.000–04:59:59.999 and Closing bounds 04
 - Current-HEAD GitHub source readback assertions for raw381 work now pass **43/43**, including opcode/byte writer widths, Int32/Int64 widths, TRAnsi UInt16 prefix, little-endian PacketWriter and 43-byte internal payload calculation. This is not local Node execution, build, or live Client verification.
 - Next: trace native loader / method dispatch for CTREventChannelCollection and how TabData Schedule_Start/End controls DisableImg or panel behavior. Keep separate from raw381 QWORD manager state.
 
+
+
+## LATEST AUTHORITATIVE G01 UPDATE — Atelier Collection tab date gate traced (2026-12-31)
+
+### Scope and resources
+- Still G01 only. Client binary trgame_unpacked(1).exe, 50,590,720 bytes, SHA256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4, ImageBase 0x140000000.
+- Research repo main HEAD b3d8e191e06aadc5932c1b74cd3066180571bceb.
+- CollectionType175: script/eventchannel/winter2025/atelier_collection_category.data, blob b4175e65528d38bb091671dc4defe2776e642a3e, Start 2025-12-09 00:00:00, End 2027-06-11 05:00:00, CollectionGroup21.
+- CollectionType187: script/eventchannel/winter2025/atelier_myateliercollectiondata.data, blob 38c3aac03da4566b097f218723e800dfdb4e3031, Start 2023-06-01 00:00:00, End 2027-09-13 06:00:00, CollectionGroup23, GetRewardIndividual=true.
+- These are per-panel Client resource dates, not raw381 Daily/Closing values and not manager +0x9708/+0x9710.
+
+### Native parser and TabData row layout
+- Correct string VAs (earlier §8 addresses were file offsets treated as RVAs, and were low by 0xC00): ClientScheduleOpen_Test 0x141CE49C8; CTREventChannelCollection 0x141CE4A28; CTREventChannelCollection_MultiUI 0x141CE4A70; DisMent 0x141CE4A98; Schedule_End 0x141CE4AE8; Schedule_Start 0x141CE4AF8; DisableImg 0x141CE4B08; TabBtnName 0x141CE4B18.
+- Main row parser 0x140201050; collection vtable 0x141CD9F70 slot +0xF8. MultiUI parser 0x1402019A0 at slot +0x100.
+- TabData fields: Index +0x28, TabBtnName +0x30, DisableImg +0x50, Start QWORD +0x70, End QWORD +0x78, CollectionType +0x80, DisMent +0x88.
+- Schedule_Start parser lookup 0x140201560 -> date helper 0x14012BC20 at 0x14020158B -> store +0x70. Schedule_End lookup 0x1402015D5 -> helper at 0x140201600 -> store +0x78.
+
+### Date conversion and clock domain
+- 0x14012BC20 calls 0x141939F00 with Client global timezone offset 0x1428E36B4.
+- 0x141939F00 uses SystemTimeToFileTime, subtracts FILETIME epoch global 0x1428E36D8, converts ticks to milliseconds and subtracts timezone offset.
+- Initial Client binary value at 0x1428E36B4 is 25,200,000 ms = UTC+07:00. A runtime override was not observed; do not assume deployed configuration cannot change it.
+- Current Client timestamp comes from 0x140ECD820. Parsed resource timestamps and current time are compared in this adjusted millisecond domain.
+
+### Strict date gate and override
+- Tab selection/date gate 0x1401FF210 (collection vtable +0xC0) finds the row by Index in object map +0x2720, reads Client time, then reads ClientScheduleOpen_Test through setting helper 0x14007F050 with fallback argument zero.
+- Ordinary allowed condition is strict: now > Start AND now < End. Equality at either endpoint is outside range.
+- When in range or override nonzero, invokes refresh vtable +0xD8 (0x1401FFB30), updates selected Index +0x2740, state +0x2744 and CollectionType +0x2748.
+- When out of range and override zero, passes DisMent to message helper 0x1400CA740 and returns without selecting tab. No Event Channel packet send was identified on this blocked selection path; this is not proof of universal Server-side authorization.
+- ClientScheduleOpen_Test is an actual setting key; nonzero bypasses the date restriction. Its deployed runtime value remains unknown.
+
+### Independent UI consumers
+- TabBtnName: resolve by name through 0x1416D6C70; compare row Index to current selection; helper 0x1416D4610 sets selected byte flag +0x1FF and may call related-control transition slot +0x168.
+- DisableImg: refresh method 0x1401FFB30 calculates Boolean true when out of date range and override zero; resolves row +0x50 name through 0x1416D6C70; invokes the resolved control's virtual slot +0x08.
+- RTTI/vtable cross-check: CGUIControl 0x141F60B78, CGUIImageCtrl 0x141F62230, CGUIButton 0x141F60410, and CGUIImageButton 0x141F61F88 share slot +0x08 target 0x140E6B520.
+- 0x140E6B520 toggles GUI control flags bit 0x02 at object +0x18 according to the Boolean, unless flag bit 0x100 is set; on update it also clears bit 0x04. Exact visual meaning of bit 0x02 is not identified; do not label it as hide/disable without renderer proof.
+- DisMent is passed only by out-of-range selection path to 0x1400CA740 -> message manager 0x14136D640 -> formatter 0x140029EA0 -> forwarder 0x14136D6B0. Final presentation surface is not traced; supplied DisMent values are empty.
+
+### Separation from raw381
+- Collection date parser writes TabData row +0x70/+0x78. raw381 writes Client singleton ScheduleInfo manager +0x9708/+0x9710. Do not merge these schedule sources or reuse their DB settings.
+
+### Remaining proof boundary and next actions
+1. Identify visual meaning of GUI flag bit0x02 from a concrete renderer/paint/interaction path.
+2. Trace DisMent through 0x14136D6B0 to final UI only if needed for G01.
+3. Determine deployed ClientScheduleOpen_Test value from actual Client configuration; the Research XML assets do not show it.
+4. Inspect Server-side date enforcement/claims separately; native UI gate is not security authorization.
+5. Live test CollectionType175 and 187 immediately before Start, exactly at Start, inside, exactly at End and immediately after End. No live test has occurred.
+
+Detailed report: reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md.
