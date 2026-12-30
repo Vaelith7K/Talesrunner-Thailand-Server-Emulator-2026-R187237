@@ -45,8 +45,24 @@ ORDER BY fdEventType, fdPartyType;
 -- Any returned row can grant an item/point reward at PartyJoin; ROLLBACK.
 SELECT fdCompetitionType, fdPartyType, fdDiffPercent, fdRewardGroupID
 FROM EssenCompetitionEvent_JoinRatioReward
-WHERE fdCompetitionType = 34 AND fdPartyType = 148
-ORDER BY fdDiffPercent, fdRewardGroupID;
+WHERE fdCompetitionType = 34 AND fdPartyType IN (148,149)
+ORDER BY fdPartyType, fdDiffPercent, fdRewardGroupID;
+
+-- No SubParty rows are part of this personal Atelier contract. Both tables
+-- must be empty for main PartyTypes148/149 before and after the seed.
+SELECT *
+FROM EssenCompetitionEventSubParty
+WHERE fdMainPartyType IN (148,149)
+ORDER BY fdMainPartyType, fdSubPartyType;
+
+SELECT *
+FROM GameDataCompetitionEventSubParty
+WHERE fdSubPartyType IN (
+    SELECT fdSubPartyType
+    FROM EssenCompetitionEventSubParty
+    WHERE fdMainPartyType IN (148,149)
+)
+ORDER BY fdSubPartyType;
 
 -- The user membership table has no EventType column. If any PartyType148 rows
 -- predate this Essen definition, adding 34/148 would reclassify them as Atelier.
@@ -98,6 +114,15 @@ SELECT fdMainPartyType, fdSubPartyType, fdName, fdRewardGroupID
 FROM EssenCompetitionEventSubParty
 WHERE fdMainPartyType IN (148,149)
 ORDER BY fdMainPartyType, fdSubPartyType;
+
+SELECT *
+FROM GameDataCompetitionEventSubParty
+WHERE fdSubPartyType IN (
+    SELECT fdSubPartyType
+    FROM EssenCompetitionEventSubParty
+    WHERE fdMainPartyType IN (148,149)
+)
+ORDER BY fdSubPartyType;
 
 SELECT COUNT(*) AS existingParty148MembershipRows
 FROM UserCompetitionEventPartyInfo
