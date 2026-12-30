@@ -1381,3 +1381,19 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - [ ] Restart AgentServer and RoomServer after insert so both startup caches reload, then test empty-room QuickJoin creation/entry only.
 - [ ] Keep race start/finish/GoalIn blocked: all seven Atelier tblMapInfo rows remain missing. Do not infer PlayerCount from MapOption; no Atelier PlayerCount or crosswalk rows have been proven.
 - Evidence: `reports/R188607/G01_Atelier_Historical_EventChannel_RoomKind_Map_Comparison_2026-12-31.md` and `reports/R188607/G01_Atelier_Server_RoomProvisioning_Parameters_2026-12-31.md`. No DB write was executed by this work session.
+
+
+## G01 Atelier — PlayerCount test applied; runtime verification pending (2026-12-31)
+
+- [x] User applied guarded PlayerCount test in Navicat: 10 rows inserted, 10 rollback ledger rows.
+- [x] DB readback confirms RoomKinds392–400/402 all fdMin=1, fdMax=8, fdUse=1.
+- [x] RoomKindInfo test rows392–400/402 also already exist and read back as GameMode54/Channel61/PlayMode3.
+- [ ] Restart AgentServer and RoomServer so both startup caches reload.
+- [ ] Verify PlayerCount ACK raw481/logical1624 includes all ten Atelier RoomKinds.
+- [ ] Reopen Atelier and confirm Join_1..Join_10 cards become enabled (not grey/Preparing).
+- [ ] Test Join_1 only: AgentServer QuickJoin creation, RoomServer create/enter, Client enters room.
+- [ ] If cards remain disabled, capture the PlayerCount request/ACK and AgentServer logs; do not infer the cause from DB alone.
+- [ ] Keep both rollback ledgers until accepted or rolled back.
+- [ ] Do not Ready/start/GoalIn: tblMapInfo rows for maps5314,5315,80301,80302,5316,5317,5318 are still absent; GoalIn path is unsafe.
+- [ ] Diagnose remaining missing Event GUI panels separately through EventChannelRenewal request logs; no guessed ACKs.
+- Candidate PlayerCount 1/8/1 is reversible test configuration, not proven Atelier production truth.
