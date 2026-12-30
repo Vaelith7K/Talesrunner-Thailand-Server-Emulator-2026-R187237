@@ -188,3 +188,10 @@ The R188607 RX/TX map closes the opcode routing pair: raw220 → logical1706 Par
 The current PartyJoin ACK serializer (logical401 → wire1661) writes result:int32, and on success PartyType:int16, SubPartyType:int16, rewardCount:int32 and reward tuples (five int32 fields each: type, id, count, int.MaxValue, 0). The active handler then sends a separate PartyUserInfo ACK and room/schedule packets. Detailed exact mapping files, blobs and current handler SHA are in G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md §8.
 
 Do not change the Server to read or use the WORD until Atelier caller ownership/meaning is proven. No production source or DB modification, build or live test in this increment.
+
+
+## Eighth follow-up — safe request-body observation added (2026-12-30)
+
+Committed e70059f38a3273624931dd922da4494a5ffdd649 changes only AgentServer/AgentServer.Packet/CompetitionEventHandle.cs. Within Handle_PartyJoin, R188607 now logs PacketReader offset, remaining bytes, up to 16 body bytes as hex, and the first little-endian WORD when available. The diagnostic reads Buffer directly and does not advance PacketReader, consume fields, alter the PartyJoin procedure arguments or mutate state. Other profiles do not enter the block. The WORD remains an opaque value.
+
+No build/test claim: the commit has no GitHub status checks or push workflow run; no dotnet SDK was available in the local environment and github.com could not be resolved for a clone. Static source inspection only. Await next R188607 client capture to establish whether the offset starts at body and what value arrives. Keep production semantics unchanged until the Atelier callback is linked.
