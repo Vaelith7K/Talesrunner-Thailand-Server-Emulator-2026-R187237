@@ -66,10 +66,13 @@ const ackIndex = itemPoint.indexOf('client.SendAsyncRaw(');
 ok(transactionMethodIndex >= 0 && commitIndex > transactionMethodIndex &&
    awardCallIndex >= 0 && ackIndex > awardCallIndex,
    'raw1303 is queued only after the transaction helper committed and returned success');
-ok(itemPoint.includes('rawOpcode != PointAddUseItemRequest') &&
-   itemPoint.includes('raw 1739') === false &&
-   itemPoint.includes('raw 1224') === false &&
-   itemPoint.includes('ackSent=false persistenceChanged=false'),
+const captureOnlyStart = itemPoint.indexOf('if (rawOpcode != PointAddUseItemRequest)');
+const captureOnlyEnd = itemPoint.indexOf('// The decrypted outer frame', captureOnlyStart);
+const captureOnlyBlock = itemPoint.slice(captureOnlyStart, captureOnlyEnd);
+ok(captureOnlyStart >= 0 && captureOnlyEnd > captureOnlyStart &&
+   captureOnlyBlock.includes('Log.Warning(') &&
+   captureOnlyBlock.includes('ackSent=false persistenceChanged=false') &&
+   captureOnlyBlock.includes('return true;'),
    'other ItemPoint-related raw requests remain non-mutating/capture-only');
 ok(itemPointAck.includes('ns.Write((short)1303);') &&
    itemPointAck.includes('ns.Write(pointDelta);') &&
