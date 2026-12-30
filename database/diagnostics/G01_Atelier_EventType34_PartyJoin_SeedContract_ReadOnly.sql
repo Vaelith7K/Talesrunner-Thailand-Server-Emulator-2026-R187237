@@ -76,7 +76,14 @@ WHERE fdSubPartyType IN (
 )
 ORDER BY fdSubPartyType;
 
--- 7. PartyJoin AfterProcess has an independent JoinRatioReward cursor. These rows
+-- 7. UserCompetitionEventPartyInfo has no fdEventType column. Any old PartyType148
+-- row would become associated with EventType34 after adding the Essen definition.
+-- Expected before seed: ZERO rows; this query exposes only an aggregate count.
+SELECT COUNT(*) AS existingParty148MembershipRows
+FROM UserCompetitionEventPartyInfo
+WHERE fdPartyType = 148;
+
+-- 8. PartyJoin AfterProcess has an independent JoinRatioReward cursor. These rows
 -- can grant rewards even when fdRewardGroupID on the main Essen row is zero.
 -- For a personal EventType34/PartyType148 seed, expected output is ZERO rows.
 SELECT fdCompetitionType, fdPartyType, fdDiffPercent, fdRewardGroupID
@@ -84,7 +91,7 @@ FROM EssenCompetitionEvent_JoinRatioReward
 WHERE fdCompetitionType = 34 AND fdPartyType IN (148,149)
 ORDER BY fdPartyType, fdDiffPercent, fdRewardGroupID;
 
--- 8. Inspect every competition membership belonging to the user(s) who own
+-- 9. Inspect every competition membership belonging to the user(s) who own
 -- one of the four known ItemPoint Potions. LEFT JOIN preserves any orphan row.
 SELECT p.*,
        e.fdEventType AS ResolvedEventType
@@ -97,7 +104,7 @@ WHERE p.fdUserNum IN (
 )
 ORDER BY p.fdUserNum, p.fdPartyType;
 
--- 9. Exact signatures of the legacy Join and PartyUserInfo routines.
+-- 10. Exact signatures of the legacy Join and PartyUserInfo routines.
 SELECT SPECIFIC_NAME, ORDINAL_POSITION, PARAMETER_MODE,
        PARAMETER_NAME, DATA_TYPE, DTD_IDENTIFIER
 FROM information_schema.PARAMETERS
@@ -111,7 +118,7 @@ WHERE SPECIFIC_SCHEMA = DATABASE()
   )
 ORDER BY SPECIFIC_NAME, ORDINAL_POSITION;
 
--- 10. The active settings are included for a same-snapshot cross-check.
+-- 11. The active settings are included for a same-snapshot cross-check.
 SELECT fdKey, fdValue
 FROM tblServerSettingInfo
 WHERE fdKey IN ('useCompetitionEvent','competitionEventOn')
