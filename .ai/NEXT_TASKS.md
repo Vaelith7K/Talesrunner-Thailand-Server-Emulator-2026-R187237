@@ -1105,3 +1105,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - **Transaction durability is unconfirmed.** The seed leaves COMMIT commented. Ask operator whether they executed COMMIT or ROLLBACK. If COMMIT, verify rows from a fresh connection before runtime tests. If ROLLBACK, rerun guarded seed and inspect all result sets before COMMIT.
 - After durable commit: PartyJoin(EventType34) for controlled test user -> verify PartyUserInfo PartyType148/SubPartyType0 -> raw1150 ItemNum132400 -> verify inventory -1 and personal fdPoint/fdAccPoint +10,000 -> raw1303 status4.
 - Detailed user-result report: `reports/R188607/G01_Atelier_EventType34_Seed_Postflight_Results_2026-12-30.md`. No runtime/build/client validation is claimed.
+
+## G01 — EventType34 / PartyType148 seed commit verified (2026-12-30)
+
+- Supersedes the earlier transaction-unknown checkpoint: user returned Navicat Premium results `AutoCommit=1`, `InTransaction=0`, Essen lookup `34 / 148 / 2025 Atelier`, and GameData lookup `34 / 148` after committing.
+- Combined with the prior 12 seed result sets, the DB seed gate is closed for the current session. No second independent connection was explicitly confirmed.
+- **Next:** controlled test account → invoke Atelier PartyJoin once → inspect `UserCompetitionEventPartyInfo` for PartyType148 / SubPartyType0 and baseline personal fdPoint/fdAccPoint → only then test raw1150 with owned ItemNum132400 → verify inventory -1, both personal counters +10,000, and raw1303 status4.
+- Do not claim PartyJoin/ItemPoint runtime success yet. No direct DB connection, Server startup, Node execution, Release build, or Client test was performed by the assistant.
+- Detailed record: `reports/R188607/G01_Atelier_EventType34_Seed_Commit_Verification_2026-12-30.md`.
