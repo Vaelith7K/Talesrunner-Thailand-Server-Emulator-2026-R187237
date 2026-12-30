@@ -6564,3 +6564,24 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Added SELECT-only `database/diagnostics/G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql` to compare tblMapInfo rows for Summer control maps 5308/5309/80201/80202/5310/5311 against all seven Atelier map numbers.
 - Added focused report `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md` documenting exact user results, code callsites, confirmed blockers, and evidence boundaries.
 - Next: user runs the control-map comparison diagnostic. Then continue the proof search for authoritative target RoomKind GameMode/Channel/PlayMode and PlayerCount Min/Max/Use before any guarded migration. Keep empty-room creation fail-closed. No DB writes, production C# edits, Release build, or live Client test were performed.
+
+
+### 2026-12-31 — Atelier MapInfo control comparison and parameter provenance
+
+- User executed `G01_Atelier_MapInfo_Control_Map_Compare_ReadOnly.sql`. Six Summer control MapInfo rows exist: 5308, 5309, 5310, 5311, 80201, 80202. No rows exist for Atelier MapNums 5314, 5315, 80301, 80302, 5316, 5317, 5318.
+- Returned control MapInfo values:
+  - 5308/5309/5311: fdRuleType1, fdRewardType1, Goal20, PlayMode3, LimitLapTime20000, MapRuleType=/normal.
+  - 5310: fdRuleType45568, fdRewardType4, Goal20, PlayMode2, LimitLapTime20000, MapRuleType=/crowd_team_goal_more/assault_default_attr/royal_rumble/hit_and_death.
+  - 80201/80202: fdRuleType64, fdRewardType1, Goal20, PlayMode1, LimitLapTime105000, MapRuleType=/boss_hunt.
+  - All six: CanTimeAttack1, StartType1, rates10/10/1, Overhead1. fdKind blank; map name columns mojibake.
+- Research resource cross-check:
+  - Summer2025 roominfo blob a85cc7650c3b919fa222040544680dd09d0ddc05 shows Client fdRoomMode318–323 for RoomKinds381–386. User's live DB shows Server GameMode54 for those same rows; fdRoomMode is not Server GameMode.
+  - Atelier roominfo blob e4de55a02815115cf80631a8c03d3fd855dd3290 provides fdRoomMode392–402 but cannot be copied to Server GameMode.
+  - MapOption blob a21bcd5dc3ba424eda1fa9fac06cc0441c7214dc has fdNum392→Map5313 and fdNum393→Map98035; Atelier RoomKind392/393 instead map to5314/5315. fdNum is not a RoomKind FK.
+  - Summer MapOption Map5308 Min/Max=8/8 differs from Server PlayerCount RoomKind381 Min/Max=4/8. MapOption values are not blindly portable to PlayerCount.
+  - Client gamemoderule blob cb38cb09aa3a1a34ef2353a5c8ff0e15694f27e6: Map80301/80302→RuleNum117 and Map5317→RuleNum118. This has no proven equivalence to Server tblMapInfo fdRuleType/fdMapRuleType.
+- No Atelier MapInfo row is available, and control rows show multiple distinct Server map profiles. No safe copy candidate exists.
+- Created separate parameter report `reports/R188607/G01_Atelier_MapInfo_MapOption_Parameters_2026-12-31.md`.
+- Updated runtime report `reports/R188607/G01_Atelier_MapInfo_Runtime_Gap_2026-12-31.md` with exact controls and provenance.
+- Added read-only `database/diagnostics/G01_Atelier_MapOption_RoomKind_Routine_FK_ReadOnly.sql` to inspect routines, foreign keys, triggers and table DDL for any explicit MapOption↔RoomKind/PlayerCount relation. Routine metadata access caveat is documented.
+- Updated active queue and continuity frontier. Next: user returns this new diagnostic's result sets; then determine whether MapOption has any explicit Server-side mapping. No DB writes, production source edits, Release build or live Client test occurred.
