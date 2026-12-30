@@ -51,7 +51,7 @@ namespace AgentServer.Holders
 			// ScheduleInfo updates must not depend on the optional login-queue feature.
 			IActorRef scheduleInfoActor = ServerStatus.MainActorSystem.ActorOf(
 				Props.Create(() => new R188607ScheduleInfoActor()), "R188607ScheduleInfo");
-			ServerStatus.QuartzActor.Tell(new CreateJob(scheduleInfoActor, "", TriggerBuilder.Create().WithSimpleSchedule(delegate(SimpleScheduleBuilder x)
+			ServerStatus.QuartzActor.Tell(new CreateJob(scheduleInfoActor, "R188607ScheduleInfoDailyClose", TriggerBuilder.Create().WithSimpleSchedule(delegate(SimpleScheduleBuilder x)
 			{
 				x.WithIntervalInSeconds(1).RepeatForever();
 			}).Build()));
