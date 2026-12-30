@@ -309,6 +309,7 @@
     <Compile Include="AgentServer.Packet.Send\CompetitionEvent_PartyJoinOK.cs" />
     <Compile Include="AgentServer.Packet.Send\CompetitionEvent_PartyUserInfo.cs" />
     <Compile Include="AgentServer.Packet.Send\CompetitionEvent_PointReward.cs" />
+    <Compile Include="AgentServer.Packet.Send\CompetitionEventItemPointR188607Ack.cs" />
     <Compile Include="AgentServer.Packet.Send\CompetitionEvent_RoomKindPlaye.cs" />
     <Compile Include="AgentServer.Packet.Send\CompetitionEvent_TodayGameInfo.cs" />
     <Compile Include="AgentServer.Packet.Send\NewSeasonPass_UserInfoAck.cs" />
