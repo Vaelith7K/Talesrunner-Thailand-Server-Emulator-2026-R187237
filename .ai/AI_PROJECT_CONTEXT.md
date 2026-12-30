@@ -2629,3 +2629,12 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Exact equality with raw1150 request ItemNum remains unproven; do not yet use field2 as a deletion key without validation.
 - raw1258 still lands on the examined receive dispatch default/log path `0x1406E59D7`; no dedicated parser body discovered.
 - Next: keep status0/status4 reason unresolved; get live read-only DB routine/trigger output and prove raw1150 consumption path before implementing atomic item consume + personal-score update.
+
+## G01 server-first implementation direction — 2026-12-30
+
+- User has explicitly paused further Client reverse work on raw220 TypeSelect/TeamSelect callbacks. Do not resume vtable/disassembly searches as the next task.
+- Active implementation is Server/DB: R188607 Atelier QuickJoin map fallback for known existing rooms and raw1150 personal ItemPoint transaction. Details and commits are in `reports/R188607/G01_Atelier_Server_ItemPoint_Transaction_and_RoomKind_Implementation_2026-12-30.md`.
+- raw1150 transaction is R188607-only and requires one EventType34 PartyType148 membership; it locks inventory/membership, decrements exactly one ItemPoint Potion, calls transaction-neutral personal AddPoint on the same transaction, verifies both counter deltas, commits, then sends raw1303 status4. Missing DB membership means no item debit and no success ACK.
+- The proposed EventType34 seed inserts only PartyType148 in Essen + GameData, fdGroup=0 personal mode and rewardGroupID=0. It is a reviewed/manual SQL migration, not yet executed. No PartyType149, SubParty, fabricated reward or team aggregate.
+- RoomKinds392–400 and402 have resource-backed MapNum filters for existing-room QuickJoin. Empty-room creation remains blocked pending actual DB RoomKind/PlayerCount metadata; do not guess Channel/GameMode/PlayMode/caps.
+- The next tasks are DB seed review/application, PartyJoin/PartyUserInfo validation, raw1150 controlled test, then RoomKind data and consolidated Release build. Static source checks passed 23/23; build/live-client validation remains pending.
