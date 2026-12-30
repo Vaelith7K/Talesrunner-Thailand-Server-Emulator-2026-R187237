@@ -6403,3 +6403,12 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Interpretation: all observed preflight conditions for the single personal 34/148 seed are satisfied in this snapshot. This is not authorization to skip the write-capable seed's own preflight/postflight or auto-COMMIT. Essen's PartyType-only PK is a global uniqueness constraint; stop if any 148 row appears.
 - Next: operator reviews/runs the existing insert-only seed under a controlled transaction and returns postflight results. Only after a correct committed seed should PartyJoin -> PartyUserInfo be tested, followed by raw1150 ItemNum132400. Keep RoomKind392–402/PlayerCount separate.
 - No database DML/COMMIT, PartyJoin runtime, raw1150 test, build, Server startup or live Client test occurred in this session.
+
+
+### 2026-12-30 — EventType34 seed preflight/postflight completeness hardening
+
+- Updated `database/migrations/R188607_Atelier_EventType34_PersonalParty148_Seed.sql` to check both EssenCompetitionEventSubParty and GameDataCompetitionEventSubParty in preflight and postflight for the 148/149 personal-bucket exclusion.
+- Expanded preflight and postflight EssenCompetitionEvent_JoinRatioReward checks to cover EventType34 PartyTypes148 and149, matching the read-only diagnostic.
+- Updated `tools/tests/r188607_atelier_server_adapter_acceptance.js` static assertions to require both SubParty table checks and the expanded ratio-reward predicate.
+- No proposed data changed: one EventType34/PartyType148 personal definition and one GameData candidate; no PartyType149, SubParty, reward, or team rows. Seed remains open for operator review.
+- No SQL/DML/COMMIT, Node test execution, Release build, Server startup or Client test was performed.
