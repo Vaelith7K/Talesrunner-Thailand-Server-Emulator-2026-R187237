@@ -64,6 +64,15 @@ const shortWriterEnd = packetWriter.indexOf('public void Write(ushort value)', s
 const shortWriter = packetWriter.slice(shortWriterStart, shortWriterEnd);
 ok(shortWriter.includes('m_Stream.Write(array, 0, 2);'),
    'PacketWriter short/UInt16 fields occupy two bytes');
+const opcodeWriterStart = packetWriter.indexOf('public void WriteOP(object value)');
+const opcodeWriterEnd = packetWriter.indexOf('public void WriteThaiLast', opcodeWriterStart);
+ok(packetWriter.slice(opcodeWriterStart, opcodeWriterEnd).includes('Write(value2);'),
+   'two-byte WriteOP delegates to the short writer');
+const byteWriterStart = packetWriter.indexOf('public void Write(byte value)');
+const byteWriterEnd = packetWriter.indexOf('public void Write(sbyte value)', byteWriterStart);
+ok(packetWriter.slice(byteWriterStart, byteWriterEnd).includes('m_Stream.WriteByte(value);'),
+   'PacketWriter byte fields occupy one byte');
+
 const intWriterStart = packetWriter.indexOf('public void Write(int value)');
 const intWriterEnd = packetWriter.indexOf('public void Write(uint value)', intWriterStart);
 const intWriter = packetWriter.slice(intWriterStart, intWriterEnd);
