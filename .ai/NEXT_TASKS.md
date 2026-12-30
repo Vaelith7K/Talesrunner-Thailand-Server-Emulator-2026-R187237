@@ -1138,3 +1138,15 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - [ ] Inspect deployed usp_giveReward implementation and establish required header semantics.
 - [ ] Only then prepare minimal EventType34/PartyType148 DB change; preserve already-joined no-regrant behavior.
 - [ ] Client-test first PartyJoin grants exactly once, repeat PartyJoin grants nothing.
+
+
+## G01 Atelier first PartyJoin reward — 2026-12-31 update
+
+- [x] Confirmed deployed `usp_competitionEvent_partyJoin` first-join guard and transaction path.
+- [x] Confirmed deployed `usp_competitionEvent_partyJoin_AfterProcess` reads the main `fdRewardGroupID`, calls `usp_giveReward`, and returns reward rows to PartyJoin ACK.
+- [x] Confirmed `usp_giveReward` rewardType100 invokes `usp_giveItemByDescNum`; Group11961 detail rows each request one item at 100% giveRate under giveMethod0 semantics.
+- [x] Confirmed existing giveMethod0 header examples use fdLuckyDependency=0, fdGiveMethod=0, fdMaxGiveCount=0, fdMinGiveCount=0.
+- [ ] Verify all other references to RewardGroupID11961 and compare full valid header rows.
+- [ ] Prepare guarded/reversible insertion of missing Group11961 header and update EventType34/PartyType148 fdRewardGroupID only.
+- [ ] First PartyJoin client test: exactly one each of 132340,132338,132379; repeat PartyJoin: no duplicate grant/JoinOK.
+- Do not modify C# or AfterProcess unless DB configuration test disproves this path. No DB write/build/client test is yet verified.
