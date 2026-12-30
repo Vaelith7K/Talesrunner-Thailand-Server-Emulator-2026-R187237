@@ -962,3 +962,13 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - `usp_getRoomKindID` selects RoomKindID, GameMode, Channel, PlayMode from `essenroomkindid`. PlayerCount schema has PK fdRoomKindID and fdMin/fdMax/fdUse, but actual rows for Atelier RoomKinds392–402 were not supplied.
 - Added `database/diagnostics/G01_Atelier_RoomKind_PlayerCount_PartyJoin_ReadOnly.sql` and report `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md`.
 - **Next:** execute that read-only SQL and return RoomKind392–402 rows, PlayerCount392–402 rows, and SHOW CREATE bodies for PartyJoin + AfterProcess. Then map raw220 Client request fields to the routine and determine the smallest R188607-only single-party membership path. Do not seed 148/149, subparties, rewards or room caps from guesses. raw1150 remains capture-only.
+ 
+## 2026-12-30 — Live PartyJoin procedure + missing Atelier room rows
+
+- User returned full schema/indexes and live `SHOW CREATE` for PartyJoin/AfterProcess. `EssenCompetitionEventInfo` PK=PartyType; GameData main-event PK=(EventType,PartyType); UserCompetitionEventPartyInfo PK=(UserNum,PartyType), stores personal fdPoint/fdAccPoint, no EventType column.
+- RoomKind392–402 and PlayerCount392–402 result sets were empty. Do not infer Channel/PlayMode/capacity or seed those IDs.
+- Active settings: competitionEventOn=true, useCompetitionEvent=34. Legacy PartyJoin selects PartyType only from GameData rows for active EventType, then optional SubParty from the main-party mapping; AfterProcess reads reward/EXP config from Essen using active EventType, inserts membership, and may issue rewards.
+- With no EventType34 Essen/GameData Party rows, the generic PartyJoin path has no valid joinPartyType and cannot safely create Atelier membership. This is a confirmed current DB gap, not a client UI issue.
+- Membership table can store personal score by user/PartyType. Existing resource evidence suggests PartyType148 candidate, but this SQL alone does not prove it is the sole correct membership key. No PartyType149/team/subparty seed.
+- Full details: `reports/R188607/G01_Atelier_EventType34_PartyJoin_RoomKind_Followup.md` (commit `7f59b8ea1a2718f7ebf7e9bd280c766985efa56d`).
+- **Next:** inspect Client raw220 PartyJoin callsite/handler and separately trace RoomKind392–402 from R188607 resources + server loader. Determine whether this event actually invokes PartyJoin or uses a dedicated single-Party membership path. Do not change DB or enable raw1150 consumption until membership path is proven.
