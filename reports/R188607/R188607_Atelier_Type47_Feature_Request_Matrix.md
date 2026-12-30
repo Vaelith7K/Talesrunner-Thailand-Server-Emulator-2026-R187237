@@ -298,7 +298,7 @@ The earlier accepted interval is now traced to the actual 2025 Atelier Type47 in
 - Type47 TeamJoin GUI compares action name `RandomJoin` at `0x140D4FCEA`; its callback reaches `0x140D50740` and packet builder `0x140739F50`.
 - Packet builder writes opcode WORD `0x00CF` (207) at `0x14073A165` and passes the assembled frame to `0x1406E8F90`. Opcode TSV maps 207 to `eServer_QUICK_JOIN_REQ`.
 - Competition Event PartyJoin is a separate opcode 220, `eServer_COMPETITION_EVENT_PARTY_JOIN_REQ`. The RandomJoin payload is not evidence for its body or PartyType.
-- `SelectJoin` code at `0x140D51AA2` is traced only to generic GUI action registration; no outgoing request was established.
+- **Correction (2026-12-30):** `0x140D51AA2` loads the RDATA literal `RandomJoin_{}`, not `SelectJoin`. A bounded ASCII/UTF-16 scan of the hash-verified R188607 EXE found no literal `SelectJoin`. The numbered `Join_` action is a separate branch at `0x140D4F76F` and directly calls the raw207 QuickJoin builder. See `G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md` for exact field and address evidence.
 - The Server `competitionEvent_partyJoin` handler currently does not parse PacketReader fields and instead relies on the stored-procedure result and configured `useCompetitionEvent`. This suggests server-side assignment but does not prove the Client's 220 request is empty.
 - Next: find opcode-220 Client builder or runtime receive body; trace SelectJoin's registered action consumer; resolve PartyType provenance for the same login session. Do not copy QuickJoin packet schema into PartyJoin or seed DB on guesswork.
 
@@ -316,3 +316,18 @@ The similarly named Client TeamJoin surface has two different protocol concepts 
 The current generic Server Handle_RandomEnterRoom has a conditional room-side balancing branch: when the resolved RoomKindInfo.Channel is 46 or 47, it uses Account.PartyType & 1 to filter Red/Blue room capacity (via EssenCompetitionEvent_PlayerCount.MaxUser / 2). This is room placement/matchmaking behavior; it does not update or aggregate Atelier scores. Whether the condition applies to Atelier room kinds 392–402 is not proven from the current SQL output: RoomHolder.LoadRoomKindInfo loads Channel values from usp_getRoomKindID, while PlayerCount limits come from rows with EssenCompetitionEvent_PlayerCount.fdUse=1. Query those exact values before describing a live Atelier room-side assignment.
 
 Latest DB result: EventType 34 / PartyTypes 148/149 have no Essen definitions or GameData candidate rows, no SubParty mappings and no owner membership. Only PartyType 148 appears in the ItemPoint resource. Do not seed both 148 and 149 as two PartyJoin candidates because the legacy procedure balances assignments between candidate rows. Do not call PartyType 148/149 competing score teams. The next safe comparison is the existing single-candidate EventType 32 / PartyType 140 definition and its corresponding GameData/SubParty/reward rows, plus the Server room-channel routine contract. No DB writes, build or live Client test are claimed.
+
+
+## 2026-12-30 — Corrected Atelier numbered Join / RandomJoin / TeamJoin / GroupJoin routing
+
+The exact hash-verified Client analysis is now consolidated in `G01_Atelier_Client_Join_Action_QuickJoin207_Trace_2026-12-30.md`.
+
+- `Join_` (prefix compare at `0x140D4F76F`) resolves Join_1..Join_10 from the Atelier room resource and directly calls `0x140739F50`, which emits raw207 QUICK_JOIN_REQ. The request includes RoomKindID and MapNum from the selected resource row, separated by a three-byte segment, then a trailing opaque DWORD from `0x140D530A0`.
+- `RandomJoin_` (prefix compare at `0x140D4FCEA`) calls `0x140D50740`, which reuses the same raw207 packet builder.
+- `TeamJoin_` (prefix compare at `0x140D4FB59`) and `GroupJoin_` (prefix compare at `0x140D4FEBB`) are separate callback/state paths. No direct raw207 builder call is visible inside those branches. The registered virtual callback may have later consumers not yet traced.
+- The previous `SelectJoin` attribution to VA `0x140D51AA2` is withdrawn: that address loads `RandomJoin_{}`. No printable literal `SelectJoin` was found in this exact EXE. Do not state the raw220 caller is identified.
+- Server `Handle_RandomEnterRoom` read order matches the Client raw207 body: int32 RoomKindID, three bytes, int32 MapNum, int32 trailing field. The three bytes and trailing field are not all semantically named yet.
+- Generic type mapper `0x1405CE050` has a kind=12→0xDC/220 mapping, but its direct callers are not linked to the Atelier UI. Candidate only.
+- Uploaded protocol dumps cover login/prelogin only and contain no raw207/raw220; loopback pcap was ACK-only. No capture-based absence inference is allowed.
+
+This correction supersedes the 2026-12-29 line claiming `SelectJoin` at `0x140D51AA2`. No production C# or DB change, build or live test was performed.
