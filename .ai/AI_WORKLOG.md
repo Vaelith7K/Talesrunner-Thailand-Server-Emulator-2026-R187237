@@ -6502,3 +6502,14 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - The newly registered reward-test account is not assumed to own an ItemPoint Potion; do not infer that from the three first-join reward items. Use a verified owner or inspect/grant via a separately reviewed normal path.
 - RoomKind392–402 empty-room creation remains blocked until actual RoomKindInfo and PlayerCount rows are supplied. Consolidated Release build and complete Event Channel validation remain pending.
 - No raw1150 runtime test or Release build was performed in this checkpoint.
+
+
+### 2026-12-31 — G01 Atelier ItemPoint raw1150 live test passed
+
+- User reported consuming ten ItemNum132400 items and reaching +100,000 Atelier personal points.
+- Inspected the uploaded AgentServer log for the same session/userNum=3. PartyUserInfo was queued with PartyType148/SubPartyType0.
+- The log contains ten raw1150 RX requests, each followed by `R188607 ItemPoint transaction committed` for ItemNum132400 and point=10000. All ten report `ackQueued=true rawAck=1303 status=4`.
+- The raw1150 RX line reports `map=no` because the R188607 raw-wire adapter handles opcode1150 before normal logical mapping. The subsequent transaction-committed records confirm the adapter consumed the requests.
+- This proves ten transaction commits and ten status4 ACK-queue operations in the supplied log, aligned with the user's observed +100,000 total. No independent SQL before/after snapshot or TX-side packet capture was supplied; do not invent those.
+- Closed the controlled raw1150 ItemPoint live-test gate. No Release build is claimed.
+- Next: fetch/inspect latest `essenroomkindid` + `EssenCompetitionEvent_PlayerCount` rows for 392–402 and `SHOW CREATE PROCEDURE usp_getRoomKindID`; only then finish the minimal R188607 empty-room QuickJoin compatibility. Keep fail-closed behavior until values are known. Consolidated Release build and the remaining Lobby Event/Type47/Event Channel paths remain pending.
