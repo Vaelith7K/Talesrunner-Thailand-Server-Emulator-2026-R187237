@@ -6311,3 +6311,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - `0x1412E15E0` checks exact JoinBtn name and PartyType gate; on one branch sends WORD [object+0x28]. Atelier TeamJoinBase instead exposes JoinTeam, so the two have not been linked.
 - Two methods send WORD0 once behind object flag; another action branch sends WORD [r14+0x18]. Owners remain unresolved.
 - Added dedicated report `G01_Atelier_Raw220_PartyJoin_Sender_Caller_Classification_2026-12-30.md`; updated Matrix, follow-up, continuity and NEXT_TASKS to reflect correct boundary. General raw220 body known; Atelier callback mapping remains open. No production C# or database writes, build or live test.
+
+
+### 2026-12-30 — R188607 PartyJoin raw220/RX/TX/ACK contract cross-check
+
+- RX mapping: wire raw220 -> internal1706 PartyJoin_REQ. TX mapping: internal401 PartyJoin_ACK -> wire raw1661. Current logical opcodes confirmed in Opcodes.cs.
+- Client sender body is a single WORD. Current active Server Handle_PartyJoin(ClientConnection, PacketReader reader, byte last) never reads reader; it invokes generic PartyJoin SP. Recorded as an established request-body/handler gap, not an excuse to guess WORD meaning.
+- Server raw1661 ACK serializer logical401 body is result:int32; on OK, PartyType:int16, SubPartyType:int16, rewardCount:int32 and 5xint32 per reward tuple. PartyUserInfo ACK is separate.
+- Updated raw220 sender report §8, follow-up, continuity and task queue. No C# / DB changes, build or live test.
