@@ -105,7 +105,10 @@ SET fdRewardGroupID=11961
 WHERE fdEventType=34
   AND fdPartyType=148
   AND fdRewardGroupID=0
-  AND EXISTS (SELECT 1 FROM EssenRewardGroup WHERE fdRewardGroupID=11961)
+  AND EXISTS (SELECT 1 FROM EssenRewardGroup
+              WHERE fdRewardGroupID=11961
+                AND fdLuckyDependency=0 AND fdGiveMethod=0
+                AND fdMaxGiveCount=0 AND fdMinGiveCount=0)
   AND (SELECT COUNT(*) FROM EssenRewardGroupDetail
        WHERE fdRewardGroupID=11961
          AND ((fdNum=31560 AND fdRewardType=100 AND fdRewardItem=132340 AND fdRewardCount=1 AND fdGiveRate=100)
