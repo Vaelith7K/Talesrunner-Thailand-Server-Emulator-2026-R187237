@@ -491,3 +491,52 @@ No current DB row/result was accessible from this source inspection. Do not inse
 - No DB mutation, local Node execution, C# Release build, AgentServer restart, packet capture or live Client test was performed.
 
 This section identifies the setting's delivery path; it does not establish what value is currently stored in the user's running database.
+
+
+## 20. ServerSetting source readback and acceptance coverage
+
+After the raw193/raw1201 native trace, the AgentServer source was traced end-to-end. Current working-branch source revisions:
+
+- `AgentServer/AgentServer.Holders/ServerSettingHolder.cs` blob `0e022b081786106fedf4dd20c94af9a8d372fd8b` (includes the new R188607-only state diagnostic).
+- `AgentServer/AgentServer.Holders/LoginTrafficManager.cs` blob `266f382c9a8dea768a9f42bde61407f6aa3828f9`.
+- `AgentServer/AgentServer.Packet.Send/NP_Byte.cs` blob `a60e5b3a706683588d91e139f464d7ba0f89405a`.
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` blob `c8eeb900b4e4a663d8b8d68f35564376fa188f60`.
+- `AgentServer/AgentServer.Packet.Send/ServerSettingChange.cs` blob `918cfea2e29b5fd3f31d06d517d9791aef0863c7`.
+- `AgentServer/AgentServer/ServerSettingManager.cs` blob `3a58519da1d566d2481b6004db88a71ba67862f9`.
+- `AgentServer/AgentServer/Form1.cs` blob `04b23cb9b8fcb5551a0918814733556b2214a563`.
+- `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` blob `72baf3793eeb60ab2081f0cf73f8970483d88a76`.
+
+### R188607-only diagnostic added
+
+Inside `ServerSettingHolder.BuildClientSettingPacket()`, the Server now logs the row state at startup:
+
+`R188607_CLIENT_SCHEDULE_OVERRIDE state={State} value={Value} fdOnlyServerSetting={OnlyServerSetting} includedInRaw193={Included}`
+
+The diagnostic is guarded by the active Client profile ID `R188607`. It only observes `ServerSettingList`; it does not insert, modify or persist `ClientScheduleOpen_Test`.
+
+### Acceptance guard and workflow
+
+- New file: `tools/tests/r188607_atelier_schedule_setting_raw193_delivery_acceptance.js`.
+- The guard checks DB source/visibility filtering, raw193 field build order/cache, profile-only diagnostic, absence of a schedule-key default, login transmission, NP_Byte preservation, TX mapping, raw1201 mapping/serializer shape, and the AgentServer local-cache refresh boundary.
+- Added to the existing manual-only workflow `.github/workflows/r187237-room-compat-build.yml`.
+
+GitHub readback assertions over the fetched source/test/workflow/report files passed **22/22**. This is in-memory source verification. The Node acceptance file has not been launched as a local process and the GitHub Actions workflow has not been triggered.
+
+### Operator read-only inspection
+
+No live DB result is available to this source audit. In Navicat Premium, inspect the exact row without changing it:
+
+```sql
+SELECT fdKey, fdValue, fdOnlyServerSetting, fdDesc
+FROM tblserversettinginfo
+WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
+```
+
+Interpret only what the query returns:
+- **No row:** raw193 has no key; Client getter uses fallback 0.
+- **Row with `fdOnlyServerSetting=1`:** it exists server-side but is omitted from raw193; Client still sees no key and uses fallback 0.
+- **Row with `fdOnlyServerSetting=0`:** the string value is included in raw193 and parsed by the Client. A parsed nonzero value bypasses schedule date checks across all five consumers in §16; do not set it without a deliberate, isolated test because the override is shared beyond Collection.
+
+The AgentServer caches `DBInit.GameServerSetting` once during `Form1.Init` through `ServerSettingHolder.LoadServerSettingInfo()`. Editing the DB row through Navicat or the ServerSettingManager grid does not rebuild this process-local list/cache in the inspected path. The main button named `Reload tblServerSettingInfo` sends Code8 reload messages to LoadBalance and RoomServer; it does not invoke the local AgentServer holder loader. After an intentional row change, restart/reinitialize AgentServer before expecting the next login's raw193 to reflect it.
+
+No actual DB row/value was queried or modified in this session. No AgentServer Release build, process restart, raw193 capture or Client test was performed.
