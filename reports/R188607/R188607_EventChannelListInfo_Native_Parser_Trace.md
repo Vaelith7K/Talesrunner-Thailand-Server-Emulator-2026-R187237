@@ -261,3 +261,26 @@ Further exact lifecycle/search findings:
 - This does not prove parser/list +0x30 remains null for the entire process; indirect, helper, alias, and unsearched attachment paths remain possible.
 
 Next exact targets are the actual writer/registration for parser/list +0x30 and the receiver implementation at vtable +0xC0. Do not guess an object hookup or equate the callback bridge with visible button rendering. No Client patch, Server/DB, RoomKinds or schedule row-ID change was made. The ID-first Server serializer still needs a Release build and live Client test.
+
+
+## 14. Cross-callback vtable map for the raw2117 EventChannel receiver (2026-12-31)
+
+A cross-check against `R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md` §14 narrows the identity and role of the listener stored at EventChannel parser/list object `0x142B40AD0 + 0x30`. The same receiver root is reached through the `CTRLobbyUI` singleton plus `0x2D00` for the TeamPointAck callback, while the RankAck and keyed-tree routines load the global object directly.
+
+| Receiver virtual slot | Calling routine | Evidence-backed role |
+|---|---|---|
+| `+0xC0` | `0x141636910` | raw2117 Schedule row-vector callback wrapper; concrete receiver method still unknown |
+| `+0x160` | `0x141622030` | `onRecvCompetitionEventPointGatheringTeamPointAck` consumer |
+| `+0x168` | `0x141622080` | `onRecvCompetitionEventPointGatheringRankAck` consumer |
+| `+0xD8` | `0x1416369F0` | keyed-tree update callback; business meaning remains unassigned |
+
+This is a receiver-level cross-reference, not proof that the Schedule callback updates the Atelier selector. The TeamPointAck call reaches the receiver through `CTRLobbyUI+0x2D00+0x30`; the RankAck and `+0xD8` routines use the global object `0x142B40AD0+0x30`. These resolve to the same EventChannel parser/list object address in the analyzed executable. The callback methods are distinct virtual slots and must not be conflated.
+
+### Proof boundary
+
+- **Confirmed:** the raw2117 wrapper checks the listener at parser/list object `+0x30` and, if non-null, calls virtual slot `+0xC0` with the parsed Schedule row vector.
+- **Confirmed:** separate CompetitionEvent callbacks call slots `+0x160` and `+0x168` on the same receiver subobject; the keyed-tree routine calls `+0xD8` on it.
+- **Not proven:** the concrete vtable address/type of the attached receiver, the non-null writer that attaches it, the implementation behind slot `+0xC0`, and any state update from that method into the TypeID47 selector or visible Atelier controls.
+- **Not justified:** changing Server Schedule fields, row ID, PartyType, DB conditions, or GUI selection behavior from this cross-reference alone.
+
+Next static target remains the concrete vtable and registration writer for parser/list `+0x30`. If the exact R188607 executable/disassembly is not available in the active analysis workspace, do not invent further native addresses or claim the receiver has been resolved.
