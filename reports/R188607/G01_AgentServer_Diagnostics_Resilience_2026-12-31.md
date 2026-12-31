@@ -81,24 +81,26 @@ Commit: `585faf69ef6d3cf971b0165fe891ada9ceb27a82`.
 
 `ClientConnection.cs` now keeps a per-connection ring of the latest 24 packet metadata records:
 - RX outer frames: raw wire opcode, resolved logical opcode, mapping result, payload/frame byte counts.
-- TX `NetPacket`, raw `NetPacket`, byte-array outer packets, and RoomInner packets: corresponding wire/logical opcode and mapping metadata.
+- TX submissions (`TX_SUBMITTED`) for `NetPacket`, raw `NetPacket`, byte-array outer packets, and RoomInner packets: corresponding wire/logical opcode and mapping metadata. This marker means only that the write command was handed to the Akka TCP actor; it is not proof of socket delivery or Client parsing.
 - Each entry also carries login, in-game, room ID, and user number state.
 - A lock protects the queue because send paths may execute on asynchronous continuations.
 - `TCP_CONNECTION_CLOSED` writes the account state and the recent packet history; `TCP_COMMAND_FAILED` includes the same history.
 - The history stores metadata only and is bounded to 24 entries. It does not add payload dumps or per-packet disk writes; the existing selected-ACK hex trace remains unchanged.
 
-Acceptance source update: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877` adds checks for the queue bound, RX and all four TX routes, and the close/failure snapshots.
+Acceptance source updates: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877` and `e562889a45da4487287bd31e0ead090147f1bff0` add checks for the queue bound, RX and all four TX routes, the original RX TCP-frame length, explicit `TX_SUBMITTED` semantics, and the close/failure snapshots.
 
 ### Validation boundary
 - GitHub source updates succeeded and each text replacement was guarded by a unique anchor.
-- Source-level checks confirmed the existing four TCP writes remain intact and all RX/TX history paths are present.
+- Source-level checks confirmed the existing four TCP writes remain intact, all RX/TX history paths are present, the RX frame parser passes its original frame length into the history, and all TX entries are labeled `TX_SUBMITTED`.
 - The updated Node acceptance script has not been executed here.
 - No C# Release build, AgentServer deployment, Client test, or new socket-close reproduction has yet been performed.
 - No database or Client binary changes were made.
 
 ### Next discriminator
 On the next reproduction, inspect `TCP_CONNECTION_CLOSED`'s `recentPackets=[...]`:
-- If a final server TX is followed by no further RX, the last server response becomes the prime Client-side parsing/handling candidate, but still is not proof of a malformed packet.
+- If a final `TX_SUBMITTED` entry is followed by no further RX, the last server response becomes the prime Client-side parsing/handling candidate, but still is not proof that the response was delivered or malformed.
 - If the Client sends additional RX requests before closing, use their exact raw/logical IDs and sequence to find the last handler reached.
 - If `TCP_COMMAND_FAILED` appears, compare its snapshot with the close event to identify the rejected write.
 - If the history is empty, the close occurred before any packet was processed on that connection; then the investigation moves to connection/login lifecycle rather than Atelier ACK serialization.
+
+Source semantics refinement: commit `9a330f31e464406b5748c077f948ff2d54730b02` passes the original TCP frame length (`num2`) from the frame parser into the RX record and renames all four TX history paths to `TX_SUBMITTED`, avoiding any implication of peer receipt. These are source changes only; no runtime capture has been produced from them yet.
