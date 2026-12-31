@@ -14922,3 +14922,28 @@ Detailed reports:
 - `reports/R188607/G01_Atelier_PlayerCount_UI_Eligibility_Parameters_2026-12-31.md`
 
 Documentation checkpoint first commit: `c4e4be20474ff6a2ff27f5c80a948a8f1081e7fe`.
+
+
+## 2027-01-01 — distinguish generic Lobby Event chooser from the Atelier Lobby root
+
+### User clarification and research result
+
+The user clarified that the Lobby Event page they refer to is itself the Atelier page. Read the Client hierarchy directly rather than treating every Event-labeled UI as the same screen.
+
+- Normal Lobby `SubLobbyFrame/EventChannelBtn` opens generic `LobbyChannelDlgEvent.gui` via `CTRLobbyUI::onButtonClick` (mode 2).
+- The latest Research resource `gui/lobby/lobbychanneldlgevent.gui` contains two serialized active `2025Atelier` ImageButton records; `script/eventchannellistinfo.txt` has `2025Atelier,45,47`.
+- TypeID47 maps to `CTRWinterChannel2025Dlg`. Its initializer `0x14016BEB0` builds the Atelier root prefix and loads `script/EventChannel/Winter2025/Atelier_roominfo.txt`; the EXE contains the root path `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui`.
+- The matching Research root asset `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` is a real Atelier Lobby root (`2025_Atelier_Lobby`). It has the already-known bad child routes: SelectMode and Sylinder point to 2024 Nightmare files, while dedicated Atelier child resources exist.
+- Thus the user's screen is plausibly the TypeID47 Atelier root, but the child-route issue is downstream of that root. It cannot alone explain a completely missing generic chooser or prove the Atelier root itself fails to load.
+- `EventChannelRenewalUI` is a separate UI family with 2022/2023 config entries; it is not TypeID47 Atelier.
+
+### Runtime boundary
+
+The 2027-01-01 diagnostics remain unchanged: ClientVisible `useCompetitionEvent=34`; PartyType148/EventType34; Schedule includes RoomKinds392–400/402; PlayerCount ACK includes all ten rows at Min1/Max8. No raw207 appears in the 64-event history. The seven Atelier MapInfo rows remain absent. Do not repeat PlayerCount work or start a race.
+
+### Repository checkpoint
+
+- New report: `reports/R188607/G01_Atelier_Lobby_Event_Layered_Route_Clarification_2027-01-01.md`.
+- Report commit: `d54c055125a00854f3ecada66cc9031fbf7b5ce3`.
+- Current next step is narrowed to TypeID47 root GUI load via `0x14016BEB0` / `0x140D47BD0`, generic subdialog route loading, and the still-open `CTRWinterChannel2025Dlg+0x78` writer. Installed resource identity must be established before any GUI pack patch/repack.
+- No Server code, opcode, ACK, DB, Client binary or resource bytes were changed. No build, Client repack or live UI test was performed.
