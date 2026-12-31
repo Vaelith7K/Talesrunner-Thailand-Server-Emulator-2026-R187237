@@ -1,3 +1,17 @@
+## CURRENT NEXT G01 ACTION — 2026-12-31 12:27 proof (Server Schedule TX confirmed)
+
+The 12:27:35 trace on connection 3d951507-000001 proves:
+- raw957 PartyUserInfo request received;
+- Type47 gate writer queued with partyType148/subPartyType0;
+- complete active EventType34 row id1 with RoomKinds392,393,394,395,396,397,398,399,400,402;
+- Schedule ACK reached Tcp.Write submission, logical2125/raw2117/map=true, payloadBytes93/frameBytes103.
+
+The client then requested raw1280 PartyInfo and raw1682 TodayGame. Source dispatch maps these to Handle_GetPartyPointInfo (DB procedure-backed PartyInfo ACK) and Handle_TodayGameInfo (currently static TodayGame ACK). Their relation to stage visibility has not been proven.
+
+**Next:** visually check whether Atelier's ten stage buttons appeared. If still absent, investigate Client raw2117 receive/parser and its downstream UI consumer, then correlate schedule row id1 and RoomKinds to the selector. Keep this separate from the existing script/eventchannellistinfo.txt / 2025Atelier TypeID47 GUI-builder research. Do not alter allowlist, PartyType, or row id. No Server Release build or native Client acceptance test is claimed by this log.
+Detailed report: reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md §13.
+---
+
 ## CURRENT NEXT G01 ACTION — 2026-12-31 12:23 capture (supersedes earlier raw2117-first step)
 
 The supplied 12:23:22–12:23:35 excerpt has no raw957, raw2116, Type47 gate writer line, or SeasonChannelSchedule TX-submitted line. This only establishes that the EventChannel schedule path is not evidenced in this excerpt; it does not establish Client rejection of raw2117.
