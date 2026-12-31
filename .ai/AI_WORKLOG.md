@@ -7258,3 +7258,17 @@ Execute the committed acceptance test against a checkout of this branch, build A
 **No actions:** no DB SELECT on user's live DB, no DB mutation, no settings.ini read, no Node process run, no GitHub Actions run, no Release build, no AgentServer restart, no current R188607 raw193 capture or live Client test.
 
 **Next exact operator evidence:** after restarting the configured R188607 AgentServer, inspect the existing `R188607_CLIENT_SCHEDULE_OVERRIDE` startup log and verify TX/broad mapping flags; then capture raw193 and decode count/key/value strings. Only this will establish the current runtime value. Do not turn the global test override on as a workaround.
+
+
+## 2026-12-31 — Atelier stages still hidden after ScheduleInfo fix: raw2117 RoomKind allowlist
+
+- User confirmed the recurring hourly raw381 ScheduleInfo is now correct, but Atelier stage/map buttons remain absent.
+- Identified raw2117 SEASON_CHANNEL_SCHEDULE_ACK as the Server stage-list advertisement candidate: Client parser reads Start, End, RoomKinds, then an Int32 row ID.
+- Older competitionEventUsingRoomKind values and the serializer's empty-setting fallback do not include Atelier RoomKinds 392–400/402. Client atelier_roominfo.txt defines those exact ten Join buttons.
+- Committed R188607-only / EventType34 path in SEASON_CHANNEL_SCHEDULE_ACK to append the ten IDs to the ServerSetting-backed list, preserve existing values/order, and deduplicate. Legacy profiles and other EventTypes are unaffected.
+- Logs now identify schedule source and each outgoing row's exact RoomKinds plus containsAtelierRoomKinds. Logs/Agent/season_schedule.txt retains precedence and is not rewritten because row ID semantics are not yet proven.
+- Updated acceptance test and added it to manual GitHub workflow. No GitHub Actions run, Release build, restart or live Client test yet.
+- Existing DB gaps remain separate: no essenroomkindid/PlayerCount rows for 392–400/402 and no tblMapInfo rows for seven Atelier maps. The allowlist patch can only address stage advertisement, not room creation or gameplay.
+
+### Next validation
+Rebuild AgentServer Release, restart and open Event Channel. Confirm raw2116/raw2117 and the new SeasonChannelSchedule row logs. If source=ServerSetting, ensure the log reports autoAddedAtelierKinds=true and containsAtelierRoomKinds=True. If source=Logs/Agent/season_schedule.txt, inspect the override. Verify stage buttons visually, then plan the DB RoomKind/PlayerCount fix separately from MapInfo safety.
