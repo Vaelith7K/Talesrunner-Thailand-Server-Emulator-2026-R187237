@@ -1,3 +1,18 @@
+# CURRENT G01 FRONTIER — 2026-12-31 (16:00 test separated: ScheduleInfo vs QuickJoin/RoomKind creation)
+
+- User tested the server's closed-hour time placeholder at 15:59, confirmed ScheduleInfo returned to the hour label at 16:00, but Atelier map did not open. This is expected from the separate protocol paths; raw381 ScheduleInfo is a display/timestamp update, not a map-open command.
+- Exact R188607 SelectMode class: RTTI .?AVCTREventChannelSelectModeDlg@@; vtable VA 0x141E8A360; vtable slot +0x28 points to 0x140D4F630. That method queries PlayerCount MaxUser via 0x140D530A0 and calls QuickJoin builder 0x140739F50.
+- Client QuickJoin builder serializes outer logical word 0x00CF (mapped to raw207), then RoomKind DWORD, three bytes, MapNum DWORD and MaxUser DWORD. Server GameRoomHandle.Handle_RandomEnterRoom parses RoomKind, three bytes, MapNum and trailing DWORD. The trailing MaxUser is read but not used in this handler.
+- This is raw207 QuickJoin, not raw220 Competition PartyJoin. Do not route Join_1..Join_10 through PartyJoin.
+- RoomHolder loads RoomKindInfos only from usp_getRoomKindID, and PlayerCount only from enabled EssenCompetitionEvent_PlayerCount rows. The user's prior DB snapshot has no RoomKindInfo or PlayerCount rows for 392–400/402.
+- For no-existing-room QuickJoin, TryCreateRoomForQuickJoin immediately fails if RoomKindInfos.TryGetValue(roomkindid) fails, logs Invalid RoomKind ID, and returns error. This is a confirmed Server-side room creation blocker if the button sends raw207. It does not prove why a button itself would be hidden.
+- Existing rows 381–386 have GameMode54/Channel61/PlayMode3, but those values are comparison evidence, not proven 392–402 metadata. Do not seed/copy without a reversible test and valid proof boundary.
+- PlayerCount missing makes Client MaxUser getter return 0; because SelectMode handler still calls the raw207 builder and Server ignores the trailing MaxUser here, this is not yet a proven display blocker.
+- raw2117 Schedule row receiver and raw381 ScheduleInfo are separate from Join QuickJoin. atelier_roominfo.txt maps Join_1..10 to RoomKind/Map; it has no hourly opening schedule.
+- Detailed report: reports/R188607/G01_Atelier_QuickJoin_and_RoomKind_Server_Blocker_2026-12-31.md, commit 6f9a896d0a66e02ff0bd50f7e49cdd08bedadfa6.
+- Next: test one visible Join button and correlate raw207 request on the same session with Invalid RoomKind ID or Creating quick-join room log. If no raw207 arrives, stay on Client control visibility/binding; if raw207 arrives, resolve exact RoomKind/GameMode/Channel/PlayMode and PlayerCount DB contract without guessing.
+- G01 only.
+
 # CURRENT G01 FRONTIER — 2026-12-31 (Type47 nested GUI resource mismatch found)
 
 - User retested the ID-first raw2117 build and reports Atelier stage buttons remain absent. The actual post-ID-first payload hex still has not been captured from the rebuilt/restarted process; the older 93-byte TX length cannot prove order.
