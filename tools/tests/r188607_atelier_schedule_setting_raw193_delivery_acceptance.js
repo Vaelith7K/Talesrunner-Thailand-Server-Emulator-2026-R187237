@@ -17,6 +17,7 @@ const login = read('AgentServer/AgentServer.Holders/LoginTrafficManager.cs');
 const npByte = read('AgentServer/AgentServer.Packet.Send/NP_Byte.cs');
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const opcodeMap = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
+const sqlDiagnostic = read('database/diagnostics/G01_ClientScheduleOpen_Test_ReadOnly.sql');
 
 ok(holder.includes('SELECT fdKey, fdValue, fdOnlyServerSetting FROM tblserversettinginfo'),
    'ServerSettingHolder loads key/value/client-visibility rows from tblserversettinginfo');
@@ -85,6 +86,17 @@ ok(reload.includes('ServerStatus.LBServerActor.Tell(new ReloadSetting') &&
    reload.includes('ServerStatus.ToAllRoomServer(new ReloadSetting') &&
    !reload.includes('ServerSettingHolder.LoadServerSettingInfo'),
    'Reload tblServerSettingInfo UI button requests reload from LB/Room services, not the local AgentServer holder');
+
+ok(sqlDiagnostic.includes("SELECT") &&
+   sqlDiagnostic.includes("FROM tblserversettinginfo") &&
+   sqlDiagnostic.includes("LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test'"),
+   'operator diagnostic queries the exact normalized setting key');
+ok(sqlDiagnostic.includes("fdValue") && sqlDiagnostic.includes("fdOnlyServerSetting") &&
+   sqlDiagnostic.includes("'CLIENT_VISIBLE_IN_RAW193'") &&
+   sqlDiagnostic.includes("'SERVER_ONLY_NOT_IN_RAW193'"),
+   'operator diagnostic displays value, visibility and raw193 inclusion state');
+ok(!/\\b(INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|TRUNCATE)\\b/i.test(sqlDiagnostic),
+   'operator SQL diagnostic contains no data or schema mutation statements');
 
 console.log('PASS: ' + checks.length + ' R188607 ServerSetting raw193/raw1201 assertions.');
 for (const check of checks) console.log(' - ' + check);
