@@ -23,6 +23,9 @@ jobs:
       - name: Validate R188607 TypeID47 useCompetitionEvent raw193 setting gate
         run: node tools/tests/r188607_type47_use_competition_event_setting_acceptance.js
 
+      - name: Validate R188607 AgentServer durable diagnostics and TCP write failures
+        run: node tools/tests/r188607_agentserver_durable_diagnostics_acceptance.js
+
       - name: Validate R188607 Event Channel selector evidence boundary
         run: node tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js
 

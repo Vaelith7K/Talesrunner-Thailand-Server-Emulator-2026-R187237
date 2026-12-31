@@ -401,6 +401,21 @@ namespace AgentServer.Packet
 
 		public static void Handle_GetRoomKindPlayerNum(ClientConnection Client, byte last)
 		{
+			if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				string atelierRows = string.Join(",",
+					RoomHolder.RoomKindPlayerNum
+						.Where(item => (item.Key >= 392 && item.Key <= 400) || item.Key == 402)
+						.OrderBy(item => item.Key)
+						.Select(item => string.Format("{0}:{1}-{2}", item.Key, item.Value.MinUser, item.Value.MaxUser)));
+				R188607DiagnosticLog.Write("PLAYERCOUNT_REQUEST_HANDLED",
+					string.Format("connection={0} userNum={1} cacheCount={2} atelierRoomKinds=[{3}] last={4}",
+						Client.ConnectionId,
+						Client.CurrentAccount == null ? 0 : Client.CurrentAccount.UserNum,
+						RoomHolder.RoomKindPlayerNum.Count,
+						atelierRows,
+						last));
+			}
 			Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 		}
 

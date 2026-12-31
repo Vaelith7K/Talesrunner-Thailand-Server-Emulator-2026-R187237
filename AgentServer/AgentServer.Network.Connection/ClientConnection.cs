@@ -287,8 +287,21 @@ namespace AgentServer.Network.Connections
 					clientConnection.SendAsync(packet);
 				}
 			});
-			Receive<Tcp.ConnectionClosed>(delegate
+			Receive<Tcp.CommandFailed>(delegate(Tcp.CommandFailed failed)
 			{
+				if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					R188607DiagnosticLog.Write("TCP_COMMAND_FAILED",
+						string.Format("connection={0} command={1}", ConnectionId, failed));
+				}
+			});
+			Receive<Tcp.ConnectionClosed>(delegate(Tcp.ConnectionClosed closed)
+			{
+				if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					R188607DiagnosticLog.Write("TCP_CONNECTION_CLOSED",
+						string.Format("connection={0} remote={1} close={2}", ConnectionId, remote, closed));
+				}
 				try
 				{
 					clientConnection.ClientConnection_DisconnectedEvent();
@@ -326,7 +339,7 @@ namespace AgentServer.Network.Connections
 					{
 						ushort logicalOpcode = (ushort)(payload[0] | (payload[1] << 8));
 						byte[] framedPacket = EncryptPacket(payload);
-						_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(framedPacket)));
+						_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(framedPacket)), Self);
 						if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
 						{
 							bool diagnosticMapApplied;
@@ -362,6 +375,11 @@ namespace AgentServer.Network.Connections
 			}
 			catch (Exception ex)
 			{
+				if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					R188607DiagnosticLog.Write("TX_EXCEPTION",
+						string.Format("path=NetPacket connection={0} error={1}", ConnectionId, ex));
+				}
 				Log.Error("ClientConnection SendAsync Error:{0} isLogin:{1}", ex.ToString(), CurrentAccount.isLogin);
 			}
 		}
@@ -382,11 +400,16 @@ namespace AgentServer.Network.Connections
 					return false;
 				}
 
-				_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(payload, false))));
+				_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(payload, false))), Self);
 				return true;
 			}
 			catch (Exception ex)
 			{
+				if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					R188607DiagnosticLog.Write("TX_EXCEPTION",
+						string.Format("path=SendAsyncRaw connection={0} error={1}", ConnectionId, ex));
+				}
 				Log.Error("ClientConnection SendAsyncRaw Error:{0} isLogin:{1}", ex.ToString(), CurrentAccount != null && CurrentAccount.isLogin);
 				return false;
 			}
@@ -400,7 +423,7 @@ namespace AgentServer.Network.Connections
 				{
 					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
 					byte[] array = EncryptPacket(packet, false);
-					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
+					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)), Self);
 					if (CurrentAccount.GuildNum > 0)
 					{
 						Log.Information("R187237 GuildMatch ROOM_SOCKET_WRITE_SUBMITTED user={0} connection={1} packetKind=inner opcode={2} bytes={3}",
@@ -410,6 +433,11 @@ namespace AgentServer.Network.Connections
 			}
 			catch (Exception ex)
 			{
+				if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					R188607DiagnosticLog.Write("TX_EXCEPTION",
+						string.Format("path=RoomInner connection={0} error={1}", ConnectionId, ex));
+				}
 				Log.Error("ClientConnection SendAsyncRoomInner Error:{0} isLogin:{1}", ex.ToString(), CurrentAccount.isLogin);
 			}
 		}
@@ -422,7 +450,7 @@ namespace AgentServer.Network.Connections
 				{
 					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
 					byte[] array = EncryptPacket(packet, true);
-					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
+					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)), Self);
 					if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
 					{
 						bool diagnosticMapApplied;
@@ -454,6 +482,11 @@ namespace AgentServer.Network.Connections
 			}
 			catch (Exception ex)
 			{
+				if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					R188607DiagnosticLog.Write("TX_EXCEPTION",
+						string.Format("path=byte[] connection={0} error={1}", ConnectionId, ex));
+				}
 				Log.Error("ClientConnection SendAsync byte[] Error:{0} isLogin:{1}", ex.ToString(), CurrentAccount.isLogin);
 			}
 		}

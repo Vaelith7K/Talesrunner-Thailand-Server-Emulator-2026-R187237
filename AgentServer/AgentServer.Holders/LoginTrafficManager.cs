@@ -162,6 +162,17 @@ namespace AgentServer.Holders
 					useCompetitionSetting == null ? "n/a" : useCompetitionSetting.OnlyServerSetting.ToString(),
 					clientWireSettingCount,
 					settingPacketBytes);
+				R188607DiagnosticLog.Write("TYPE47_SETTING_LOGIN",
+					string.Format("profile={0} connection={1} session={2} key=useCompetitionEvent state={3} source={4} value={5} fdOnlyServerSetting={6} clientWireSettingCount={7} logicalOpcode=1200 expectedRaw=193 packetBytes={8}",
+						Client.Profile.ProfileId,
+						Client.ConnectionId,
+						Client.session,
+						settingState,
+						settingSource,
+						useCompetitionSetting == null ? string.Empty : (useCompetitionSetting.Value ?? string.Empty),
+						useCompetitionSetting == null ? "n/a" : useCompetitionSetting.OnlyServerSetting.ToString(),
+						clientWireSettingCount,
+						settingPacketBytes));
 			}
 			Client.SendAsync(new NP_Byte(DBInit.GameServerSetting));
 			// GET_LEVEL_INFO_ACK, built by DBInit.initlevel_run, is not sent.
