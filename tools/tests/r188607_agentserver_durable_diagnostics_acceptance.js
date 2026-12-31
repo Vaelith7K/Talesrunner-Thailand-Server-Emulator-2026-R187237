@@ -35,8 +35,13 @@ ok(logger.includes('Replace("\\r", " ")') && logger.includes('Replace("\\n", " "
 
 const writes = connection.split('_connection.Tell(Tcp.Write.Create').length - 1;
 ok(writes === 4, 'all four ClientConnection TCP write paths are instrumented');
-ok((connection.match(/Tcp\.Write\.Create\([\s\S]*?\), Self\);/g) || []).length === 4,
-   'all TCP write commands nominate ClientConnection as sender');
+ok(connection.includes('private readonly IActorRef _self;') &&
+   connection.includes('_self = Self;'),
+   'ClientConnection captures its actor reference while constructor ActorContext is active');
+ok((connection.match(/_connection\.Tell\(Tcp\.Write\.Create\([^\\n]*\), _self\);/g) || []).length === 4,
+   'all TCP write commands use the captured ClientConnection actor reference as sender');
+ok(!/_connection\.Tell\(Tcp\.Write\.Create\([^\\n]*\), Self\);/.test(connection),
+   'send methods never resolve ActorBase.Self from an async call context');
 ok(connection.includes('Receive<Tcp.CommandFailed>') &&
    connection.includes('R188607DiagnosticLog.Write("TCP_COMMAND_FAILED"'),
    'asynchronous TCP command failures are captured durably');

@@ -42,6 +42,8 @@ namespace AgentServer.Network.Connections
 		}
 
 		private readonly IActorRef _connection;
+		// Capture this actor while its constructor ActorContext is active. SendAsync may run after awaits/on worker threads.
+		private readonly IActorRef _self;
 
 		private readonly object DDOS_Lock = new object();
 
@@ -104,6 +106,7 @@ namespace AgentServer.Network.Connections
 			}
 			ClientConnection clientConnection = this;
 			UntypedActor.Context.Watch(client);
+			_self = Self;
 			_connection = client;
 			EP = remote;
 			IP = ((IPEndPoint)EP).Address.ToString();
@@ -339,7 +342,7 @@ namespace AgentServer.Network.Connections
 					{
 						ushort logicalOpcode = (ushort)(payload[0] | (payload[1] << 8));
 						byte[] framedPacket = EncryptPacket(payload);
-						_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(framedPacket)), Self);
+						_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(framedPacket)), _self);
 						if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
 						{
 							bool diagnosticMapApplied;
@@ -400,7 +403,7 @@ namespace AgentServer.Network.Connections
 					return false;
 				}
 
-				_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(payload, false))), Self);
+				_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(payload, false))), _self);
 				return true;
 			}
 			catch (Exception ex)
@@ -423,7 +426,7 @@ namespace AgentServer.Network.Connections
 				{
 					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
 					byte[] array = EncryptPacket(packet, false);
-					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)), Self);
+					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)), _self);
 					if (CurrentAccount.GuildNum > 0)
 					{
 						Log.Information("R187237 GuildMatch ROOM_SOCKET_WRITE_SUBMITTED user={0} connection={1} packetKind=inner opcode={2} bytes={3}",
@@ -450,7 +453,7 @@ namespace AgentServer.Network.Connections
 				{
 					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
 					byte[] array = EncryptPacket(packet, true);
-					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)), Self);
+					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)), _self);
 					if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
 					{
 						bool diagnosticMapApplied;

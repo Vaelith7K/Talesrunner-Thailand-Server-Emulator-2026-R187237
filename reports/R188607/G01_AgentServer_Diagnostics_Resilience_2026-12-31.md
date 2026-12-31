@@ -32,6 +32,31 @@ Fallback when the executable directory is not writable:
 
 Rotated files append `.001` through `.004`.
 
+## First live capture — 2026-12-31 20:48–20:49 (local time)
+
+The uploaded `diagnostics-20261231.log` confirms the instrumented executable was running from `C:\\Users\\PC\\Desktop\\sa\\Talesrunner-R187237-MAIN\\bin\\`.
+
+Observed evidence:
+- `AGENTSERVER_START` identifies Profile `R188607`.
+- `TYPE47_SETTING_LOGIN` reports `useCompetitionEvent` as `ClientVisible`, sourced from `DatabaseRow`, value `34`, and `fdOnlyServerSetting=False`. The packet contains 690 client-wire settings.
+- `SERVERSETTING_TX_SUBMITTED` records logical1200 → raw193, map=true, payloadBytes=23787. This proves the send path reached its submission marker, not that the Client parsed the packet.
+- `TX_SUBMITTED` records the Season Channel Schedule ACK logical2125 → raw2117 (93-byte payload). The encoded schedule contains the configured Atelier RoomKinds 392–400 and 402.
+- `PLAYERCOUNT_REQUEST_HANDLED` proves a PlayerCount request reached the handler. At that moment RoomHolder contained 45 rows, with each Atelier RoomKind 392–400 and 402 cached as Min=1, Max=8.
+- The capture also shows repeated PlayerCount ACK submissions logical1624 → raw694 (550-byte payload).
+- Two `TX_EXCEPTION` events occurred at 20:49:18.493 and 20:49:18.497. Both identify `System.NotSupportedException: There is no active ActorContext`, with the stack ending at `ActorBase.get_Self()` in `ClientConnection.SendAsync(NetPacket)`, source line342.
+- No `TCP_COMMAND_FAILED` or `TCP_CONNECTION_CLOSED` marker appears in this 16-event capture. Their absence is not proof of successful remote delivery.
+
+## Follow-up correction
+
+The first live capture exposed a bug in the diagnostic patch: passing `Self` directly to `_connection.Tell(...)` causes ActorBase to resolve the current ActorContext. `SendAsync` can be invoked from asynchronous continuations, where no active ActorContext exists. The call therefore throws before the TCP write is submitted.
+
+Correction committed after reviewing the capture:
+- Capture the actor reference once in the ReceiveActor constructor (`_self = Self`) while ActorContext is active.
+- Use the captured `_self` as the sender on all four TCP write paths: NetPacket, already-resolved NetPacket, room-inner byte array, and outer byte array.
+- Extend the source acceptance test to require constructor capture and all four captured-sender call sites, and to reject the previous direct `Self` send pattern.
+
+Runtime confirmation is still pending: rebuild and deploy this follow-up commit, then collect a fresh diagnostics file. Do not infer successful socket delivery solely from `TX_SUBMITTED`.
+
 ## Validation boundary
 - Source acceptance added to the manual GitHub Actions static-validation job.
 - No Windows Release build, AgentServer runtime, induced TCP write failure, database query, or live Client parse/render test has been performed by this source change.
