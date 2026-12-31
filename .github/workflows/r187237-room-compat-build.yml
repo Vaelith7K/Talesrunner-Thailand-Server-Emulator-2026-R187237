@@ -29,6 +29,9 @@ jobs:
       - name: Validate R188607 Atelier ScheduleInfo raw381 direct parser and daily/closing windows
         run: node tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js
 
+      - name: Validate R188607 ClientScheduleOpen_Test raw193 settings source and TX translation
+        run: node tools/tests/r188607_client_schedule_override_raw193_acceptance.js
+
       - name: Validate R188607 Atelier Schedule setting raw193 delivery and raw1201 updates
         run: node tools/tests/r188607_atelier_schedule_setting_raw193_delivery_acceptance.js
 
