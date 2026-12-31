@@ -45,6 +45,11 @@ namespace AgentServer.Network.Connections
 		// Capture this actor while its constructor ActorContext is active. SendAsync may run after awaits/on worker threads.
 		private readonly IActorRef _self;
 
+		// Keep only packet metadata in memory; dump the tail when this TCP connection closes.
+		private readonly object _r188607PacketHistoryLock = new object();
+		private readonly Queue<string> _r188607PacketHistory = new Queue<string>();
+		private const int R188607PacketHistoryLimit = 24;
+
 		private readonly object DDOS_Lock = new object();
 
 		public static int TotalAgentLoginUser { get; set; } = 0;
@@ -76,6 +81,42 @@ namespace AgentServer.Network.Connections
 		/// counter, never from the account, user id, session number or IP address.
 		/// </summary>
 		public string ConnectionId { get; }
+
+		private void TrackR188607Packet(
+			string direction, string path, ushort rawOpcode, ushort logicalOpcode,
+			bool mapApplied, int payloadBytes, int frameBytes)
+		{
+			if (!string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				return;
+			}
+
+			Account account = CurrentAccount;
+			string entry = string.Format(
+				"{0}/{1} raw={2} logical={3} map={4} payloadBytes={5} frameBytes={6} login={7} inGame={8} room={9} userNum={10}",
+				direction, path, rawOpcode, logicalOpcode, mapApplied, payloadBytes, frameBytes,
+				account != null && account.isLogin,
+				account != null && account.InGame,
+				account != null ? account.CurrentRoomId : 0,
+				account != null ? account.UserNum : 0);
+
+			lock (_r188607PacketHistoryLock)
+			{
+				while (_r188607PacketHistory.Count >= R188607PacketHistoryLimit)
+				{
+					_r188607PacketHistory.Dequeue();
+				}
+				_r188607PacketHistory.Enqueue(entry);
+			}
+		}
+
+		private string GetR188607PacketHistory()
+		{
+			lock (_r188607PacketHistoryLock)
+			{
+				return string.Join(" || ", _r188607PacketHistory.ToArray());
+			}
+		}
 
 		public int session { get; set; }
 
@@ -295,15 +336,23 @@ namespace AgentServer.Network.Connections
 				if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
 				{
 					R188607DiagnosticLog.Write("TCP_COMMAND_FAILED",
-						string.Format("connection={0} command={1}", ConnectionId, failed));
+						string.Format("connection={0} command={1} recentPackets=[{2}]",
+							ConnectionId, failed, GetR188607PacketHistory()));
 				}
 			});
 			Receive<Tcp.ConnectionClosed>(delegate(Tcp.ConnectionClosed closed)
 			{
 				if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
 				{
+					Account account = CurrentAccount;
 					R188607DiagnosticLog.Write("TCP_CONNECTION_CLOSED",
-						string.Format("connection={0} remote={1} close={2}", ConnectionId, remote, closed));
+						string.Format("connection={0} remote={1} close={2} userNum={3} login={4} inGame={5} room={6} recentPackets=[{7}]",
+							ConnectionId, remote, closed,
+							account != null ? account.UserNum : 0,
+							account != null && account.isLogin,
+							account != null && account.InGame,
+							account != null ? account.CurrentRoomId : 0,
+							GetR188607PacketHistory()));
 				}
 				try
 				{
@@ -347,6 +396,8 @@ namespace AgentServer.Network.Connections
 						{
 							bool diagnosticMapApplied;
 							ushort diagnosticRawOpcode = Profile.Tx.Resolve(logicalOpcode, out diagnosticMapApplied);
+							TrackR188607Packet("TX", "NetPacket", diagnosticRawOpcode, logicalOpcode,
+								diagnosticMapApplied, payload.Length, framedPacket.Length);
 							if (logicalOpcode == (ushort)Opcodes.eServer_SEASON_CHANNEL_SCHEDULE_ACK ||
 								logicalOpcode == (ushort)Opcodes.eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_ACK)
 							{
@@ -403,7 +454,10 @@ namespace AgentServer.Network.Connections
 					return false;
 				}
 
-				_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(payload, false))), _self);
+				byte[] framedPacket = EncryptPacket(payload, false);
+				_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(framedPacket)), _self);
+				TrackR188607Packet("TX", "RawNetPacket", opcode, opcode, false,
+					payload.Length, framedPacket.Length);
 				return true;
 			}
 			catch (Exception ex)
@@ -427,6 +481,8 @@ namespace AgentServer.Network.Connections
 					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
 					byte[] array = EncryptPacket(packet, false);
 					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)), _self);
+					TrackR188607Packet("TX", "RoomInner", opcode, opcode, false,
+						packet.Length, array.Length);
 					if (CurrentAccount.GuildNum > 0)
 					{
 						Log.Information("R187237 GuildMatch ROOM_SOCKET_WRITE_SUBMITTED user={0} connection={1} packetKind=inner opcode={2} bytes={3}",
@@ -458,6 +514,8 @@ namespace AgentServer.Network.Connections
 					{
 						bool diagnosticMapApplied;
 						ushort diagnosticRawOpcode = Profile.Tx.Resolve(opcode, out diagnosticMapApplied);
+						TrackR188607Packet("TX", "ByteArray", diagnosticRawOpcode, opcode,
+							diagnosticMapApplied, packet.Length, array.Length);
 						if (opcode == (ushort)Opcodes.eServer_GET_SERVERSETTING_INFO_ACK)
 						{
 							R188607DiagnosticLog.Write("SERVERSETTING_TX_SUBMITTED",
@@ -698,6 +756,7 @@ namespace AgentServer.Network.Connections
 				bool rxMappingApplied;
 				num = Profile.Rx.Resolve(wire, out rxMappingApplied);
 				ProtocolDump.Rx(wire, num, packetReader.Buffer, CurrentAccount.isLogin, IP, ConnectionId, rxMappingApplied);
+				TrackR188607Packet("RX", "Outer", wire, num, rxMappingApplied, data.Length, data.Length);
 				GuildMatchProtocolTrace.Rx(wire, num, packetReader.Buffer, ConnectionId);
 				// Diagnostic-only (B-14): 322/1254 are client WIRE numbers (tools/trgame_client_opcodes.tsv
 				// rows 322/1254), so this spam filter stays on the raw basis; the line now prints both
