@@ -327,6 +327,26 @@ namespace AgentServer.Network.Connections
 						ushort logicalOpcode = (ushort)(payload[0] | (payload[1] << 8));
 						byte[] framedPacket = EncryptPacket(payload);
 						_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(framedPacket)));
+						if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+						{
+							bool diagnosticMapApplied;
+							ushort diagnosticRawOpcode = Profile.Tx.Resolve(logicalOpcode, out diagnosticMapApplied);
+							if (logicalOpcode == (ushort)Opcodes.eServer_SEASON_CHANNEL_SCHEDULE_ACK ||
+								logicalOpcode == (ushort)Opcodes.eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_ACK)
+							{
+								R188607DiagnosticLog.Write("TX_SUBMITTED",
+									string.Format("connection={0} userNum={1} logical={2} raw={3} map={4} payloadBytes={5} frameBytes={6} payloadHex={7}",
+										ConnectionId, CurrentAccount.UserNum, logicalOpcode, diagnosticRawOpcode, diagnosticMapApplied,
+										payload.Length, framedPacket.Length, BitConverter.ToString(payload)));
+							}
+							if (logicalOpcode == (ushort)Opcodes.eServer_GET_SERVERSETTING_INFO_ACK)
+							{
+								R188607DiagnosticLog.Write("SERVERSETTING_TX_SUBMITTED",
+									string.Format("connection={0} userNum={1} logical={2} raw={3} map={4} payloadBytes={5} frameBytes={6} payloadHex={7}",
+										ConnectionId, CurrentAccount.UserNum, logicalOpcode, diagnosticRawOpcode, diagnosticMapApplied,
+										payload.Length, framedPacket.Length, BitConverter.ToString(payload)));
+							}
+						}
 						if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
 							&& logicalOpcode == (ushort)Opcodes.eServer_SEASON_CHANNEL_SCHEDULE_ACK)
 						{
@@ -403,6 +423,18 @@ namespace AgentServer.Network.Connections
 					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
 					byte[] array = EncryptPacket(packet, true);
 					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
+					if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+					{
+						bool diagnosticMapApplied;
+						ushort diagnosticRawOpcode = Profile.Tx.Resolve(opcode, out diagnosticMapApplied);
+						if (opcode == (ushort)Opcodes.eServer_GET_SERVERSETTING_INFO_ACK)
+						{
+							R188607DiagnosticLog.Write("SERVERSETTING_TX_SUBMITTED",
+								string.Format("connection={0} userNum={1} logical={2} raw={3} map={4} payloadBytes={5} frameBytes={6} payloadHex={7}",
+									ConnectionId, CurrentAccount.UserNum, opcode, diagnosticRawOpcode, diagnosticMapApplied,
+									packet.Length, array.Length, BitConverter.ToString(packet)));
+						}
+					}
 					if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
 						&& opcode == (ushort)Opcodes.eServer_GET_SERVERSETTING_INFO_ACK)
 					{
