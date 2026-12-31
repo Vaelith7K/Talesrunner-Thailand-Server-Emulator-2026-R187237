@@ -124,8 +124,8 @@ The ScheduleInfo label is display-only. Supplying bounds does not itself authori
 - Client native dispatcher/parser and ScheduleInfo comparison logic: statically inspected from the SHA-verified Client executable.
 - R188607 raw381 serializer and mapping: source inspected.
 - Login sender and closed-window refresh actor: source updated on the working branch.
-- Acceptance test: updated to assert the 04:59:00 inclusive boundary and absence of a separate Closing interval.
-- GitHub source readback is not equivalent to running the Node acceptance test or compiling C#.
+- The committed acceptance script was executed in a V8 in-memory harness with the exact current-branch GitHub source files exposed through a virtual `fs.readFileSync`: **38/38 assertions passed**.
+- This harness execution is not a native Node process in a repository checkout and does not compile C#.
 
 ### Not yet verified
 
