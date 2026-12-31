@@ -1704,3 +1704,27 @@ Trace child vtable slot +0xD8 reached from `0x1416D8720` (base CGUIControl targe
 
 ### Next exact Client target
 Trace the actual renderer/input path that consumes the `CGUIControl` flags bit0x02 or the `DisableImg` control's own type (TabBtn1DisImg in both supplied resources). Determine whether the control is visually drawn, receives hit testing, or merely gets layout refreshed. Do not change resource dates or add Server date enforcement until that Client behavior and Server authority requirement are proven.
+
+
+### Latest native schedule override xref audit — 2026-12-31
+
+- Re-opened the SHA-verified R188607 Client binary and searched all direct code references to `ClientScheduleOpen_Test` at VA `0x141CE49C8`. There are **five** references:
+  1. `0x1401FF334` — Collection Tab selection gate `0x1401FF210`.
+  2. `0x1401FFC60` — Collection refresh `0x1401FFB30`.
+  3. `0x1402088EE` — Atelier Collection panel Date/GuideBtn/GradeTabBtn/GetBtn updater `0x140208660`.
+  4. `0x14030E340` — additional setting/time helper `0x14030E290`, called from `0x14030D229` in surrounding method `0x14030D180`; downstream owner/return contract not fully assigned.
+  5. `0x14038AED6` — generic custom-text UI loader `0x14038AD00`.
+
+- The first three are Collection-specific and all access the same Client singleton map at +0x93C8. Their normal Collection TabData gate is strict: allowed only while `now > Start && now < End`; exact equality at either endpoint is outside the range. `0x140208660` uses `0x140ECD820` + `0x140ECDB50` for the current Client millisecond timestamp and applies that state to Date/GuideBtn/GradeTabBtn/GetBtn controls.
+
+- The generic loader `0x14038AD00` reads resource keys `Check_Time`, `StartTime` and `EndTime`. When Check_Time is true and ClientScheduleOpen_Test is zero, it allows equality at both ends (`StartTime <= now <= EndTime`). It is called from eight observed callsites: `0x1403418DF`, `0x14038C6CA`, `0x140390109`, `0x1403903D8`, `0x1405F6A16`, `0x140FC0160`, `0x14103BF02`, `0x141243E9C`. Not all caller feature owners are classified yet.
+
+- **Risk correction:** `ClientScheduleOpen_Test` is a shared singleton setting, not a Collection-only switch. A nonzero override can bypass date checks outside the two Collection tabs, including the generic custom-text UI loader. Do not turn it on as an unproven Collection fix. The key-map population source and actual deployed runtime value are still unknown; the observed getter falls back to 0 only when the key is absent.
+
+- Followed blocked row `DisMent` through the Message Manager: gate `0x1401FF210` → wrapper `0x1400CA740` → manager singleton `0x14136D640` / method `0x14136D6B0` → child control named `Message` → text setter at vtable +0x30. Research `gui/message.gui` has Dialog/StaticText Message (blob `01a303939fe4142068de0b720ce84a470e3b8f37`). This proves generic Dialog text routing, not a toast type. Both Atelier resource rows have empty DisMent.
+
+- Clock correction: `0x140ECD820` returns the Client clock manager; `0x140ECDB50` computes the current clamped millisecond timestamp. Do not treat it as day ordinal.
+- Dedicated parameter report updated: `reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`, now §§16–18 contain the five xrefs, generic loader, Message dialog route and clock clarification.
+- No resource value, runtime Client setting, Server code, DB value or event activation flag was modified. No live Client config inspection, Node execution, Release build, AgentServer restart or Client boundary test was performed.
+
+**Next exact targets:** identify the setting-map population path for singleton +0x93C8; determine which configuration source can assign ClientScheduleOpen_Test; classify the owner of helper 0x14030D180/0x14030E290; map the eight 0x14038AD00 callers before considering any global override. Keep this within G01 and do not use the override speculatively.
