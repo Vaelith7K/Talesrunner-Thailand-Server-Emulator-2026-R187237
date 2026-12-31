@@ -318,3 +318,47 @@ Interpretation:
 - TX trace present (expected logical=2125/raw=2117/map=true): only then proceed to capture the wire payload/Client receive and trace the Client parser/UI consumer. The trace proves Tcp.Write submission, not remote receipt.
 
 No source, DB, opcode, RoomKind allowlist, schedule row ID, or Client resource was changed in response to this excerpt. Existing complete runtime RoomKinds row (392,393,394,395,396,397,398,399,400,402; row id=1) remains unchanged. Do not guess a replacement row ID or further modify the allowlist.
+
+
+## 13. 2026-12-31 12:27:35 live EventChannel request and Schedule TX confirmation
+
+User supplied a second runtime excerpt, now covering the actual EventChannel initialization moment. It gives a positive same-connection sequence:
+
+```
+12:27:35 RX raw=1015 logical=1513 ... eServer_ROOM_LIST_REQ
+12:27:35 RX raw=957 logical=65 ... eServer_COMPETITION_EVENT_PARTY_USER_INFO_REQ
+12:27:35 R188607 Type47 gate writer queued connectionId=3d951507-000001 session=-1735589613 user=1 ... partyType=148 subPartyType=0
+12:27:35 SeasonChannelSchedule profileLayout=R188607 activeEventType=34 source=ServerSetting entries=1 first=1 autoAddedAtelierKinds=false
+12:27:35 SeasonChannelSchedule row id=1 start=2026-01-01 00:00:00 end=2099-12-31 23:59:59 roomKinds=392,393,394,395,396,397,398,399,400,402 containsAtelierRoomKinds=true
+12:27:35 R188607 SeasonChannelSchedule TX submitted connection=3d951507-000001 userNum=1 logical=2125 raw=2117 map=true payloadBytes=93 frameBytes=103
+12:27:35 RX raw=1280 logical=598 ... eServer_COMPETITION_EVENT_PARTY_INFO_REQ
+12:27:35 RX raw=1682 logical=301 ... eServer_COMPETITION_EVENT_TODAY_GAME_REQ
+```
+
+### What this proves
+
+- The actual initialization interval does include raw957, so the prior 12:23 excerpt simply began too late for this request.
+- The active R188607 Handler resolved the effective membership as PartyType 148 / SubPartyType 0. The positive PartyType gate therefore passed.
+- The active ServerSetting schedule row is complete for Atelier, including all ten RoomKinds and row id=1.
+- The Server reached ClientConnection.SendAsync's Tcp.Write submission for logical ACK 2125, resolved raw wire 2117 with mapping enabled, on the same connection id as raw957. This is stronger than merely constructing the serializer or logging its row.
+- The TX log proves Actor/Tcp.Write submission. It still does not independently prove the remote Client socket received, decrypted or parsed raw2117.
+- There is no incoming raw2116 in this excerpt. The raw2117 ACK remains proactively sent by the raw957 PartyUserInfo handler; this is not evidence of a client-originated Schedule request.
+
+### Follow-on Event data requests — separate dispatch paths
+
+Immediately after the Schedule TX line, the Client sent:
+- raw1280 / logical598 eServer_COMPETITION_EVENT_PARTY_INFO_REQ. Active dispatch in ClientConnection.cs calls CompetitionEventHandle.Handle_GetPartyPointInfo; it executes stored procedure usp_competitionEvent_partyInfo, builds CompetitionEvent_PartyInfo rows with PartyType, point and userDiffPercent, and calls SendAsync for its ACK.
+- raw1682 / logical301 eServer_COMPETITION_EVENT_TODAY_GAME_REQ. Active dispatch calls CompetitionEventHandle.Handle_TodayGameInfo, which sends CompetitionEvent_TodayGameInfo. That serializer currently writes a fixed/static payload (including DateTime.Today and DateTime.Today+24h); it does not load a live event row.
+
+These follow-on requests show that the Client continues issuing Competition Event data requests after the Schedule TX submission, but do not by themselves prove the Client parsed raw2117 or prove these two ACKs are responsible for hidden Atelier stage controls. The PartyInfo/TodayGame send paths have no matching targeted TX-submitted trace in this capture; only their receive/dispatch and source send call are established.
+
+### Updated decision boundary
+
+The earlier hypotheses raw957 never triggered, PartyType=0 suppressed Schedule, and Schedule never reached Tcp.Write are disproven for this 12:27:35 connection. Do not spend more time on those gates or alter the complete RoomKinds list.
+
+Next investigation should move beyond Server PartyType/allowlist:
+1. Verify visually whether the ten Atelier stage buttons appeared after this run.
+2. If still absent, investigate the R188607 Client raw2117 receive/parser and downstream consumer, correlating the active row id=1 and RoomKinds string with the selector/control rendering path. Existing native EventChannelListInfo research proves the 2025Atelier TypeID47 catalog/GUI builder chain but leaves the selected-name writer and visible row callback open; do not conflate that resource parser with the raw2117 network parser.
+3. Only investigate PartyInfo and TodayGame ACK payload semantics if the Client evidence shows those panes/requests are prerequisites for the stage list. TodayGame's static serializer is a known limitation, but no dependency to stage visibility is yet proven.
+
+No source code, DB rows, opcode maps, ServerSetting, schedule row ID or Client resources were modified for this capture. No Release build or native Client acceptance test is claimed.
