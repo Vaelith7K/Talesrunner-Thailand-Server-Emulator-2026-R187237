@@ -7135,3 +7135,15 @@ SELECT fdKey, fdValue, fdOnlyServerSetting, fdDesc
 FROM tblserversettinginfo
 WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 ```
+
+
+### Read-only Navicat diagnostic committed — 2026-12-31
+
+- Added `database/diagnostics/G01_ClientScheduleOpen_Test_ReadOnly.sql`, blob `af4923c2c31905ee82aca79d97e8b37742a90142`.
+- Script runs two SELECTs only: matching row with fdValue/fdOnlyServerSetting/fdDesc and derived raw193 visibility; duplicate-key count after the same space-removal/case-insensitive normalization as AgentServer.
+- Acceptance test updated to read this SQL file and ensure no data/DDL mutation statements: `tools/tests/r188607_atelier_schedule_setting_raw193_delivery_acceptance.js`, current blob `61a66b0ace29cfa46544f4e4753f763258db38f1`.
+- Existing manual workflow includes the test: blob `03a61909b18b648b1cfd3b6017d9667a4402a31f`.
+- GitHub source/report readback assertions passed **12/12** for the SQL/test/workflow/startup diagnostic and historical-file evidence boundary. V8 syntax compile-only passed; script body not executed; workflow not triggered.
+- No live MariaDB row result is available. Historical uploaded SQL files were stored-procedure/source dumps, not tblserversettinginfo SELECT output. Exact key was absent in those files.
+- Next operator step: run `database/diagnostics/G01_ClientScheduleOpen_Test_ReadOnly.sql` in Navicat Premium and supply the result; then compare it with the `R188607_CLIENT_SCHEDULE_OVERRIDE` startup log after AgentServer restart. Do not modify the row or set nonzero before an isolated cross-consumer test.
+
