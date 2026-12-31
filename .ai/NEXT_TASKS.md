@@ -2179,3 +2179,21 @@ If Server state/value/visibility is wrong, inspect the read-only DB diagnostic b
 Report: `reports/R188607/G01_raw193_ServerSetting_TX_trace_2026-12-31.md`.
 
 [ ] Rebuild/restart AgentServer with durable R188607 diagnostics; inspect log/R188607/diagnostics-yyyyMMdd.log for logical1200 ServerSetting, logical2125 Schedule ACK, and logical694 PlayerCount ACK. Record row count from ACK payload and compare mapping/raw opcode. Then continue TypeID47 useCompetitionEvent=34 gate / GUI construction path; do not treat PlayerCount ACK as proven cause of missing Join buttons.
+
+
+## CURRENT NEXT G01 ACTION — determine TypeID47 root readiness in the official Client (2027-01-01)
+
+Assume the Client and GUI package are complete official-server files. Do not request or search for another package and do not change GUI resources on the basis of the old parent SubDlgRoute strings.
+
+The native TypeID47 path is:
+1. Final primary vtable is `0x141CDA0D0`; slot `+0x08` calls `0x14016CCC0`.
+2. `0x14016CCC0` calls root loader `0x140D3F510`.
+3. Root loader gates on Client manager WORD `+0x9788`, accepting only PartyType 148 or 149.
+4. It calls `0x1413E1CA0` for `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui`; the returned pointer is stored at owner `+0x30`.
+5. The callback immediately calls `0x140D3FFF0`, which returns true only when owner `+0x30` is non-null and bit `0x2` of DWORD `rootUI+0x18` is set. A false result diverts to cleanup.
+
+Next investigation/test must distinguish these three conditions in the same open attempt: PartyType word before loader; loader return pointer; readiness predicate result. If PartyType is wrong, inspect the earlier Client PartyUserInfo ACK dispatch/order. If GUI loader returns null, use Client-side `CTRUserInterface::loadGUI failed! %s`, `no controls.`, or `not a dialog.` diagnostics. If it returns a pointer but readiness is false, trace the GUI object's initialization/ready bit. Do not "fix" this by altering PartyType/PlayerCount/Schedule/ACK/DB without proof.
+
+TypeID47's MyAtelier button is also native-wired: primary vtable `+0x48 -> 0x14016F630`, secondary interface `0x141CDA2E0 +0x28 -> 0x14016F6C0`; the handler matches `MyAtelierBtn` and constructs a dedicated dialog/controller. Existing raw957/raw1280 and raw1682 packet pairs are not exclusive to TypeID47; the server's collectionGroup23 log is supportive correlation, not standalone proof of the root being displayed.
+
+Report: `reports/R188607/G01_Atelier_TypeID47_Callback_Gating_and_Runtime_Packet_Attribution_2027-01-01.md`.
