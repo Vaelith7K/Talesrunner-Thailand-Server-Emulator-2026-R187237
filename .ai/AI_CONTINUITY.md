@@ -1,18 +1,16 @@
 # AI Continuity — R188607
 
-## CURRENT G01 FRONTIER — 2026-12-31 (Raw2117 ID-first correction; Client callback bridge)
+## CURRENT G01 FRONTIER — 2026-12-31 (Raw2117 ID-first correction; listener attachment unresolved)
 
-- Latest user runtime 12:27:35 on connection 3d951507-000001 proves raw957 PartyUserInfo → PartyType148/SubPartyType0 → EventType34 ServerSetting row id1 with all ten RoomKinds392,393,394,395,396,397,398,399,400,402 → Schedule ACK TX submitted logical2125/raw2117/map=true/payloadBytes93/frameBytes103.
-- Important correction to earlier reports: exact R188607 binary SHA256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4, parser VA 0x1407B3180, reads Int32 rowId BEFORE the three strings. It stores strings at in-memory offsets +0/+0x20/+0x40 and the previously buffered ID at +0x60; row stride0x68. Wire read order and in-memory field layout differ. Previous conclusion (strings then ID) was wrong and is superseded by report §14.
-- The actual correct row wire order is Int32 rowCount, then per row Int32 rowId, UInt16+Start bytes, UInt16+End bytes, UInt16+RoomKinds bytes.
-- Server serializer was corrected back to ID-first (the original shared legacy row order). All profiles now share the same row wire layout. useR188607WireLayout still gates only the R188607/EventType34 Atelier RoomKinds append and profile diagnostics; allowlist and override precedence are unchanged.
-- Exact callback path after parser: raw2117 parser calls CNetClientManager+0x6618 vtable slot +0x2F18 (0x1407B3315). Callback wrapper 0x141636910 obtains CTRLobbyUI via 0x14123C030, loads EventChannel parser/list object at CTRLobbyUI+0x2D00 (global 0x142B40AD0), obtains attached listener at object +0x30, then when non-null invokes listener vtable slot +0xC0 with the parsed vector and a byte argument.
-- The EventChannel list/parser object is constructed by 0x141058AB0 at CTRLobbyUI initializer callsite 0x14123BB47. Constructor initializes +0x30 listener field null. The writer attaching the concrete listener and the vtable +0xC0 target/visible control effect remain unproven. The callback bridge is confirmed; direct button rendering is not.
-- Runtime TX payloadBytes93 exactly matches the ID-first body size for the logged strings: opcode2 + count4 + rowId4 + string fields (21+21+41) = 93. This is a size cross-check, while parser disassembly proves order.
-- Corrected source commit: f68f978fae102e145ebcc6a7979c3c0013c212c3; acceptance update 59fc1b12bde04ae3236dda5b17aedee68cb7ede3. Report §14 commit 49237f2e2fde244f81856d9c0bd4b4e17bc1ad51; callback trace appendix commit 010b6da9e107782d42e31d4dd5ed9e60afd2de16.
-- Current source/readback assertions passed 9/9 for ID-first row order, profile-shared wire layout, Atelier-only list append, override precedence, response order and TX trace. This is not Node acceptance execution, Release build, GitHub Actions or live Client verification.
-- Next: build AgentServer Release and repeat live EventChannel load with corrected serializer. Verify buttons. If still absent, trace the +0x30 listener writer and concrete vtable +0xC0 method from wrapper 0x141636910; do not touch RoomKinds, PartyType or row id.
-- Keep G01 only.
+- Latest runtime 12:27:35 on connection 3d951507-000001 proves raw957 PartyUserInfo → PartyType148/SubPartyType0 → EventType34 ServerSetting row id1 with all ten RoomKinds392,393,394,395,396,397,398,399,400,402 → Schedule ACK TX submitted logical2125/raw2117/map=true/payloadBytes93/frameBytes103.
+- Exact R188607 Client binary SHA256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; parser 0x1407B3180 reads Int32 rowId BEFORE three strings. It stores the strings at in-memory offsets +0/+0x20/+0x40 and buffered ID at +0x60 (stride0x68). Previous strings-first report conclusion was wrong; superseded by G01 Schedule report §14.
+- Actual wire order: Int32 rowCount; each row Int32 rowId, UInt16-length Start, UInt16-length End, UInt16-length RoomKinds.
+- Server serializer corrected to shared ID-first order for every profile. useR188607WireLayout gates only the R188607/EventType34 Atelier RoomKinds append and diagnostics. Ten IDs and override precedence unchanged.
+- Raw2117 parser callback chain: CNetClientManager+0x6618 vtable slot +0x2F18 at 0x1407B3315 → wrapper 0x141636910 → CTRLobbyUI+0x2D00 parser/list object → attached listener field +0x30 → listener virtual +0xC0 if non-null. This proves the bridge but not the final listener target or visible stage rendering.
+- Parser/list +0x30 lifecycle: constructor 0x141058AB0 writes null at 0x141058B64; CTRLobbyUI cleanup 0x14123BC10 clears it at 0x14123BCFF. Bounded scan of 212 root-getter callsites did not identify a confirmed non-null writer. Candidate store 0x1415DEDF3 was a false positive because its base came from CTRLobbyUI+0x2D38 rather than +0x2D00. This does not prove the listener is always null; indirect/helper/alias paths remain open. Report §15 and EventChannelListInfo report §13.
+- Current source-readback assertions 9/9 for ID-first order, shared layout, Atelier-only append, override precedence, response sequence and TX trace. Not Node execution, Release build, Actions or post-correction live test.
+- Next: build AgentServer Release; restart and load EventChannel. If stages remain absent, identify +0x30 listener attachment/registration then listener vtable +0xC0 body. Do not change RoomKinds, PartyType, schedule row id, DB or Client resources by guess.
+- G01 only.
 
 > Compact resume pointer. Read this file first; load only the active workstream's report. GitHub is the project memory/archive.
 
