@@ -574,3 +574,25 @@ To avoid repeating a query that may already exist in user-provided files, three 
 A further file `ข้อความที่วาง (1)(4).txt` (72,599 bytes, 566 lines) is a `findstr` output showing source-code references to database connection setup; it is not a database query result. A file `ข้อความที่วาง (1)(20261230-172344).txt` (10,316 bytes, 305 lines) contains competition-event stored-procedure definitions, not a settings-table row export.
 
 **Conclusion:** none of these historical Library artifacts establishes whether `ClientScheduleOpen_Test` currently exists in the user's MariaDB, its `fdValue`, or its `fdOnlyServerSetting`. Do not infer the live row state from the procedures that happen to query `tblServerSettingInfo`. The read-only Navicat query in §20.5 remains the shortest authoritative check.
+
+
+## 22. Read-only Navicat query artifact and safety guard
+
+A reusable SQL file is committed for the next operator DB check:
+
+- `database/diagnostics/G01_ClientScheduleOpen_Test_ReadOnly.sql`
+- Blob SHA: `af4923c2c31905ee82aca79d97e8b37742a90142`
+- Contains two `SELECT` statements only:
+  1. Return matching `fdKey`, `fdValue`, `fdOnlyServerSetting`, `fdDesc`, and a derived wire-state label.
+  2. Count duplicate rows after applying the same case-insensitive space-removal normalization used by AgentServer.
+- No INSERT/UPDATE/DELETE/DDL statement is present. `REPLACE(fdKey, ' ', '')` is a read-only string expression.
+
+The existing acceptance test now reads this SQL artifact and rejects write/DDL statements when they occur as SQL statements (not when a harmless function such as REPLACE appears in a WHERE expression).
+
+Latest relevant artifact SHAs:
+- SQL diagnostic: `af4923c2c31905ee82aca79d97e8b37742a90142`.
+- Extended test: `61a66b0ace29cfa46544f4e4753f763258db38f1`.
+- Workflow (still manual-only): `03a61909b18b648b1cfd3b6017d9667a4402a31f`.
+- R188607 startup diagnostic source: `0e022b081786106fedf4dd20c94af9a8d372fd8b`.
+
+Readback assertions for the SQL/test/workflow/source/report boundary passed **12/12**. V8 compile-only syntax check passed. This does not mean the Node acceptance script was executed; no GitHub Actions run, DB query, AgentServer restart, raw193 capture or live Client test occurred.
