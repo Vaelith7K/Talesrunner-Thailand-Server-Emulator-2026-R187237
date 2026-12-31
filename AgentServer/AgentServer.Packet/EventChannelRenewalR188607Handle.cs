@@ -50,6 +50,17 @@ namespace AgentServer.Packet
 				"R188607 EventChannelRenewal request captured connectionId={ConnectionId} session={Session} userNum={UserNum} rawReq={RawReq} expectedRawAck={ExpectedAck} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=payload-contract-pending packet={PacketHex}",
 				client.ConnectionId, client.session, client.CurrentAccount.UserNum, rawOpcode, expectedAck, packetBytes, bodyBytes, last, hex);
 
+			// Persist a bounded request sample to the R188607 daily diagnostics file.
+			// The existing Serilog warning is separate from this durable low-volume sink.
+			int capturedBytes = Math.Min(packetBytes, 256);
+			string capturedHex = capturedBytes > 0
+				? BitConverter.ToString(decryptedPacket, 0, capturedBytes)
+				: string.Empty;
+			R188607DiagnosticLog.Write("EVENT_CHANNEL_RENEWAL_CAPTURED",
+				string.Format("connection={0} session={1} userNum={2} rawReq={3} expectedRawAck={4} packetBytes={5} bodyBytes={6} lastByte={7} capturedBytes={8} truncated={9} ackSent=false reason=payload-contract-pending packet={10}",
+					client.ConnectionId, client.session, client.CurrentAccount.UserNum, rawOpcode, expectedAck,
+					packetBytes, bodyBytes, last, capturedBytes, packetBytes > capturedBytes, capturedHex));
+
 			// Intentionally no ACK: ACK opcode identity alone is not enough to construct
 			// a Client-acceptable body. The next Client test can now prove the request
 			// reaches this route without risking a guessed serializer or DB mutation.
