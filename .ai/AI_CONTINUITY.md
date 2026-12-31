@@ -2463,3 +2463,15 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 - Same EventChannel receiver subobject at parser/list object `0x142B40AD0 + 0x30` has distinct virtual callback slots: `+0xC0` raw2117 Schedule row vector; `+0x160` TeamPointAck; `+0x168` PointGathering RankAck; `+0xD8` keyed-tree update (business meaning unknown).
 - This cross-reference narrows receiver role but does not identify its concrete vtable, non-null attachment writer, `+0xC0` implementation, or TypeID47/UI update. Do not change Server/DB from this evidence.
 - Next target: identify the receiver vtable and pointer writer for parser/list `+0x30`; maintain boundary between raw2117 network parser and EventChannelListInfo resource parser.
+
+
+## CURRENT G01 FRONTIER — 2026-12-31 (Live raw2117 ID-first payload now confirmed)
+
+- Supersedes the earlier continuity note saying the post-correction raw2117 payload hex had not yet been captured. The user's 16:25:54 rebuilt-AgentServer log contains `logicalPayloadHex`.
+- Exact runtime payload: `4D-08-01-00-00-00-01-00-00-00-13-00...`; decoded logical2125, rowCount=1, rowId=1 FIRST, Start length19 = `2026-01-01 00:00:00`, End length19 = `2099-12-31 23:59:59`, RoomKinds length39 = `392,393,394,395,396,397,398,399,400,402`. Total logical payloadBytes=93; outer raw=2117; map=true.
+- Same session connection `a354054c-000001`: RX raw957/logical65 PartyUserInfo; Server queues Type47 gate writer status0, partyType148, subPartyType0. Then RX raw1280/logical598 PartyInfo and raw1682/logical301 TodayGame. Server schedule row is EventType34, id1, start/end above and ten Atelier RoomKinds.
+- The supplied excerpt contains no RX raw207. Therefore QuickJoin has not been demonstrated in this capture. Keep the missing RoomKindInfo/PlayerCount/MapInfo findings conditional; no guessed DB seed.
+- **Closed:** do not repeat or alter raw2117 ID-first serialization based on the old order concern. Runtime payload construction now matches the SHA-verified Client parser.
+- **Still open:** Client receipt/rendering of raw2117 and the Atelier SelectMode Join control path. Only after raw207 arrives should the Server room-creation branch be diagnosed with the exact RoomKind/MapNum.
+- Detailed report updated: `reports/R188607/G01_Atelier_QuickJoin_and_RoomKind_Server_Blocker_2026-12-31.md`.
+- No C# source, DB row, Client binary/resource, schedule setting or room metadata was changed by this test. TX payload submission is proven; Client receive/render remains unproven.
