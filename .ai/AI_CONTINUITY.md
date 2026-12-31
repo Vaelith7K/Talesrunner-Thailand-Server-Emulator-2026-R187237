@@ -1,27 +1,17 @@
-# AUTHORITATIVE SCOPE OVERRIDE — 2026-12-22
-
-**Read `.ai/WORK_REGISTRY.md` before using any task list in this continuity file.** The project now has exactly nine primary work groups. **Only G01 Lobby Event is active for implementation.** G02–G09 are registered/queued and must not be started in parallel. Type155, Type49, MyRoom, PC Room, Emblem and other named topics below are preserved historical evidence and future owned work, not permission to resume them now.
-
-The active task queue is `.ai/NEXT_TASKS.md`; the previous 92 KB queue is preserved at `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`. If older text below says P1/P2, lists next workstreams, or appears to conflict with the registry, treat it as historical technical continuity only. The registry and active queue control scope and priority.
-
-G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` distinct from `GoToPark_169`. Check the live branch HEAD before edits. Preserve all historical reports and corrections.
-
----
-
 # AI Continuity — R188607
 
 
-## CURRENT G01 FRONTIER — 2026-12-31 (A1-9 ScheduleInfo closed-state correction)
+## CURRENT G01 FRONTIER — 2026-12-31 (Atelier ScheduleInfo recurring hourly correction)
 
-- A1-9 user clarification controls: Atelier ScheduleInfo must show `04:00 ~ 04:59` when active and `--:--` during the closed interval 04:59–05:00. Do not display a separate `04:59 ~ 05:00`.
-- Client raw381/logical546 direct parser `0x140762200` writes Int64 bounds to manager +0x9708/+0x9710. Native updater `0x140170140` is inclusive at both ends and returns to placeholder only when `now > end`.
-- Exact corrected bounds: 04:00:00.000–04:59:00.000 inclusive. At 04:59:00.000, active text still displays; after that, Client must receive next-day bounds so it returns to `--:--`.
-- Committed source correction: `LoginTrafficManager.SendR188607ScheduleInfo` now uses strict `scheduleNow > scheduleEnd` to roll to tomorrow. The once-per-day Quartz actor waits until strictly after the 04:59 boundary and refreshes logged-in R188607 sessions with next-day bounds. No special Closing bounds remain.
-- Changed files: `AgentServer/AgentServer.Holders/LoginTrafficManager.cs`, `AgentServer/AgentServer.Holders/LoginTrafficActor.cs`, `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js`.
-- Updated parameter/protocol reports: `G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md` and `G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+- Latest user clarification controls: Atelier opens every hour. 04:00 ~ 04:59 was only an example for the 04:00 hour. Every hour must display HH:00 ~ HH:59; after the inclusive HH:59:00.000 end bound, show --:-- until the next :00.
+- Client raw381/logical546 direct parser 0x140762200 writes Int64 bounds to manager +0x9708/+0x9710. Native updater 0x140170140 is inclusive at both ends and returns to placeholder only when now > end.
+- Current branch source now calculates scheduleNow.Date.AddHours(scheduleNow.Hour) through +59 minutes. After the end, it advances both bounds one hour and logs NextHour so the Client stays blank through the closed remainder.
+- The Quartz Actor waits during every hour's minute 59 until strictly after that hour's :59:00.000, uses the hour-start as its once-per-hour sentinel and refreshes logged-in R188607 clients with next-hour bounds. It is no longer once per day.
+- Changed source: AgentServer/AgentServer.Holders/LoginTrafficManager.cs and AgentServer/AgentServer.Holders/LoginTrafficActor.cs; serializer and opcode mapping unchanged.
+- Updated acceptance test: tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js; updated detailed reports: G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md (filename retained) and G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md. Collection-resource report clarifies this is separate from its date fields.
 - raw1463/raw350, raw2117 Season Channel Schedule, raw317 SmartChannel Schedule and DB event activation remain separate; untouched.
-- The committed JS acceptance script was executed with exact GitHub readback sources in a V8 in-memory virtual-filesystem harness: 38/38 assertions passed. Native Node-process execution, AgentServer Release build, service restart, raw381 capture, deployed timezone check and live Client boundary matrix remain pending. No DB/settings/resources changed.
-- Next: finish GitHub readback and current task reports, then obtain Release build and controlled live checks at 03:59:59.999, 04:00, 04:58:59.999, 04:59:00.000, 04:59:00.001, 04:59:59.999 and 05:00. Keep G01 only.
+- Hourly change is committed to GitHub branch work/r187237-room-inner-opcode-compat. Run the updated acceptance script against current branch; AgentServer Release build, restart, timezone, outgoing raw381 capture and live Client hourly-boundary checks remain pending. No DB/settings/resources changed.
+- Next: finish source/readback and boundary assertions, then rebuild AgentServer Release and test e.g. 11:00–11:59, 11:59:00.001 placeholder, 12:00–12:59, plus midnight rollover. Keep G01 only.
 
 
 > Compact resume pointer. Read this file first; load only the active workstream's report. GitHub is the project memory/archive.
