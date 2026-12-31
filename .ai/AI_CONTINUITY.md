@@ -2607,3 +2607,21 @@ The user's clarification that “the Lobby Event page is Atelier” is correct: 
 **Proof boundary:** the Research resource blobs and static Client paths are verified, but installed-package identity, root GUI load success, duplicate-button hit-test selection, selector-row click handoff, and Type47+0x78 writer are not proven. The child-route mismatch does not establish that the Atelier root itself is blank.
 
 **Next exact work:** follow TypeID47 root GUI load via initializer `0x14016BEB0` / helper `0x140D47BD0` and the relevant generic route loader; preserve the open TypeID47+0x78 writer gate. Do not patch/repack until the installed resources are identified. Once correct SelectMode is visible, capture Join_1 raw207 before investigating QuickJoin. Detailed synthesis: `reports/R188607/G01_Atelier_Lobby_Event_Layered_Route_Clarification_2027-01-01.md` (report commit `d54c055125a00854f3ecada66cc9031fbf7b5ce3`).
+
+
+## G01 update — TypeID47 root readiness and MyAtelier event route (2027-01-01)
+
+The user confirms the Client and GUI/resource set are complete official-server files. Do not continue to frame the issue as missing resources and do not ask for the package again.
+
+Corrected native dispatch detail:
+- TypeID47 constructor `0x14016BB50` overwrites the initial base vtable with final primary vtable `0x141CDA0D0` at `0x14016BCAB`.
+- Final primary vtable `+0x08` points to TypeID47 callback `0x14016CCC0`; that callback calls base root loader `0x140D3F510`, then checks final-vtable `+0x18` at `0x140D3FFF0`.
+- `0x140D3FFF0` returns false for a null root pointer at owner `+0x30`; otherwise it returns bit 1 of DWORD `rootUI+0x18` (test `(value & 0x2) != 0`). Thus even a non-null GUI load can fail the TypeID47 readiness gate.
+- Base root loader only accepts manager word `+0x9788` values 148 or 149, calls GUI loader `0x1413E1CA0` on the direct Atelier root path, then binds `SelectMode` and `Sylinder`.
+- Final TypeID47 vtable `+0x48` is `0x14016F630`; its secondary interface dispatches to `0x14016F6C0`. That function compares the event name with `MyAtelierBtn` and constructs its dialog/controller through `0x140169A20`. Type47 construction also references its Atelier collection-main data block.
+- Raw957/raw1280 can also originate from `IEventChannelRenewalDialog`; TodayGame raw1682 has other callsites. Do not use those packets alone to claim TypeID47 root success. Server TX_SUBMITTED does not prove Client parser execution.
+- Server logs show a matching Atelier-like packet cluster including My Atelier collection raw2169/logical2177 inner2, group23/mapped type187; this is supporting correlation, not a unique native callsite attribution.
+
+Exact report: `reports/R188607/G01_Atelier_TypeID47_Callback_Gating_and_Runtime_Packet_Attribution_2027-01-01.md`.
+
+Next proof target is Client state immediately before/after TypeID47 root loading: PartyType `manager+0x9788`, GUI loader return / owner `+0x30`, readiness bit `(rootUI+0x18) & 0x2`, and continuation from `0x14016CCC0`. No Server/DB/resource change, build, repack, Actions run, or live Client test was performed in this report.
