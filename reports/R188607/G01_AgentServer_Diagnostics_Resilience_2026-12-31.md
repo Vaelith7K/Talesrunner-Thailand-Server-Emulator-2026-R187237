@@ -92,7 +92,7 @@ Acceptance source updates: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877`, `e562889a
 ### Validation boundary
 - GitHub source updates succeeded and each text replacement was guarded by a unique anchor.
 - Source-level checks confirmed the existing four TCP writes remain intact, all RX/TX history paths are present, the RX frame parser passes its original frame length into the history, and all TX entries are labeled `TX_SUBMITTED`.
-- The exact repository acceptance JavaScript file was executed in a V8 harness using mocked, read-only filesystem reads backed by the latest GitHub source files; it passed all 42 assertions. This confirms the source-level acceptance script logic against the retrieved branch content, but is not a Windows Node environment, C# Release build, or socket runtime failure-injection test.
+- The exact repository acceptance JavaScript file was executed in a V8 harness using mocked, read-only filesystem reads backed by the latest GitHub source files; it passed all 43 assertions, including timestamped packet-history verification. This confirms the source-level acceptance script logic against the retrieved branch content, but is not a Windows Node environment, C# Release build, or socket runtime failure-injection test.
 - No C# Release build, AgentServer deployment, Client test, or new socket-close reproduction has yet been performed.
 - No database or Client binary changes were made.
 
@@ -103,7 +103,7 @@ On the next reproduction, inspect `TCP_CONNECTION_CLOSED`'s `recentPackets=[...]
 - If `TCP_COMMAND_FAILED` appears, compare its snapshot with the close event to identify the rejected write.
 - If the history is empty, the close occurred before any packet was processed on that connection; then the investigation moves to connection/login lifecycle rather than Atelier ACK serialization.
 
-Source semantics refinement: commit `9a330f31e464406b5748c077f948ff2d54730b02` passes the original TCP frame length (`num2`) from the frame parser into the RX record and renames all four TX history paths to `TX_SUBMITTED`, avoiding any implication of peer receipt. Follow-up source commit `2e7142737501d74f37a7c88962bd5347706be64e` declares the raw NetPacket opcode from its local payload before recording it; acceptance commit `55eab1801e9e9c17b4e37e9bb9b4b1728db6c03d` guards that declaration and frame plumbing. These are source/test changes only; no runtime capture has been produced from them yet.
+Source semantics refinement: commit `9a330f31e464406b5748c077f948ff2d54730b02` passes the original TCP frame length (`num2`) from the frame parser into the RX record and renames all four TX history paths to `TX_SUBMITTED`, avoiding any implication of peer receipt. Follow-up source commit `2e7142737501d74f37a7c88962bd5347706be64e` declares the raw NetPacket opcode from its local payload before recording it; acceptance commit `55eab1801e9e9c17b4e37e9bb9b4b1728db6c03d` guards that declaration and frame plumbing. Timestamp source commit `9fbd16c0a547a1ecd87f352289d3f383332acc6e` adds millisecond timestamps to each history entry. These are source/test changes only; no runtime capture has been produced from them yet.
 
 ### Analysis of repeated ACK submissions in the prior capture
 A focused Library search of `diagnostics-20261231(1).log` found exactly five submissions of each of these logical ACKs in each session:
