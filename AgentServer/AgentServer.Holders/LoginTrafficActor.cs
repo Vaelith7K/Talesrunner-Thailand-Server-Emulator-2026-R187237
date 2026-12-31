@@ -61,22 +61,25 @@ namespace AgentServer.Holders
 namespace AgentServer.Holders
 {
 	/// <summary>
-	/// Broadcasts the R188607 closing-minute time bounds once per local day.
-	/// It is intentionally separate from the optional LoginTrafficManager queue actor.
+	/// Refreshes logged-in R188607 clients after the inclusive 04:59:00 end bound,
+	/// sending tomorrow's bounds so the closed-period ScheduleInfo returns to --:--.
+	/// It is separate from the optional LoginTrafficManager queue actor.
 	/// </summary>
 	public sealed class R188607ScheduleInfoActor : ActorBase
 	{
-		private DateTime _lastClosingBroadcastDate = DateTime.MinValue;
+		private DateTime _lastClosedWindowRefreshDate = DateTime.MinValue;
 
 		protected override bool Receive(object message)
 		{
 			DateTime now = GameDate.NowGregorian();
-			if (now.Hour != 4 || now.Minute != 59 || _lastClosingBroadcastDate.Date == now.Date)
+			DateTime dailyEnd = now.Date.AddHours(4).AddMinutes(59);
+			if (now.Hour != 4 || now.Minute != 59 ||
+				now <= dailyEnd || _lastClosedWindowRefreshDate.Date == now.Date)
 			{
 				return true;
 			}
 
-			_lastClosingBroadcastDate = now.Date;
+			_lastClosedWindowRefreshDate = now.Date;
 			int sent = 0;
 			foreach (Account account in ClientConnection.CurrentAccounts.Values)
 			{
@@ -92,7 +95,7 @@ namespace AgentServer.Holders
 			}
 
 			Serilog.Log.Information(
-				"R188607_NEXT_GAMEINFO closing-window broadcast date={Date:yyyy-MM-dd} clients={ClientCount}",
+				"R188607_NEXT_GAMEINFO closed-window placeholder refresh date={Date:yyyy-MM-dd} clients={ClientCount}",
 				now.Date, sent);
 			return true;
 		}
