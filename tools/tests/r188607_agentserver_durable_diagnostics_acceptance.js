@@ -50,6 +50,25 @@ ok(connection.includes('R188607DiagnosticLog.Write("TCP_CONNECTION_CLOSED"'),
    'connection-close evidence is persisted');
 ok(connection.includes('R188607DiagnosticLog.Write("TX_EXCEPTION"'),
    'synchronous packet-send exceptions are persisted');
+ok(connection.includes('R188607PacketHistoryLimit = 24') &&
+   connection.includes('Queue<string> _r188607PacketHistory'),
+   'per-connection packet history is bounded to the latest 24 metadata entries');
+for (const route of ['RX", "Outer', 'TX", "NetPacket', 'TX", "RawNetPacket', 'TX", "RoomInner', 'TX", "ByteArray']) {
+  ok(connection.includes('TrackR188607Packet("' + route),
+     'packet history records ' + route.replace('"', ''));
+}
+ok(connection.includes('recentPackets=[{7}]') &&
+   connection.includes('GetR188607PacketHistory()'),
+   'peer-close diagnostics include the recent per-connection packet history');
+ok(connection.includes('recentPackets=[{2}]'),
+   'TCP command-failure diagnostics include the recent per-connection packet history');
+const historyStart = connection.indexOf('private void TrackR188607Packet(');
+const historyEnd = connection.indexOf('private string GetR188607PacketHistory()', historyStart);
+const historyBody = connection.slice(historyStart, historyEnd);
+ok(historyBody.includes('payloadBytes={5}') &&
+   !historyBody.includes('payloadHex') &&
+   !historyBody.includes('BitConverter.ToString'),
+   'packet history stores opcode/size/state metadata, not packet payload bytes');
 ok(connection.includes('logicalOpcode == (ushort)Opcodes.eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_ACK'),
    'PlayerCount ACK is included in durable NetPacket TX tracing');
 ok(connection.includes('opcode == (ushort)Opcodes.eServer_GET_SERVERSETTING_INFO_ACK'),
