@@ -271,3 +271,15 @@ The Research parent resource still contains stale 2024 Nightmare SubDlgRouteJ/N 
 Installed package and runtime success remain unverified. Library `GameLauncher.zip` is only a launcher source/project and demo video, not a Client GUI pack. The Client's loader diagnostic strings identify useful failure categories. See `reports/R188607/G01_Atelier_TypeID47_Root_GUI_Load_and_Direct_Child_Controllers_2027-01-01.md`.
 
 No Server/source/DB/Client resource changes or live test resulted from this trace.
+
+
+## G01 — TypeID47 root readiness gate and MyAtelier handler (2027-01-01)
+
+Static Client evidence now distinguishes root loading from root readiness:
+- TypeID47 final vtable `0x141CDA0D0` slot +0x08 calls `0x14016CCC0`, which invokes `0x140D3F510` and then `0x140D3FFF0`.
+- The root loader accepts only PartyType 148/149 from manager +0x9788 and calls the dedicated Atelier root path through `0x1413E1CA0`.
+- Readiness returns true only for non-null owner +0x30 and rootUI+0x18 bit 0x2. Otherwise TypeID47 takes cleanup even if resource lookup returned a pointer.
+- The MyAtelierBtn control is dispatched from the TypeID47 class's own vtable/interface route (`0x14016F630` / `0x14016F6C0`) to a dedicated dialog/controller constructor.
+- Existing server traces are consistent with Atelier traffic, including collectionGroup23, but raw957/raw1280 and TodayGame raw1682 have other native callers; TX_SUBMITTED is not Client parser proof.
+
+User confirmed the full Client and GUI set came from the official server. No asset/package gap is being assumed. No Server/DB/resource edits or runtime validation were performed. Detailed evidence: `reports/R188607/G01_Atelier_TypeID47_Callback_Gating_and_Runtime_Packet_Attribution_2027-01-01.md`.
