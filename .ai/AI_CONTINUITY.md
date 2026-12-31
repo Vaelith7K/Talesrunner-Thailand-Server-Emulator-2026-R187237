@@ -1,18 +1,17 @@
 # AI Continuity — R188607
 
+## CURRENT G01 FRONTIER — 2026-12-31 12:23 (EventChannel trigger not evidenced in supplied excerpt)
 
-## CURRENT G01 FRONTIER — 2026-12-31 (Atelier stage still absent; raw2117 order/TX proof)
-
-- User confirms hourly raw381 ScheduleInfo display is correct. Current remaining symptom: Atelier stage/map buttons still do not display.
-- User's 12:09:29 runtime log proves active raw2117 row is already complete: profileLayout=R188607, activeEventType=34, source=ServerSetting, entries=1, id=1, RoomKinds=392,393,394,395,396,397,398,399,400,402, containsAtelierRoomKinds=true. autoAddedAtelierKinds=false means active ServerSetting already had the IDs; do not keep treating allowlist omission as the current cause.
-- The log is emitted from SEASON_CHANNEL_SCHEDULE_ACK construction inside Handle_PartyUserInfo. User's shown excerpt has RX raw957 PartyUserInfo request and no incoming raw2116; current Server proactively sends raw2117 from that path.
-- Found R188607 ACK queue order inconsistency: Handle_PartyUserInfo previously sent PlayerCount, then SeasonChannelSchedule, then PartyUserInfo. PartyJoin success/already-member paths send PartyUserInfo first. Fixed R188607 path to send PartyUserInfo, then PlayerCount, then SeasonChannelSchedule. PartyType0 still gets only PartyUserInfo and never JoinOK. Legacy branch unchanged.
-- Added targeted ClientConnection.SendAsync trace after Tcp.Write submission for logical eServer_SEASON_CHANNEL_SCHEDULE_ACK, expected mapping logical2125→raw2117. The line is `R188607 SeasonChannelSchedule TX submitted ...`; it proves queue submission after rebuild, not remote receive or Client parse.
-- Updated tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js for PartyInfo→PlayerCount→Schedule ordering and targeted TX trace; manual workflow already includes the test.
-- Commit sequence: handler order 163c2850c10193256c698dd1f550f25d77a82fab; TX submission log 962f62761541ff3927c86aedca8e92066c0fd548; acceptance update 941863c7e20ef9beae375985318b3dc6b6c47a14. Detailed report §11 records the evidence.
-- User's logout log also revealed a separate `usp_HuMongPickBoard_GiveItem` argument mismatch (expects4, received1) after LOG_OUT_REQ; not a stage visibility cause and outside this active task.
-- Next: finish GitHub readback/source assertions, then rebuild AgentServer Release and test Event Channel. Confirm new logical2125/raw2117 TX submission line and whether UI stages appear. If not, stop altering allowlist and prove raw2117 receive/callback/UI consumer and schedule ID semantics. Do not guess ID. Keep G01 only.
-
+- Latest user log excerpt (12:23:22–12:23:35) contains no RX raw957 PartyUserInfo request, no RX raw2116 Schedule request, no `R188607 Type47 gate writer queued`, and no `R188607 SeasonChannelSchedule TX submitted`. It shows general lobby/bootstrap feature traffic only. This absence is scoped strictly to the excerpt; do not say the entire session lacked these packets.
+- Active source readback: R188607 `Handle_PartyUserInfo` re-resolves membership for active `useCompetitionEvent`, logs partyType/subPartyType, queues PartyUserInfo first, and sends PlayerCount + Schedule only when `partyType > 0`. When partyType=0, it deliberately sends only PartyUserInfo.
+- Next discriminator: during one actual EventChannel open attempt, capture RX raw957; then the same-session `R188607 Type47 gate writer queued ... partyType=...`; then any `R188607 SeasonChannelSchedule TX submitted ... logical=2125 raw=2117 map=true`.
+- No raw957 -> this handler path was not triggered in the excerpt; capture the click/open interval and inspect Client-side activation/dispatch before editing Server ACKs.
+- raw957 + partyType=0 -> positive-membership gate suppresses PlayerCount/Schedule; investigate active EventType-34 persisted membership/PartyType source. Do not edit RoomKinds.
+- raw957 + partyType>0 but no TX -> verify deployed rebuilt AgentServer, SendAsync connection/disconnect/exception path.
+- TX line present -> then inspect raw2117 wire delivery, Client receive/parser/UI consumer, and row-id semantics. TX proves Tcp.Write submission only, not remote receipt.
+- The full RoomKinds row (392,393,394,395,396,397,398,399,400,402; row id=1) was already observed in the earlier 12:09:29 runtime log; do not keep changing its allowlist or guess another ID.
+- No source, DB, opcode, RoomKind, row ID, or Client resource changes were made for the 12:23 excerpt. Detailed evidence: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md` §12.
+- Retain existing ACK ordering correction and targeted TX trace commits. G01 only.
 
 > Compact resume pointer. Read this file first; load only the active workstream's report. GitHub is the project memory/archive.
 
