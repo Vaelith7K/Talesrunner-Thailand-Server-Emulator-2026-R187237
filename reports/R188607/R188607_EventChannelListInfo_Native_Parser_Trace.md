@@ -246,3 +246,18 @@ A fresh disassembly of the exact R188607 executable (SHA-256 `9b7526b6b2bc49864e
 - This is a real network-parser → EventChannel listener bridge, not merely a name/resource correlation. It still does not prove that the listener directly populates TypeID47 or the visible Atelier button controls.
 
 The parser wire-order correction is recorded in [G01 SeasonChannelSchedule report §14](G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md). The previous wire-order conclusion in that report is superseded: raw2117 reads Int32 rowId first, then Start, End and RoomKinds strings; the ID is stored later at in-memory row offset +0x60.
+
+
+## 13. Bounded search for the raw2117 EventChannel-list listener attachment writer (2026-12-31)
+
+The raw2117 callback wrapper `0x141636910` dereferences `CTRLobbyUI+0x2D00` and then its listener field `+0x30`, conditionally dispatching the parsed vector through listener vtable `+0xC0`.
+
+Further exact lifecycle/search findings:
+- Parser/list object constructed at CTRLobbyUI init callsite `0x14123BB47` by `0x141058AB0`.
+- Constructor writes null to parser/list +0x30 at `0x141058B64`.
+- CTRLobbyUI teardown/cleanup `0x14123BC10` clears parser/list +0x30 at `0x14123BCFF`.
+- A bounded scan of 212 calls to CTRLobbyUI root getter `0x14123C030` did not identify a confirmed non-null direct +0x30 assignment.
+- Similar-looking store `0x1415DEDF3` is to a different object: its base was loaded from CTRLobbyUI+0x2D38, not the raw2117 parser/list at +0x2D00. It is excluded as a false positive.
+- This does not prove parser/list +0x30 remains null for the entire process; indirect, helper, alias, and unsearched attachment paths remain possible.
+
+Next exact targets are the actual writer/registration for parser/list +0x30 and the receiver implementation at vtable +0xC0. Do not guess an object hookup or equate the callback bridge with visible button rendering. No Client patch, Server/DB, RoomKinds or schedule row-ID change was made. The ID-first Server serializer still needs a Release build and live Client test.
