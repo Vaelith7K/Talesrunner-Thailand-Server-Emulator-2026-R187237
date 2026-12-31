@@ -1,29 +1,23 @@
-## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier stage list still hidden; raw2117 allowlist fix)
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier stage visibility; runtime row present; ACK order corrected)
 
-**User verification:** hourly raw381 ScheduleInfo display is now correct. Remaining issue: Atelier stages/maps are still not displayed. Treat raw2117 stage-list advertisement separately from raw381 time display.
+**User capture:** raw381 ScheduleInfo is good. At 12:09:29 the Server logs profileLayout=R188607 / activeEventType=34 / source=ServerSetting / id=1 / RoomKinds=392,393,394,395,396,397,398,399,400,402 / containsAtelierRoomKinds=true. autoAddedAtelierKinds=false means the user's active ServerSetting already contained all ten IDs. The tested failure is therefore not an absent RoomKind allowlist.
 
-### Evidence and code correction committed
-- R188607 raw2117 parser consumes each row as Start, End, RoomKinds, Int32 row ID.
-- Old user-returned competitionEventUsingRoomKind allowlist and code fallback omit Atelier RoomKinds 392–400/402.
-- R188607 Atelier roominfo.txt has exactly ten Join-button RoomKinds: 392,393,394,395,396,397,398,399,400,402.
-- SEASON_CHANNEL_SCHEDULE_ACK now appends those ten IDs only for R188607 wire layout + active EventType34 when using ServerSetting-backed rows. Existing list order is preserved and duplicates are removed. Legacy profiles and other event types unchanged.
-- Explicit Logs/Agent/season_schedule.txt override retains precedence; not rewritten because per-entry row ID semantics are unknown. New logs reveal source and actual row RoomKinds.
-- Updated tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js and included it in .github/workflows/r187237-room-compat-build.yml.
-- Detailed report: reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md §10.
+### New actionable source correction
+- User capture follows raw957 / PartyUserInfo request; no RX raw2116 is visible in the excerpt. Current code proactively sends raw2117 from Handle_PartyUserInfo.
+- Previous R188607 Handle_PartyUserInfo queue order was PlayerCount → SeasonChannelSchedule → PartyUserInfo, unlike the successful/already-member PartyJoin branches which queue PartyUserInfo first.
+- Corrected R188607-only order to PartyUserInfo → PlayerCount → SeasonChannelSchedule. PartyType=0 still gets no JoinOK. Legacy behavior unchanged.
+- Added post-Tcp.Write submission log in ClientConnection.SendAsync for R188607 logical SeasonChannelSchedule ACK; expected output logical=2125 raw=2117 and resolved map status.
+- Acceptance JS now checks this ordering and targeted send trace. Manual workflow already includes it.
+- Detail: reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md §11.
 
-### Separate blocker for actually entering/creating stages
-- Latest supplied Navicat snapshot: no essenroomkindid rows for RoomKinds392–400/402; AgentServer RoomKindInfo is projected only by usp_getRoomKindID from that table.
-- No enabled EssenCompetitionEvent_PlayerCount rows for 392–400/402.
-- No tblMapInfo rows for Atelier maps 5314,5315,80301,80302,5316,5317,5318. Missing MapInfo is a later gameplay risk, not the immediate RoomKindInfo lookup gate.
-- Do not copy Client fdRoomMode, MapOption Min/Max, Client RuleNum117/118 or Summer MapInfo values into Server DB.
+### Next test
+1. Read back latest sources/acceptance and run source assertions.
+2. Rebuild AgentServer Release and restart.
+3. Open Event Channel. Verify new `R188607 SeasonChannelSchedule TX submitted ... logical=2125 raw=2117` appears.
+4. Check UI: do Atelier stages display after PartyUserInfo ACK is now sent first?
+5. If still missing, don't change RoomKinds (already complete). Capture actual outgoing raw2117 payload / Client receive and trace callback to GUI; investigate schedule row ID semantics with evidence before changing id=1.
 
-### Next exact test
-1. Build AgentServer Release from the latest branch and restart it.
-2. Open Event Channel so the Client requests raw2116 and Server sends raw2117.
-3. Confirm logs: SeasonChannelSchedule source=ServerSetting, autoAddedAtelierKinds=true, and row roomKinds contains 392,393,394,395,396,397,398,399,400,402 with containsAtelierRoomKinds=True.
-4. If source=Logs/Agent/season_schedule.txt, inspect the deployed file's exact rows before editing anything.
-5. Verify the stage buttons display. Separately keep empty-room create/play blocked until an authoritative RoomKind/PlayerCount contract is established.
-6. Do not claim the stage UI fixed until it is observed in Client.
+Separate note: logout raw1012 currently yields `usp_HuMongPickBoard_GiveItem expected 4 got 1`; parked outside active G01 stage work.
 ---
 
 ## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (PlayerCount controlled test prepared)
