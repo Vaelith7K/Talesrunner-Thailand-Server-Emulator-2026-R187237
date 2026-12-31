@@ -92,7 +92,7 @@ Acceptance source updates: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877` and `e5628
 ### Validation boundary
 - GitHub source updates succeeded and each text replacement was guarded by a unique anchor.
 - Source-level checks confirmed the existing four TCP writes remain intact, all RX/TX history paths are present, the RX frame parser passes its original frame length into the history, and all TX entries are labeled `TX_SUBMITTED`.
-- The updated Node acceptance script has not been executed here.
+- The exact repository acceptance JavaScript file was executed in a V8 harness using mocked, read-only filesystem reads backed by the latest GitHub source files; it passed all 42 assertions. This confirms the source-level acceptance script logic against the retrieved branch content, but is not a Windows Node environment, C# Release build, or socket runtime failure-injection test.
 - No C# Release build, AgentServer deployment, Client test, or new socket-close reproduction has yet been performed.
 - No database or Client binary changes were made.
 
