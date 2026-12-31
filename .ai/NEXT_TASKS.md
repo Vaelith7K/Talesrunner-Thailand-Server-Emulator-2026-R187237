@@ -22,7 +22,7 @@
 - No DB activation row, schedule setting, event resource or other packet serializer was modified.
 
 ### Next immediate validation
-1. Complete GitHub readback of the corrected code/test/reports and continuity.
+1. GitHub readback and V8 in-memory execution of the committed acceptance script are complete (38/38 assertions pass); retain the distinction from native Node/CI execution.
 2. Run AgentServer Release build.
 3. Verify raw381 and UI at 03:59:59.999, 04:00:00.000, 04:58:59.999, 04:59:00.000, 04:59:00.001, 04:59:59.999 and 05:00:00.000. Confirm an already logged-in Client receives one post-boundary refresh and a Client logging in during the closed period receives tomorrow's bounds.
 4. Do not mark build/client verified until the actual outputs are observed.
