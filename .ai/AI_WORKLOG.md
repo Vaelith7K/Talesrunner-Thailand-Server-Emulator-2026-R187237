@@ -7324,3 +7324,14 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - CTRLobbyUI initializer constructs parser/list object via 0x141058AB0 at 0x14123BB47; constructor initializes listener field +0x30 to null. Writer that attaches the listener and target body at +0xC0 remain open; do not claim visible controls are now proven.
 - Detailed reports: G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md §14; R188607_EventChannelListInfo_Native_Parser_Trace.md §12.
 - Next: Release build, live test; if stages remain absent, continue from +0x30 listener attachment and +0xC0 consumer. No RoomKinds/PartyType/rowId or DB changes.
+
+
+## 2026-12-31 — G01 raw2117 parser listener-writer bounded search
+
+- Confirmed exact object lifecycle: CTRLobbyUI init constructs parser/list via 0x141058AB0 at 0x14123BB47; constructor sets parser/list +0x30 null at 0x141058B64; cleanup 0x14123BC10 clears +0x30 at 0x14123BCFF.
+- Callback wrapper 0x141636910 reads CTRLobbyUI+0x2D00 parser/list object and +0x30 receiver; only dispatches parsed row vector to listener virtual +0xC0 when non-null.
+- Bounded scan enumerated 212 direct calls to CTRLobbyUI root getter 0x14123C030 and checked nearby candidate stores. No confirmed non-null writer to parser/list +0x30 was found.
+- Rejected superficial store candidate 0x1415DEDF3: base register came from CTRLobbyUI+0x2D38 rather than raw2117 parser/list +0x2D00; it is a different object.
+- Do not turn this into a claim that parser/list +0x30 is permanently null. Indirect/helper/alias assignment and paths outside searched call windows remain possible.
+- Next exact frontier: find any actual +0x30 registration/attachment path and identify the receiver's vtable +0xC0 body/state update into the selector. Run AgentServer Release and post-ID-first live test. No DB, RoomKinds, PartyType, row ID, Server source or Client binary change in this search.
+- Detailed reports: G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md §15 and R188607_EventChannelListInfo_Native_Parser_Trace.md §13.
