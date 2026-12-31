@@ -1,3 +1,27 @@
+## CURRENT NEXT G01 ACTION — trace 2025 Atelier child GUI routes into Type47 +0x78
+
+New confirmed resource finding (Research main):
+- Parent `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` (blob 5282d6ebec169a4de6b76452642d3c81837b2216) embeds:
+  - `SubDlgRouteJ SelectMode` → `gui3/2024_nightmare/lobby/2024_nightmare_selectmodedlg.gui`
+  - `SubDlgRouteN Sylinder` → `gui3/2024_nightmare/lobby/2024_nightmare_lobby_sylinderdlg.gui`
+- Correct 2025 children exist alongside it:
+  - SelectMode blob c6bdd72e24dea33d10919ac6c2435a5c26891358, Join_1…10, WinLose_Dlg1Copy.
+  - Sylinder blob 11a812345b23471a2e1f31dc38959a283b0ac932, MyAtelierBtn/TierName/TierImg.
+- Wrong Nightmare SelectMode dialog internal name `2021_EmotionIsland_SelectModeDlg`, only Join_1…9. Wrong Sylinder dialog internal name `2023_Blossom_Lobby_SylinderDlg`, lacks MyAtelierBtn.
+
+Native callback dependency:
+- Type47 vtable 0x141CDA0D0 slot +0xC0 → thunk 0x140D412A0; it loads Type47+0x78 and drops the Schedule callback if null.
+- Non-null path reaches 0x14020C0F0, which uses the nested GUI object and resolves Win%d, Lose%d, Alarm%d/Alarm, Mission%d, RewardBtndis and ObjectView controls.
+- Concrete +0x78 writer/object still unknown.
+
+**Next exact work:** trace the Type47 parent `2025_Atelier_Lobby.gui` loader and generic `SubDlgRouteJ/N` instantiation to establish whether the embedded old paths are consumed, then locate the setter for Type47+0x78. Only after confirming literal consumption prepare a reversible resource correction to the correct two Atelier child paths. No speculative GUI or Client binary patch.
+
+Detailed report: `reports/R188607/G01_Atelier_SelectMode_Resource_Route_Mismatch_2026-12-31.md`.
+
+Server-side parallel discriminator remains the new R188607 `logicalPayloadHex` trace from commit 0617cef6407481059cbec3ab723bf89e71f07059; request one full trace only after AgentServer rebuild/restart. Do not touch DB, RoomKinds, PartyType, row ID or dates.
+
+---
+
 ## CURRENT NEXT G01 ACTION — verify Client-visible useCompetitionEvent=34 before more raw2117 work
 
 User reports Atelier Join_1..Join_10 stage buttons are still hidden after the ID-first Schedule ACK retest.
