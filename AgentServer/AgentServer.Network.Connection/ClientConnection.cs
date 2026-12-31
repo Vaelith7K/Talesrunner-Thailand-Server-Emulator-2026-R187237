@@ -333,9 +333,9 @@ namespace AgentServer.Network.Connections
 							bool mappingApplied;
 							ushort rawOpcode = Profile.Tx.Resolve(logicalOpcode, out mappingApplied);
 							Log.Information(
-								"R188607 SeasonChannelSchedule TX submitted connection={ConnectionId} userNum={UserNum} logical={Logical} raw={Raw} map={Map} payloadBytes={PayloadBytes} frameBytes={FrameBytes}",
+								"R188607 SeasonChannelSchedule TX submitted connection={ConnectionId} userNum={UserNum} logical={Logical} raw={Raw} map={Map} payloadBytes={PayloadBytes} frameBytes={FrameBytes} logicalPayloadHex={LogicalPayloadHex}",
 								ConnectionId, CurrentAccount.UserNum, logicalOpcode, rawOpcode,
-								mappingApplied, payload.Length, framedPacket.Length);
+								mappingApplied, payload.Length, framedPacket.Length, BitConverter.ToString(payload));
 						}
 					}
 				}
