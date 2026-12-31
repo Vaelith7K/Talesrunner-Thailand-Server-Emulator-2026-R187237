@@ -11,7 +11,7 @@ Strengthen the AgentServer-side evidence trail for the active R188607 G01 Lobby 
   - If the executable directory is not writable, retry under `%LOCALAPPDATA%/TRServer/AgentServer/log/R188607/`.
   - If both paths fail, emit a rate-limited `System.Diagnostics.Trace` failure notice rather than swallowing every I/O error silently.
   - Normalize event details to one physical line so multiline exceptions cannot break event grouping.
-- `ClientConnection.cs` now sends TCP write commands with `Self` as sender and receives `Tcp.CommandFailed`; R188607 command failures and connection-close events are saved to the durable file. Synchronous TX exceptions are also saved.
+- `ClientConnection.cs` captures its actor reference in the constructor (`_self = Self`) and uses the captured `_self` as sender on all four TCP write paths; it also receives `Tcp.CommandFailed`. R188607 command failures and connection-close events are saved to the durable file. Synchronous TX exceptions are also saved.
 - `LoginTrafficManager.cs` persists the per-login TypeID47 `useCompetitionEvent` state (Missing/ServerOnly/ClientVisible), source, exact value, and raw193 packet size in the durable file, in addition to the existing Serilog line.
 - `CompetitionEventHandle.Handle_GetRoomKindPlayerNum` records when the PlayerCount request reaches the handler, total cached row count, and the actual cached entries for Atelier RoomKinds 392–400 and 402 before constructing the ACK.
 - `Program.cs` writes an R188607 startup marker, making it possible to verify that the rebuilt AgentServer loaded the new logger.
@@ -55,12 +55,13 @@ Correction committed after reviewing the capture:
 - Use the captured `_self` as the sender on all four TCP write paths: NetPacket, already-resolved NetPacket, room-inner byte array, and outer byte array.
 - Extend the source acceptance test to require constructor capture and all four captured-sender call sites, and to reject the previous direct `Self` send pattern.
 
-Runtime confirmation is still pending: rebuild and deploy this follow-up commit, then collect a fresh diagnostics file. Do not infer successful socket delivery solely from `TX_SUBMITTED`.
+Runtime confirmation is recorded below. The user confirmed the appended 20:54–20:55 session was captured from the latest AgentServer source fix (`1ed6e76`; followed by test-only commit `07fdd0c`). The later `c614ac8` commit series updated documentation only. The absence of `TX_EXCEPTION` in that session confirms the ActorContext exception no longer reproduces in the tested AgentServer. Do not infer successful socket delivery solely from `TX_SUBMITTED`.
 
 ## Validation boundary
 - Source acceptance added to the manual GitHub Actions static-validation job.
-- No Windows Release build, AgentServer runtime, induced TCP write failure, database query, or live Client parse/render test has been performed by this source change.
-- Rebuild and restart AgentServer only; the Client binary and database are unchanged.
+- The user built/deployed and ran the AgentServer source correction, then supplied the appended diagnostics session. The absence of `TX_EXCEPTION` is runtime confirmation of the corrected sender path.
+- No induced TCP write failure test, Client-side raw193 parse/factory observation, or native Event Channel render confirmation is included in this log.
+- Client binary and database were unchanged for this diagnostic test.
 
 
 Appended capture, same physical log file — 2026-12-31 20:54–20:55 (local time):
