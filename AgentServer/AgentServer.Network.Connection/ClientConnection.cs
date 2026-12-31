@@ -48,7 +48,7 @@ namespace AgentServer.Network.Connections
 		// Keep only packet metadata in memory; dump the tail when this TCP connection closes.
 		private readonly object _r188607PacketHistoryLock = new object();
 		private readonly Queue<string> _r188607PacketHistory = new Queue<string>();
-		private const int R188607PacketHistoryLimit = 24;
+		private const int R188607PacketHistoryLimit = 64;
 
 		private readonly object DDOS_Lock = new object();
 
@@ -405,6 +405,15 @@ namespace AgentServer.Network.Connections
 									string.Format("connection={0} userNum={1} logical={2} raw={3} map={4} payloadBytes={5} frameBytes={6} payloadHex={7}",
 										ConnectionId, CurrentAccount.UserNum, logicalOpcode, diagnosticRawOpcode, diagnosticMapApplied,
 										payload.Length, framedPacket.Length, BitConverter.ToString(payload)));
+							}
+							if (logicalOpcode == (ushort)Opcodes.eServer_COMPETITION_EVENT_PARTY_USER_INFO_ACK ||
+								logicalOpcode == (ushort)Opcodes.eServer_COMPETITION_EVENT_PARTY_INFO_ACK ||
+								logicalOpcode == (ushort)Opcodes.eServer_COMPETITION_EVENT_TODAY_GAME_ACK)
+							{
+								R188607DiagnosticLog.Write("EVENT_CHANNEL_ACK_TX_SUBMITTED",
+									string.Format("connection={0} session={1} userNum={2} logical={3} raw={4} map={5} payloadBytes={6} payloadHex={7}",
+										ConnectionId, session, CurrentAccount.UserNum, logicalOpcode, diagnosticRawOpcode,
+										diagnosticMapApplied, payload.Length, BitConverter.ToString(payload)));
 							}
 							if (logicalOpcode == (ushort)Opcodes.eServer_GET_SERVERSETTING_INFO_ACK)
 							{
