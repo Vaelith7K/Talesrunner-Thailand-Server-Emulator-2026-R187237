@@ -1,3 +1,16 @@
+# CURRENT G01 FRONTIER — 2026-12-31 (Type47 nested GUI resource mismatch found)
+
+- User retested the ID-first raw2117 build and reports Atelier stage buttons remain absent. The actual post-ID-first payload hex still has not been captured from the rebuilt/restarted process; the older 93-byte TX length cannot prove order.
+- Exact R188607 binary SHA256 remains 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- **New confirmed resource mismatch:** Research blob `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` (5282d6ebec169a4de6b76452642d3c81837b2216) has `SubDlgRouteJ SelectMode` pointing to `gui3/2024_nightmare/lobby/2024_nightmare_selectmodedlg.gui`, and `SubDlgRouteN Sylinder` pointing to `gui3/2024_nightmare/lobby/2024_nightmare_lobby_sylinderdlg.gui`.
+- Correct Atelier children exist in same Research main: SelectMode (blob c6bdd72e24dea33d10919ac6c2435a5c26891358) has Join_1…Join_10, DisJoin_1…10, InfoBtn1…10, MapImg1…10 and WinLose_Dlg1Copy; Sylinder (blob 11a812345b23471a2e1f31dc38959a283b0ac932) has MyAtelierBtn/TierName/TierImg. Wrong Nightmare SelectMode internal name is `2021_EmotionIsland_SelectModeDlg`, has only Join_1…9; wrong Sylinder internal name `2023_Blossom_Lobby_SylinderDlg` lacks MyAtelierBtn.
+- Native Type47 init method 0x14016BEB0 uses RDATA root prefix `gui3/2025_Atelier/Lobby/2025_Atelier` at 0x141CD99B0 (xref callsite 0x14016BF53) and loads Atelier_roominfo at 0x141CD9AF0 (callsite 0x14016C021). EXE contains full paths for 2025 Atelier Lobby, SelectMode and Sylinder, but focused disassembly found no direct code xref to the full SelectMode/Sylinder strings; do not treat presence as proof they are loaded.
+- Raw2117 callback Type47 vtable slot +0xC0 at 0x141CDA0D0 -> thunk 0x140D412A0; thunk reads [this+0x78], returns if null, else jumps 0x14020C0F0. Consumer resolves dynamic Win/Lose/Alarm/Mission/RewardBtndis/ObjectView controls through a GUI object behind nested +0x10. This ties stage Schedule update to a child/helper UI object, but concrete +0x78 writer/type remains unresolved.
+- Detailed report: `reports/R188607/G01_Atelier_SelectMode_Resource_Route_Mismatch_2026-12-31.md`, commit 4a824f344302bf7196aed0361ac01e0cb8d6e41f.
+- **Next:** trace Type47 parent GUI loading and generic `SubDlgRouteJ/N` instantiation; find setter for Type47 +0x78. If route loader consumes embedded paths literally, prepare a separate reversible resource correction to the two 2025 Atelier child files. Do not edit DB, RoomKinds, PartyType, row id or dates.
+- In parallel keep the runtime raw2117 `logicalPayloadHex` test as a server-side discriminator. No Release build / native Node / Actions / post instrumentation client test claimed.
+- G01 only.
+
 # CURRENT G01 FRONTIER — 2026-12-31 (TypeID47 useCompetitionEvent raw193 gate)
 
 - User confirms the ten Atelier stages remain hidden after the ID-first Schedule serializer change.
