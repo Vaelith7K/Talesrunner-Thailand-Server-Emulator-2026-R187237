@@ -13,6 +13,7 @@ const logger = read('AgentServer/AgentServer.Network.Connection/R188607Diagnosti
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const login = read('AgentServer/AgentServer.Holders/LoginTrafficManager.cs');
 const eventHandler = read('AgentServer/AgentServer.Packet/CompetitionEventHandle.cs');
+const eventChannel = read('AgentServer/AgentServer.Packet/EventChannelRenewalR188607Handle.cs');
 const program = read('AgentServer/AgentServer/Program.cs');
 
 for (const token of [
@@ -50,9 +51,9 @@ ok(connection.includes('R188607DiagnosticLog.Write("TCP_CONNECTION_CLOSED"'),
    'connection-close evidence is persisted');
 ok(connection.includes('R188607DiagnosticLog.Write("TX_EXCEPTION"'),
    'synchronous packet-send exceptions are persisted');
-ok(connection.includes('R188607PacketHistoryLimit = 24') &&
+ok(connection.includes('R188607PacketHistoryLimit = 64') &&
    connection.includes('Queue<string> _r188607PacketHistory'),
-   'per-connection packet history is bounded to the latest 24 metadata entries');
+   'per-connection packet history is bounded to the latest 64 metadata entries');
 for (const route of ['RX", "Outer', 'TX_SUBMITTED", "NetPacket', 'TX_SUBMITTED", "RawNetPacket', 'TX_SUBMITTED", "RoomInner', 'TX_SUBMITTED", "ByteArray']) {
   ok(connection.includes('TrackR188607Packet("' + route),
      'packet history records ' + route.replace('"', ''));
@@ -89,6 +90,22 @@ ok(connection.includes('logicalOpcode == (ushort)Opcodes.eServer_COMPETITION_EVE
    'PlayerCount ACK is included in durable NetPacket TX tracing');
 ok(connection.includes('opcode == (ushort)Opcodes.eServer_GET_SERVERSETTING_INFO_ACK'),
    'byte-array ServerSetting ACK remains covered');
+for (const opcode of [
+  'eServer_COMPETITION_EVENT_PARTY_USER_INFO_ACK',
+  'eServer_COMPETITION_EVENT_PARTY_INFO_ACK',
+  'eServer_COMPETITION_EVENT_TODAY_GAME_ACK'
+]) {
+  ok(connection.includes('logicalOpcode == (ushort)Opcodes.' + opcode),
+     'selected Event Channel ACK payload is traced for ' + opcode);
+}
+ok(connection.includes('R188607DiagnosticLog.Write("EVENT_CHANNEL_ACK_TX_SUBMITTED"') &&
+   connection.includes('payloadHex={7}') && connection.includes('session, CurrentAccount.UserNum'),
+   'selected Event Channel ACK payload hex is persisted with connection/session correlation');
+ok(eventChannel.includes('R188607DiagnosticLog.Write("EVENT_CHANNEL_RENEWAL_CAPTURED"') &&
+   eventChannel.includes('Math.Min(packetBytes, 256)') &&
+   eventChannel.includes('truncated={9}') &&
+   eventChannel.includes('ackSent=false'),
+   'EventChannelRenewal request payload samples are durably captured with a 256-byte cap and no speculative ACK');
 
 ok(login.includes('R188607DiagnosticLog.Write("TYPE47_SETTING_LOGIN"'),
    'per-login useCompetitionEvent visibility proof is stored outside Console');
