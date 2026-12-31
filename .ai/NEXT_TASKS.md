@@ -1,3 +1,29 @@
+## CURRENT NEXT G01 ACTION — correlate one Atelier Join click with raw207 and RoomKind creation
+
+The user's 15:59 → 16:00 test proves the raw381 ScheduleInfo label returns to the current-hour display. It does not open maps. raw381 is only the timestamp/UI label path.
+
+Native Client evidence:
+- CTREventChannelSelectModeDlg vtable VA 0x141E8A360; slot +0x28 → 0x140D4F630.
+- This method queries MaxUser through 0x140D530A0 and calls the raw207 QuickJoin builder 0x140739F50.
+- The raw207 body contains RoomKindID, three option bytes, MapNum and MaxUser. This is distinct from raw220 PartyJoin.
+- Dedicated report: reports/R188607/G01_Atelier_QuickJoin_and_RoomKind_Server_Blocker_2026-12-31.md.
+
+Server-side blocker if raw207 is received:
+- RoomHolder.LoadRoomKindInfo loads RoomKindIDs via usp_getRoomKindID.
+- TryCreateRoomForQuickJoin refuses empty-room creation if the requested RoomKind is missing from RoomHolder.RoomKindInfos, then logs Invalid RoomKind ID.
+- User's DB output has no RoomKind 392–400/402 rows and no enabled PlayerCount rows for those IDs.
+- Existing 381–386 values GameMode54/Channel61/PlayMode3 are not proven values for Atelier. Do not copy them blindly.
+
+Next evidence:
+1. Trigger one visible Atelier Join button (single stage, e.g. Join_1) and capture the same-session RX raw207 / logical QuickJoin line and the following AgentServer lines.
+2. If no raw207: continue Client GUI control binding/visibility; DB rows cannot fix an unissued request.
+3. If raw207 then Invalid RoomKind ID: the missing essenroomkindid row is the immediate failure. Need proven GameMode/Channel/PlayMode values before making a reversible seed.
+4. If room creation forwards: follow RoomServer response, then MapInfo loading for the exact MapNum.
+
+Do not change ScheduleInfo/raw381, raw2117, PartyType, row ID, date bounds or DB metadata by guess.
+
+---
+
 ## CURRENT NEXT G01 ACTION — trace 2025 Atelier child GUI routes into Type47 +0x78
 
 New confirmed resource finding (Research main):
