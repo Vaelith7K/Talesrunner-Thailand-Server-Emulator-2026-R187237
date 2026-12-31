@@ -1,3 +1,26 @@
+## CURRENT NEXT G01 ACTION — capture TypeID47 Client GUI loader outcomes (2027-01-01)
+
+**New static Client result:** TypeID47 explicitly loads the Atelier parent and dedicated Atelier child files. Do not change the Server or patch the parent .gui's old SubDlgRoute strings until the actual loader result is known.
+
+- Root `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui`: `0x14016BB50` stores the path; `0x140D3F510` calls `0x1413E1CA0` after the PartyType strict interval 147 < value < 150 and stores the root at +0x30.
+- SelectMode `gui3/2025_Atelier/Lobby/2025_Atelier_SelectModeDlg.gui`: passed to `0x140D4DA10`, then controller `0x140D4DE80` directly calls `0x1413E1CA0`.
+- Sylinder `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby_SylinderDlg.gui`: passed from Type47 initialization to `0x1400C46F0`, which directly calls `0x1413E1CA0`.
+- The Client loader includes diagnostics `CTRUserInterface::loadGUI failed! %s`, `no controls.`, `not a dialog.`.
+
+The stale 2024 Nightmare paths in the Research parent `SubDlgRouteJ/N` remain confirmed, but are not proven to drive the traced TypeID47 direct load path. Do not patch them based on static mismatch alone.
+
+### Next steps
+
+1. During a fresh R188607 Client login and selection of 2025Atelier, capture Client-side log/debug output containing any of the exact loadGUI diagnostics. Distinguish root failure from SelectMode/Sylinder failure.
+2. Verify the exact installed GUI resource package. The available `GameLauncher.zip` was inspected and contains only launcher project/source and a demo video, not the game GUI resource pack.
+3. If root fails, verify the installed root path/file and generic resource-provider outcome. If root loads but one child fails, verify that specific dedicated Atelier child file and its dialog/control names. Only then prepare a reversible resource correction.
+4. Do not change Server PlayerCount, Schedule, PartyType, ACK serializers or EventChannelRenewal handlers. Existing diagnostics already show all ten PlayerCount rows; no raw207 was seen.
+5. Once SelectMode is visible, test Join_1 once and capture raw207 (RoomKind392 / Map5314). Do not investigate QuickJoin before raw207 exists. Do not Ready/start/GoalIn while the seven Atelier MapInfo rows remain missing.
+
+Detailed Client trace: `reports/R188607/G01_Atelier_TypeID47_Root_GUI_Load_and_Direct_Child_Controllers_2027-01-01.md`.
+
+---
+
 ## CURRENT NEXT G01 ACTION — trace Atelier Lobby root load, not just its child routes (2027-01-01)
 
 **Clarification:** The user's “Lobby Event page” is indeed the 2025 Atelier Lobby root when TypeID47 has been selected. There are distinct preceding and nested GUI layers:
