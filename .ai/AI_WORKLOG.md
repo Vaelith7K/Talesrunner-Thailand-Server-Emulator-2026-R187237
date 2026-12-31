@@ -7343,3 +7343,17 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - GitHub report commit: `34ef7800f07c0b10decae83801f67d782a6dc7ea`; blob readback `874bd608b14f2f9a0e8d02e4ceedef8c7b93f067` verified.
 - No production code, DB, RoomKinds or schedule fields changed. Build/live client status unchanged: not run in this pass.
 - Next: receiver concrete vtable, +0x30 pointer writer, +0xC0 method body, then correlate actual state writes with TypeID47 selector.
+
+
+## 2026-12-31 — G01 post-ID-first retest: stages remain hidden; trace actual payload bytes
+
+- User reports the ten Atelier stage buttons still do not appear after retesting the ID-first raw2117 serializer.
+- Rechecked the active Server sources. The 12:27:35 record proves the older build submitted a 93-byte logical Schedule ACK through Tcp.Write with mapped raw opcode 2117, but total length cannot distinguish ID-first from strings-first because the same fields are merely reordered.
+- Added R188607-only `logicalPayloadHex` to the targeted `ClientConnection.SendAsync` Schedule ACK log. It uses `BitConverter.ToString(payload)` on the original logical payload before the TX opcode rewrite/encryption. Expected one-row prefix is `4D-08-01-00-00-00-01-00-00-00-13-00`: logical opcode2125, rowCount1, rowId1, Start length19.
+- Commit `0617cef6407481059cbec3ab723bf89e71f07059`: ClientConnection payload trace.
+- Commit `774732ec34b07be5b6f1840b32e2443d225aaa57`: acceptance check for payload hex.
+- Executed the full committed acceptance body in a V8 harness with exact GitHub-readback content for its six source inputs: **PASS 23/23**. This is not a native Node process/checkout, C# Release build, GitHub Actions run or live Client verification.
+- Added detailed report `reports/R188607/G01_Atelier_Post_IDFirst_Hidden_Stage_Payload_Trace_2026-12-31.md` (commit `8ca4062f6a7cf47dc7b8ace96c70b1d391068ade`).
+- Updated continuity and next-task frontier to require a fresh runtime `logicalPayloadHex` capture before further changes.
+- No DB, RoomKinds, PartyType, schedule row id/date, Client resource or binary changed. PartyInfo/TodayGame ACK dependency on stage visibility remains unproven.
+- Next: operator rebuild/restart of AgentServer source at this branch and one EventChannel open. If payload bytes match ID-first but stages remain hidden, continue exact Client-side investigation at parser/list `+0x30` writer and receiver virtual `+0xC0`; need matching R188607 EXE or complete IDA/Ghidra export for new addresses.
