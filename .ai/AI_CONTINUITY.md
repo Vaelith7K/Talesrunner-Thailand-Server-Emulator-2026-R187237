@@ -1,3 +1,20 @@
+# CURRENT G01 FRONTIER — Atelier Lobby root and generic Event chooser are separate (2027-01-01)
+
+**Important correction for the current symptom:** the user's Lobby Event page is genuinely the 2025 Atelier Lobby root after TypeID47 selection. Do not conflate that root with the generic Event Channel chooser that opens first.
+
+1. `EventChannelBtn` → generic `LobbyChannelDlgEvent.gui`.
+2. Selector contains two serialized active `2025Atelier` ImageButton records and catalogue row `2025Atelier,45,47`.
+3. TypeID47 / `CTRWinterChannel2025Dlg` initializes the Atelier root using `0x14016BEB0` → helper `0x140D47BD0`, with explicit Atelier roominfo load. The EXE path literal is `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui` at `0x141CD99E0`.
+4. Only *inside* that root, the `SelectMode` and `Sylinder` subdialog routes are hard-wired in the Research parent blob to 2024 Nightmare files, although dedicated Atelier children exist.
+
+Research revision: `b3d8e191e06aadc5932c1b74cd3066180571bceb`. Synthesis report: `reports/R188607/G01_Atelier_Lobby_Event_Layered_Route_Clarification_2027-01-01.md`.
+
+**Proof boundary:** static Client/resource paths confirmed; installed asset identity and live GUI load outcome not confirmed. A child-route mismatch does not prove the Atelier root itself is blank. EventChannelRenewal is a separate older 2022/2023 UI family. Current diagnostics already prove `useCompetitionEvent=34` ClientVisible, PartyType148/EventType34, Schedule data and all ten PlayerCount rows. No raw207 in the 64-event capture. Do not repeat PlayerCount work; do not diagnose QuickJoin before raw207; do not start/Ready/GoalIn while seven MapInfo rows are absent.
+
+**Next exact trace:** continue TypeID47 root loader from `0x14016BEB0` / `0x140D47BD0`, then the generic `SubDlgRouteJ/N` loader and unresolved TypeID47 `+0x78` writer. Identify the installed resource package before any Client pack patch/repack. Once the correct SelectMode child is visible, capture one Join_1 raw207.
+
+---
+
 ## CURRENT NEXT G01 ACTION — validate/fix Atelier SelectMode GUI route before another QuickJoin test (2027-01-01)
 
 **This supersedes the immediate raw207-click task until the map-selection dialog is actually available.**
