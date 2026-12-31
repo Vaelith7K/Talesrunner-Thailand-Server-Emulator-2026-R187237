@@ -217,3 +217,70 @@ After AgentServer Release rebuild and restart:
 5. If there is no raw2117 receive/send log, determine whether the Client sent raw2116 at all before changing more server data.
 
 No DB, event settings, local override file, RoomKindInfo, PlayerCount or MapInfo rows were changed by this patch.
+
+
+## 11. User runtime capture: full RoomKinds already present; response order corrected (2026-12-31)
+
+### Captured runtime output supplied by user
+
+At 12:09:29 the Server recorded:
+
+```
+SeasonChannelSchedule profileLayout=R188607 activeEventType=34 source=ServerSetting entries=1 first=1 autoAddedAtelierKinds=false
+SeasonChannelSchedule row id=1 start=2026-01-01 00:00:00 end=2099-12-31 23:59:59 roomKinds=392,393,394,395,396,397,398,399,400,402 containsAtelierRoomKinds=true
+```
+
+This changes the earlier working hypothesis:
+
+- The active runtime `competitionEventUsingRoomKind` setting already contained all ten Atelier RoomKinds before the fallback append ran; that is why `autoAddedAtelierKinds=false`.
+- The serializer used its `ServerSetting` source, made one row (ID 1), and logged the exact full RoomKinds string.
+- Therefore, the tested runtime's missing-stage symptom is **not explained by an absent RoomKind allowlist**. Keep the ten-ID fallback as a compatibility safeguard for an unset/incomplete ServerSetting, but do not claim it was the fix for this particular test.
+
+The request excerpt shows raw957 / logical65 `COMPETITION_EVENT_PARTY_USER_INFO_REQ`, followed by the schedule-constructor log. It does not show an incoming raw2116 request. In this code path, raw2117 is proactively sent by `Handle_PartyUserInfo` after the membership lookup, rather than being caused by an observed raw2116 in this excerpt.
+
+### Response-order issue found in the exact active code
+
+Before this correction, R188607 `Handle_PartyUserInfo` queued:
+1. `CompetitionEvent_RoomKindPlayerNum`;
+2. `SEASON_CHANNEL_SCHEDULE_ACK`;
+3. `CompetitionEvent_PartyUserInfo`.
+
+The other proven success/already-member PartyJoin branches send `CompetitionEvent_PartyUserInfo` first, then PlayerCount, then SeasonChannelSchedule. This is a concrete sequencing inconsistency and a plausible Client initialization/order issue, though not yet a proven native Client requirement.
+
+Committed correction in `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs`:
+
+1. Trace the authoritative active-event PartyType/SubPartyType;
+2. Queue `CompetitionEvent_PartyUserInfo` first;
+3. If the player belongs to the event, queue `CompetitionEvent_RoomKindPlayerNum`;
+4. Then queue `SEASON_CHANNEL_SCHEDULE_ACK`.
+
+The change is R188607-only. PartyType=0 still receives only PartyUserInfo; no empty JoinOK is introduced. Non-R188607 behavior is unchanged.
+
+### Targeted TX submission trace
+
+Committed a narrow diagnostic in `ClientConnection.SendAsync(NetPacket)`. When an R188607 connection queues logical `eServer_SEASON_CHANNEL_SCHEDULE_ACK`, the code logs after `Tcp.Write` submission:
+
+```
+R188607 SeasonChannelSchedule TX submitted connection=... userNum=... logical=2125 raw=2117 map=... payloadBytes=... frameBytes=...
+```
+
+This confirms that the packet reaches the outer SendAsync/Tcp.Write submission path and shows the resolved raw wire opcode. It does not claim the remote socket or Client accepted/parsed it; that still requires a Client capture/visual test.
+
+### Regression acceptance
+
+Updated `tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js` to require:
+- PartyUserInfo ACK before PlayerCount and SeasonChannelSchedule in the R188607 handler;
+- targeted TX submission trace limited to the R188607 SeasonChannelSchedule ACK;
+- the profile TX mapping resolution and log occurring after `_connection.Tell(Tcp.Write...)`.
+
+The manual workflow already includes this test. Readback/source acceptance still needs to be executed against the latest commit; no Release build or post-order-change Client test has occurred yet.
+
+### Other line in the same capture
+
+At logout, after raw1012 / LOG_OUT_REQ, the Server logged:
+`Incorrect number of arguments for PROCEDURE tr_game_db.usp_HuMongPickBoard_GiveItem; expected 4, got 1`.
+This occurs after the stage-list exchange and is a separate logout-time stored-procedure contract defect, not an explanation for stage visibility. It is noted but remains outside the active G01 stage-list fix.
+
+### Next proof step
+
+Rebuild AgentServer Release and repeat the Event Channel open. Confirm the new `R188607 SeasonChannelSchedule TX submitted ... logical=2125 raw=2117` line. Then verify whether the stages display. If they remain absent despite the queued raw2117 and full RoomKinds row, stop changing the allowlist and continue with the Client's raw2117 receive/callback/UI consumer and the schedule row ID semantics, using captured packets/evidence rather than changing ID 1 by guess.
