@@ -1839,3 +1839,48 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 - Node is installed in the analysis container, but GitHub connector source files are not mounted there. Attempt to pull the exact branch raw file into the container was blocked because the browser could not open the GitHub raw/blob page; no source files were manually reconstructed for execution.
 - The new raw193 ServerSetting acceptance script has passed V8 syntax compilation and GitHub readback assertions, but its body was not executed. The manual GitHub Actions workflow was not triggered.
 - Record this as syntax/readback verification only. Next reliable execution is a manual workflow_dispatch after authorization or running the committed test in a checkout of this exact branch.
+
+
+### G01 — ClientScheduleOpen_Test ServerSetting source resolved for R188607 — 2026-12-31
+
+**Profile direction correction (authoritative):**
+- R188607 manifest Entry constructor order is `(RawWire, Logical)`.
+- `eServer_GET_SERVERSETTING_INFO_ACK` entry is raw193 / logical1200.
+- Shared `Opcodes.eServer_GET_SERVERSETTING_INFO_ACK` constant is logical1200.
+- `R188607BroadTestMappingSet` builds TX direction as logical→raw; `OpcodeTxResolver` resolves logical1200 to raw193. `ClientConnection.SendAsync(NetPacket)` applies this TX resolver.
+- Do not call raw1200 the R188607 wire opcode. raw1200 is a logical Server opcode here.
+
+**R188607 Client binary parser:**
+- Exact SHA remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Dispatcher table base VA `0x1406E5B88`; raw193 index = 193-2 = 191; table entry resolves to parser VA `0x1406CBC90`.
+- Parser reads Int32 count, then for each row two strings via UInt16-length helper `0x1406BC330`; builds a key/value pair (`0x1403D7E30`) and inserts into settings map at singleton +0x93C0 via `0x140180610`.
+- It sets Client setting-loaded byte +0x93D0 to 1 and invokes listener vtable slot +0x2B0.
+- This populates the same shared map later read by the five `ClientScheduleOpen_Test` native consumers.
+
+**Historical capture evidence — R187237 only:**
+- User-supplied `1.txt` line 9, capture UTC `2026-12-05T21:08:45.480Z`, connection `abdc90e0-000001`, login S->C.
+- Wire/raw76, logical1200, length 23,846, count 691.
+- Entire packet decoded: all 691 key/value pairs parsed; final offset 23,846 with no trailing bytes.
+- `ClientScheduleOpen_Test` at zero-based entry index421, value `"1"`.
+- The accompanying user note identifies the capture as R187237. This is not evidence of the current R188607 database/runtime value. The R187237 legacy wire is raw76; R188607 wire is raw193.
+
+**Current Server source:**
+- `ServerSettingHolder` reads fdKey/fdValue/fdOnlyServerSetting from `tblserversettinginfo`.
+- Only rows with `fdOnlyServerSetting=false` are put in the cached Client packet.
+- R188607 holder logs `R188607_CLIENT_SCHEDULE_OVERRIDE`: Missing / ServerOnly / ClientVisible, value, visibility and inclusion.
+- No forced/default `ClientScheduleOpen_Test` exists in `LoadServerSettingInfo`; only other known defaults `competitionEventOn=true` and `useCompetitionEvent=34`.
+- Login sends cached `DBInit.GameServerSetting` via `NP_Byte` and `SendAsync(NetPacket)`; R188607 TX broad map translates logical1200 to raw193.
+- Conf source defaults R188607/TX=true/broad=true, but deployed settings.ini remains uninspected.
+- ServerSettingManager updates DB row and grid only; it does not rebuild the in-memory ServerSettingHolder cache or DBInit packet. A DB edit alone is not a live update to the current running process.
+
+**Source-level test and report:**
+- Added `tools/tests/r188607_client_schedule_override_raw193_acceptance.js`.
+- Added manual workflow step in `.github/workflows/r187237-room-compat-build.yml`; workflow remains manual-only and was not run.
+- GitHub current-source readback assertions passed **25/25** across DB read/filter, no forced test-key default, packet builder/send, raw/logical pair, TX inverse direction and ClientConnection egress.
+- Detailed report: `reports/R188607/G01_ClientScheduleOpen_Test_ServerSettings_Raw193_2026-12-31.md`.
+- Updated Collection resource parameter report §19:
+  `reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`.
+
+**No actions:** no DB SELECT on user's live DB, no DB mutation, no settings.ini read, no Node process run, no GitHub Actions run, no Release build, no AgentServer restart, no current R188607 raw193 capture or live Client test.
+
+**Next exact operator evidence:** after restarting the configured R188607 AgentServer, inspect the existing `R188607_CLIENT_SCHEDULE_OVERRIDE` startup log and verify TX/broad mapping flags; then capture raw193 and decode count/key/value strings. Only this will establish the current runtime value. Do not turn the global test override on as a workaround.
