@@ -454,6 +454,7 @@ namespace AgentServer.Network.Connections
 					return false;
 				}
 
+				ushort opcode = (ushort)(payload[0] | (payload[1] << 8));
 				byte[] framedPacket = EncryptPacket(payload, false);
 				_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(framedPacket)), _self);
 				TrackR188607Packet("TX_SUBMITTED", "RawNetPacket", opcode, opcode, false,
