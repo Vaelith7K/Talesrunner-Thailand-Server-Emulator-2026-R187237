@@ -255,3 +255,19 @@ Latest Research main confirms the chooser's two serialized active `2025Atelier` 
 **Correction to evidence wording:** the chooser ImageButton descriptor and catalogue row are present in Research; the remaining gap is the runtime visible-control registration, duplicate-record selection, selector-row callback and selected-row handoff to TypeID47. Do not describe the chooser row itself as absent. The child-route mismatch is a separate downstream defect and does not prove the Atelier root is blank. EventChannelRenewal is separate from this TypeID47 route.
 
 Detailed synthesis: `reports/R188607/G01_Atelier_Lobby_Event_Layered_Route_Clarification_2027-01-01.md`. No Server/source/DB/Client asset changes or runtime validation were performed in this checkpoint.
+
+
+## G01 evidence update — TypeID47 direct GUI loaders supersede the assumed parent-route cause (2027-01-01)
+
+The R188607 executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` has now been inspected at the actual loader callsites:
+
+- `0x14016BB50` stores `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui` at object +0x1C8.
+- `0x140D3F510` applies the strict 147 < Client manager word(+0x9788) < 150 gate, passes the path to `0x1413E1CA0`, and stores the returned root GUI at +0x30; `0x14016CCC0` calls this root loader.
+- SelectMode uses an explicit `gui3/2025_Atelier/Lobby/2025_Atelier_SelectModeDlg.gui` path passed to `0x140D4DA10`; controller method `0x140D4DE80` directly invokes `0x1413E1CA0`.
+- Sylinder uses an explicit `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby_SylinderDlg.gui` path passed to `0x1400C46F0`, which directly invokes `0x1413E1CA0`.
+
+The Research parent resource still contains stale 2024 Nightmare SubDlgRouteJ/N values, but the direct TypeID47 controllers have their own Atelier paths. Do not treat the stale values as the active runtime paths or patch/repack the parent resource without observing the actual Client loader result.
+
+Installed package and runtime success remain unverified. Library `GameLauncher.zip` is only a launcher source/project and demo video, not a Client GUI pack. The Client's loader diagnostic strings identify useful failure categories. See `reports/R188607/G01_Atelier_TypeID47_Root_GUI_Load_and_Direct_Child_Controllers_2027-01-01.md`.
+
+No Server/source/DB/Client resource changes or live test resulted from this trace.
