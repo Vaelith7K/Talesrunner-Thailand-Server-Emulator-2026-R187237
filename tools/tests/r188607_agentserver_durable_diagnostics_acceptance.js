@@ -67,6 +67,15 @@ ok(connection.includes('clientConnection.HandleReceived(array2, num2)') &&
    'RX history records the original TCP frame length from the frame parser');
 ok(connection.includes('TrackR188607Packet("TX_SUBMITTED"'),
    'TX history is explicitly marked as a write submission, not socket-delivery proof');
+const rawSendStart = connection.indexOf('public bool SendAsyncRaw(NetPacket packet)');
+const rawSendEnd = connection.indexOf('private void SendAsyncRoomInner', rawSendStart);
+const rawSendBody = connection.slice(rawSendStart, rawSendEnd);
+ok(rawSendBody.includes('ushort opcode = (ushort)(payload[0] | (payload[1] << 8));') &&
+   rawSendBody.includes('TrackR188607Packet("TX_SUBMITTED", "RawNetPacket", opcode, opcode, false,'),
+   'raw NetPacket diagnostics resolve their opcode from the local payload before recording');
+ok(connection.includes('private void HandleReceived(byte[] data, int frameBytes)') &&
+   connection.split('HandleReceived(array2, num2)').length - 1 === 1,
+   'the received TCP frame length is passed exactly once into the packet handler');
 const historyStart = connection.indexOf('private void TrackR188607Packet(');
 const historyEnd = connection.indexOf('private string GetR188607PacketHistory()', historyStart);
 const historyBody = connection.slice(historyStart, historyEnd);
