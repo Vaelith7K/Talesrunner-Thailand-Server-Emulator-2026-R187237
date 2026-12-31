@@ -23,3 +23,11 @@ Next: build/deploy the follow-up AgentServer commit and capture a new log to ver
 
 Detailed report: `reports/R188607/G01_AgentServer_Diagnostics_Resilience_2026-12-31.md`.
 Acceptance: `tools/tests/r188607_agentserver_durable_diagnostics_acceptance.js`.
+
+Appended capture, same physical log file — 2026-12-31 20:54–20:55 (local time):
+- A second `AGENTSERVER_START` appeared at 20:54:26 with Profile R188607 and the same base directory. It created a new connection/session identity.
+- `TYPE47_SETTING_LOGIN` again showed `useCompetitionEvent=34`, ClientVisible, DatabaseRow, `fdOnlyServerSetting=False`, 690 client-visible settings.
+- `SERVERSETTING_TX_SUBMITTED` logical1200/raw193, `TX_SUBMITTED` schedule logical2125/raw2117, and PlayerCount logical1624/raw694 were recorded again. `PLAYERCOUNT_REQUEST_HANDLED` again showed cacheCount=45 and all Atelier RoomKinds392–400/402 at Min=1, Max=8.
+- No `TX_EXCEPTION` appears in the appended second session, unlike the first session's two ActorContext failures. This is consistent with the captured-`_self` correction, but the log does not include a binary build ID or commit SHA, so it cannot prove which source revision was deployed.
+- At 20:55:35 the peer closed connection `554c4fd1-000001`: `TCP_CONNECTION_CLOSED ... ErrorClosed('An existing connection was forcibly closed by the remote host')`. This is a remote-side close notification, not a logged `TCP_COMMAND_FAILED`. There is no `TCP_COMMAND_FAILED` event in the appended capture.
+
