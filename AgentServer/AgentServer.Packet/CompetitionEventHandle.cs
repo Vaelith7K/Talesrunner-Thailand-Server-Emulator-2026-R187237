@@ -189,11 +189,16 @@ namespace AgentServer.Packet
 				{
 					// Never emit JoinOK here — empty JoinOK still pops first-join reward UI.
 					currentAccount.CompetitionEventJoinAckSent = true;
+				}
+				TraceR188607Type47GateWrite(Client, partyType, activeSubPartyType, "Handle_PartyUserInfo_REQ");
+				// Match the proven PartyJoin/already-member response order: establish the
+				// Client's active PartyUserInfo before sending the stage/capacity lists.
+				Client.SendAsync(new CompetitionEvent_PartyUserInfo(partyType, activeSubPartyType, activeRows, last));
+				if (partyType > 0)
+				{
 					Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 					SendSeasonChannelSchedule(Client, last);
 				}
-				TraceR188607Type47GateWrite(Client, partyType, activeSubPartyType, "Handle_PartyUserInfo_REQ");
-				Client.SendAsync(new CompetitionEvent_PartyUserInfo(partyType, activeSubPartyType, activeRows, last));
 				return;
 			}
 
