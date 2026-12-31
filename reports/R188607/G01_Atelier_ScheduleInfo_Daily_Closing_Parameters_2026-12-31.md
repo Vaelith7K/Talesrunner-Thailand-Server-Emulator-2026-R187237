@@ -97,7 +97,7 @@ File: AgentServer/AgentServer.Holders/LoginTrafficManager.cs, method SendR188607
 - Current start: scheduleNow.Date.AddHours(scheduleNow.Hour), i.e. the current hour at :00:00.000.
 - Current end: start plus 59 minutes, i.e. :59:00.000.
 - If current time is strictly greater than that end, both bounds advance one hour and the log segment is NextHour. This puts the Client before the next start and displays --:-- for the remaining closed part of the hour.
-- At exactly :59:00.000, current-hour bounds are still sent because the Client's end comparison is inclusive.
+- During the active part of the hour the sender logs segment=CurrentHour. At exactly :59:00.000, current-hour bounds are still sent because the Client's end comparison is inclusive; strictly later it logs segment=NextHour.
 - The helper is sent on login after the existing Party/Event login state.
 
 ### Hourly closed-window refresh actor
