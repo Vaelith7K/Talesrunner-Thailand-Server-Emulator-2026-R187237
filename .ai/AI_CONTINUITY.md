@@ -2543,3 +2543,22 @@ Only after raw193 payload visibility is proven should the next pass follow Clien
 Report: `reports/R188607/G01_raw193_ServerSetting_TX_trace_2026-12-31.md`.
 
 Latest diagnostic improvement (2026-12-31): AgentServer now has R188607DiagnosticLog writing selected protocol TX evidence to log/R188607/diagnostics-yyyyMMdd.log. Captures logical2125 Schedule ACK, logical694 PlayerCount ACK, logical1200 ServerSetting ACK. Both NetPacket and byte[] ServerSetting paths are instrumented. Inspect file after AgentServer rebuild/restart. TX_SUBMITTED proves Akka TCP write submission only, not Client receive/parse. Source/build/runtime not validated locally.
+
+
+## G01 CURRENT FRONTIER — distinguish Lobby Event chooser from Atelier Lobby root (2027-01-01)
+
+The user's clarification that “the Lobby Event page is Atelier” is correct: the TypeID47 path has its own `2025_Atelier_Lobby` root. Do not conflate it with the preceding generic Event Channel chooser.
+
+**Proven Client hierarchy** (Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb)):
+1. Normal Lobby `SubLobbyFrame/EventChannelBtn` → native `CTRLobbyUI::onButtonClick` shows `LobbyChannelDlgEvent.gui` (mode 2).
+2. Generic chooser has active `2025Atelier` ImageButton descriptors (two serialized records) and catalogue row `2025Atelier,45,47`; Type 47 is the Event Channel type, not an opcode or PartyType.
+3. TypeID47 maps to `CTRWinterChannel2025Dlg`. Its initializer `0x14016BEB0` sets the `gui3/2025_Atelier/Lobby/2025_Atelier` root prefix and loads `Atelier_roominfo.txt`; EXE path literal for `2025_Atelier_Lobby.gui` is at `0x141CD99E0`.
+4. Inside Research parent resource `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` (blob `5282d6ebec169a4de6b76452642d3c81837b2216)), child routes are wrong: SelectMode → 2024 Nightmare SelectMode; Sylinder → 2024 Nightmare Sylinder. Dedicated Atelier child files exist. This issue affects subdialogs inside the Atelier root, not the generic chooser itself.
+
+**Do not treat EventChannelRenewal as the same system.** Its `script/eventchannelrenewal/main/eventchannelrenewalui.data` and `eventchannelrenewallobby.data` contain older 2022/2023 channel GUI entries, not the TypeID47 Atelier root.
+
+**Runtime evidence unchanged:** 2027-01-01 diagnostics show `useCompetitionEvent=34` ClientVisible, PartyType148/EventType34, Schedule RoomKinds392–400/402, and PlayerCount ACK includes the ten RoomKinds at (1,8). No raw207 QuickJoin exists in the 64-event capture. Seven Atelier tblMapInfo rows remain absent; do not start/Ready/GoalIn.
+
+**Proof boundary:** the Research resource blobs and static Client paths are verified, but installed-package identity, root GUI load success, duplicate-button hit-test selection, selector-row click handoff, and Type47+0x78 writer are not proven. The child-route mismatch does not establish that the Atelier root itself is blank.
+
+**Next exact work:** follow TypeID47 root GUI load via initializer `0x14016BEB0` / helper `0x140D47BD0` and the relevant generic route loader; preserve the open TypeID47+0x78 writer gate. Do not patch/repack until the installed resources are identified. Once correct SelectMode is visible, capture Join_1 raw207 before investigating QuickJoin. Detailed synthesis: `reports/R188607/G01_Atelier_Lobby_Event_Layered_Route_Clarification_2027-01-01.md` (report commit `d54c055125a00854f3ecada66cc9031fbf7b5ce3`).
