@@ -602,3 +602,80 @@ Readback assertions for the SQL/test/workflow/source/report boundary passed **12
 - Attempted to retrieve the raw file from the public GitHub branch for a local Node run; the container download path rejected the URL because the browser tool could not open the GitHub raw/blob page. No substitute or hand-recreated source was used.
 - Therefore the committed acceptance script remains **syntax-compiled and source-readback checked only**, not executed. The manual Actions workflow remains untriggered.
 - The next reliable execution route is the repository's manual workflow_dispatch after operator authorization, or run the checked-in Node script in a checkout of this exact branch.
+
+
+## 19. ServerSetting packet source and the R188607 raw193 parser — confirmed
+
+### 19.1 Correct profile-specific wire/logical mapping
+
+The R188607 opcode manifest defines:
+- `Entry(string name, ushort raw, ushort logical)`
+- `eServer_GET_SERVERSETTING_INFO_ACK`: `RawWire=193`, `Logical=1200`.
+
+The shared Server enum `Opcodes.eServer_GET_SERVERSETTING_INFO_ACK` is logical 1200. The broad map constructs TX pairs as `logical → raw` and RX pairs as `raw → logical`. Therefore the correct R188607 direction is:
+- Server serializer writes logical1200.
+- `ClientConnection.SendAsync(NetPacket)` runs the connection's `Profile.Tx.Resolve(1200)`.
+- With R188607 TX broad mapping active, wire/raw opcode becomes **193**.
+
+The previous raw1200 discussion referred to a historical R187237/legacy capture, not the R188607 wire opcode. Do not label raw1200 as the R188607 settings ACK.
+
+### 19.2 R188607 Client raw193 parser populates the shared settings map
+
+Using the SHA-verified Client binary recorded in §9:
+- Dispatcher table base: VA `0x1406E5B88`.
+- Raw193 indexes table entry `193 - 2 = 191`.
+- The four-byte table entry resolves to parser block VA `0x1406CBC90`.
+
+The parser block:
+1. Prepares the settings container at Client singleton +`0x93C0`.
+2. Reads an Int32 entry count via `0x1406BC2C0`.
+3. For each entry, reads key and value strings through `0x1406BC330` (two-byte length-prefixed strings).
+4. Builds a key/value pair with `0x1403D7E30`.
+5. Inserts it into the settings map at singleton +`0x93C0` through helper `0x140180610`.
+6. Sets the loaded-state byte at singleton +`0x93D0` to 1 and invokes the registered listener callback at vtable slot +`0x2B0`.
+
+The previously traced `ClientScheduleOpen_Test` gates then search the same shared settings container (the gate's lookup path addresses the map member at +`0x93C8`). This is the missing link from the ServerSetting packet to the Client-side setting map; the value is not a local hard-coded field in the Collection object.
+
+### 19.3 Historical R187237 capture — exact value found, profile boundary retained
+
+The user-supplied capture `1.txt`, line 9, records:
+- `S->C`, login phase;
+- UTC timestamp `2026-12-05T21:08:45.480Z`;
+- connection `abdc90e0-000001`;
+- wire/raw opcode 76 (`0x004C`), logical1200;
+- packet/capture length 23,846 bytes;
+- count 691.
+
+The accompanying user-supplied audit note identifies this capture as **R187237**, not R188607. Parsing the entire hex body:
+- count = 691;
+- all 691 key/value pairs decode successfully;
+- final offset = 23,846, with no trailing bytes;
+- `ClientScheduleOpen_Test` is zero-based entry index 421 with value `"1"`.
+
+This proves only that the historical R187237 login settings packet included the key/value as Client-visible payload. It does **not** prove the current R188607 DB row or current runtime value is 1. Do not reuse its legacy raw76 wire ID for R188607.
+
+### 19.4 Current Server source — DB visibility controls whether the key is sent
+
+At the current active branch source snapshot:
+- `ServerSettingHolder.ReadSettingsFromDb` reads `fdKey`, `fdValue`, `fdOnlyServerSetting` from `tblserversettinginfo`.
+- `BuildClientSettingPacket` includes only rows where `OnlyServerSetting=false`.
+- For R188607, the holder already logs `R188607_CLIENT_SCHEDULE_OVERRIDE` with state Missing/ServerOnly/ClientVisible, actual loaded value, `fdOnlyServerSetting` and whether the row is included in the packet.
+- The R188607-only load defaults present in this source are `competitionEventOn=true` and `useCompetitionEvent=34`; there is no default/forced value for `ClientScheduleOpen_Test`.
+- `LoginTrafficManager.LoginProcess` sends the cached `DBInit.GameServerSetting` through `NP_Byte` and ordinary `SendAsync(NetPacket)`, which applies profile TX mapping.
+
+Source defaults in `Conf.cs` are R188607, TX translation enabled, and broad mappings enabled. Runtime `settings.ini` was not inspected, so the deployed mapping gates remain unverified.
+
+### 19.5 DB/admin edits and cache boundary
+
+`ServerSettingManager.EditSetting` directly updates `tblserversettinginfo` and refreshes the WinForms grid. It does not reload `ServerSettingHolder.ServerSettingList` or rebuild `DBInit.GameServerSetting`. The current cached packet is built during `ServerSettingHolder.LoadServerSettingInfo` (called from startup). No current live `ServerSettingChange` sender callsite was confirmed in the inspected paths.
+
+Thus a DB row edit alone is not proof that the running AgentServer will send the new value immediately. Confirm the startup diagnostic on a restarted/current R188607 AgentServer or inspect a current raw193 capture.
+
+### 19.6 Decision
+
+- No DB row, `ClientScheduleOpen_Test` value, `fdOnlyServerSetting`, Server config or setting default was changed.
+- Do not set this shared key as a speculative Collection workaround. It bypasses multiple schedule gates outside CollectionType175/187.
+- Current R188607 value remains unknown until the R188607 startup diagnostic or raw193 packet is observed.
+
+Detailed Server/raw193 source report:
+`reports/R188607/G01_ClientScheduleOpen_Test_ServerSettings_Raw193_2026-12-31.md`.
