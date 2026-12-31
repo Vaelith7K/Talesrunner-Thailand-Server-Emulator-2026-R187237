@@ -7385,3 +7385,17 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - Created detailed report `reports/R188607/G01_Atelier_SelectMode_Resource_Route_Mismatch_2026-12-31.md`, commit `4a824f344302bf7196aed0361ac01e0cb8d6e41f`.
 - No resource, Server source, DB, opcode map, RoomKind, PartyType, row ID, dates or Client binary changed. No Release build/Actions/live-client test claimed.
 - Next: inspect generic `SubDlgRouteJ/N` loading from the Type47 root parent and identify writer of Type47+0x78. Only prepare resource change after proving the old child path is consumed. Preserve the raw2117 `logicalPayloadHex` runtime test as a separate server byte-order discriminator.
+
+
+## 2026-12-31 — G01 16:00 manual-clock test: raw381 is display-only; SelectMode uses raw207
+
+- User reports the 15:59 closed-hour placeholder log appeared, ScheduleInfo changed to --:--, and at 16:00 it returned to the hour label; however the Atelier map did not open.
+- Verified the exact refresh log is from our R188607ScheduleInfoActor and the shared SendR188607ScheduleInfo method. It sends raw381/logical546 NextGameInfo bounds to update the ScheduleInfo UI. It is not a map-opening request.
+- Revisited exact Client binary SHA 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4 and resolved RTTI/vtable owner for the SelectMode QuickJoin method: Type .?AVCTREventChannelSelectModeDlg@@; vtable VA 0x141E8A360; slot +0x28 → 0x140D4F630.
+- This method queries PlayerCount MaxUser via 0x140D530A0 and calls raw207 builder 0x140739F50.
+- Client raw207 builder writes logical opcode 0x00CF (manifest maps to raw207), RoomKind DWORD, three bytes, MapNum DWORD and MaxUser DWORD. Server Handle_RandomEnterRoom parses the same structure and ignores the final MaxUser field.
+- Server RoomHolder only gets RoomKindInfo via usp_getRoomKindID; empty-room QuickJoin fails immediately when RoomKindInfos has no matching ID, logs Invalid RoomKind ID, and sends RandomEnterRoomError. User's existing Navicat output found no RoomKindInfo or PlayerCount rows for 392–400/402.
+- This establishes a concrete Server-side create-room blocker if the Client sends raw207. It does not prove the UI Join button itself is visible/clickable; that remains a separate proof edge.
+- Created report reports/R188607/G01_Atelier_QuickJoin_and_RoomKind_Server_Blocker_2026-12-31.md, commit 6f9a896d0a66e02ff0bd50f7e49cdd08bedadfa6.
+- No C# source, DB row, Client resource or binary changed. No build, Actions or live raw207 click trace observed.
+- Next: capture one visible Join click and correlate raw207 with either Invalid RoomKind ID or RoomServer forwarding. Do not clone 381–386 metadata or PlayerCount caps without a reversible controlled test.
