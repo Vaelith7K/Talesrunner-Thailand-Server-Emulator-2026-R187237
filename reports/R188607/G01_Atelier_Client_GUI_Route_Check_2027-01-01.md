@@ -66,3 +66,47 @@ The 2027-01-01 diagnostics ring also did not contain QuickJoin raw207. Therefore
 - Confirmed by reading static Client resource bytes and extracting the embedded GUI names/routes.
 - No Client UI runtime test, Client resource repack, C# build, database mutation, or Server deployment was performed in this check.
 - The route mismatch is strongly implicated, but its exact visible runtime effect still requires the Client resource to be loaded and tested.
+
+
+## Runtime and second child-route follow-up — 2027-01-01
+
+### Live AgentServer state after the DB tests
+
+Source: user-uploaded `diagnostics-20270101.log`, connection `4495418a-000001`, session `1714094386`, Profile R188607.
+
+- `PLAYERCOUNT_REQUEST_HANDLED` at 01:30:41.243: `cacheCount=45`; Atelier rows are exactly `392:1-8,393:1-8,394:1-8,395:1-8,396:1-8,397:1-8,398:1-8,399:1-8,400:1-8,402:1-8`.
+- PlayerCount ACK logical1624 / raw694 is 550 bytes. Parsing its body as UInt16 opcode, Int32 count, 45 x (Int32 RoomKind, Int32 Min, Int32 Max), trailing Int32 gives count=45 and all ten Atelier tuples as (1,8).
+- Season Channel Schedule ACK logical2125 / raw2117 includes all ten Atelier RoomKinds.
+- The retained connection history has 64 events and contains no RX raw207 / logical QuickJoin. Therefore this test provides no evidence that `GameRoomHandle.Handle_RandomEnterRoom` was called; no QuickJoin create/join failure can be attributed to AgentServer or RoomServer from this capture.
+- The RoomKindInfo candidate tuple 54/61/3 for IDs392–400/402 was previously inserted and SELECT-readback verified by the user under the guarded test. The Jan 1 daily diagnostics do not independently expose each RoomKindInfo cache tuple.
+- All seven Atelier `tblMapInfo` rows remain missing per the user's prior Navicat results. Do not Ready/start/GoalIn even if room entry is later confirmed.
+
+This supersedes the earlier PlayerCount report status that the target list was absent. The data is now present in the AgentServer cache and included in the submitted ACK. `TX_SUBMITTED` proves Akka TCP write submission, not Client receipt or UI rendering.
+
+### Second parent GUI route mismatch — Sylinder
+
+The same parent resource `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` also embeds:
+
+`SubDlgRouteN Sylinder` → `gui3/2024_nightmare/lobby/2024_nightmare_lobby_sylinderdlg.gui`
+
+But the Atelier-specific child exists at `gui3/2025_atelier/lobby/2025_atelier_lobby_sylinderdlg.gui`:
+- Internal dialog name: `2025_Atelier_Lobby_SylinderDlg`
+- Controls: `TierImg`, `TierName`, `MyAtelierBtn`.
+
+The referenced Nightmare child:
+- Internal dialog name: `2023_Blossom_Lobby_SylinderDlg`
+- Controls include `SeasonPassBtn` and `GaugeImg`; it does not contain `MyAtelierBtn`.
+
+This is a second static parent/child resource mismatch. It is not the map selector itself, but it confirms the Atelier parent GUI contains child routes copied from an older event.
+
+### Practical conclusion / next discriminator
+
+The Server-side PlayerCount list is no longer the best explanation for the missing map-selection interaction in the Jan 1 runtime. The highest-priority visible defect in the Research resource snapshot is the parent GUI routing to the wrong season's child dialogs.
+
+Expected Atelier child paths in the parent resource are:
+- SelectMode: `gui3/2025_atelier/lobby/2025_atelier_selectmodedlg.gui`
+- Sylinder: `gui3/2025_atelier/lobby/2025_atelier_lobby_sylinderdlg.gui`
+
+This report does not patch the Client resource pack and does not prove which resource bytes the installed Client currently loads. The route mismatch is static resource evidence; validate the installed package / correct and repack its GUI assets before claiming the UI route fix.
+
+After the correct SelectMode dialog is loaded, test one button (Join_1 → RoomKind392 / Map5314) and capture raw207. Only then continue the Server QuickJoin path. Do not reinsert PlayerCount rows, change Schedule/PartyType/ACKs, or start a race while MapInfo is missing.

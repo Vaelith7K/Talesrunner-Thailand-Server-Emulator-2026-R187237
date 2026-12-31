@@ -100,3 +100,42 @@ This is a **reversible test candidate**, not a direct Atelier production value. 
 - database/diagnostics/G01_Atelier_PlayerCount_Rollback_Test.sql
 
 Apply is all-or-none and checks no existing target PlayerCount rows, no attached triggers and all ten RoomKindInfo rows still exactly 54/61/3. It creates a dedicated rollback ledger. Rollback removes only rows that still match the exact test tuple and retains the ledger for inspection; the operator manually drops the ledger only after verifying a complete rollback.
+
+
+## 11. Runtime correction — Atelier PlayerCount is now cached and sent (2027-01-01)
+
+Source: user-uploaded `diagnostics-20270101.log`, connection `4495418a-000001`, session `1714094386`, Profile R188607.
+
+### Server cache evidence
+
+At 01:30:41.243 the AgentServer wrote:
+
+```text
+[PLAYERCOUNT_REQUEST_HANDLED] ... cacheCount=45 atelierRoomKinds=[392:1-8,393:1-8,394:1-8,395:1-8,396:1-8,397:1-8,398:1-8,399:1-8,400:1-8,402:1-8]
+```
+
+This proves the running AgentServer cache contains all ten target PlayerCount entries, each Min=1 / Max=8. It supersedes the earlier snapshot in §§9–10 that listed these rows as missing.
+
+### Exact PlayerCount ACK payload cross-check
+
+The same daily log contains PlayerCount ACK logical1624 / raw694 with `payloadBytes=550`. Parsed body:
+
+- UInt16 logical opcode = 1624.
+- Int32 row count = 45.
+- 45 records, each three Int32 values: RoomKindID, MinUser, MaxUser.
+- Final Int32 = 0.
+- The ten Atelier records are present exactly as:
+  - 392=(1,8), 393=(1,8), 394=(1,8), 395=(1,8), 396=(1,8)
+  - 397=(1,8), 398=(1,8), 399=(1,8), 400=(1,8), 402=(1,8)
+
+The ACK was submitted to Akka TCP using the mapped outer opcode raw694. This proves the AgentServer cache and logical packet content; it does not prove Client socket receipt, parser acceptance, or GUI rendering.
+
+### Current diagnosis boundary
+
+- The PlayerCount server-side list is no longer missing in this runtime capture.
+- The 64-entry packet history contains no RX raw207 / logical QuickJoin. Thus no Atelier Join click reached `Handle_RandomEnterRoom` during this run; there is no current raw207 server rejection to fix.
+- The Research Client parent GUI still statically routes `SelectMode` to the old 2024 Nightmare dialog, while an Atelier-specific dialog with Join_1..Join_10 exists. See `G01_Atelier_Client_GUI_Route_Check_2027-01-01.md`.
+- The user previously inserted/read back RoomKindInfo rows 392–400/402 as 54/61/3 under the guarded test. The Jan 1 diagnostics file does not independently log those exact RoomKindInfo cache values.
+- All seven Atelier `tblMapInfo` rows remain absent in the prior Navicat result. This is a later room/gameplay/GoalIn gap; do not start a race.
+
+Do not repeat the PlayerCount Apply test or alter these ten rows based on the Jan 1 log. First validate/correct the Client SelectMode GUI route. Then click Join_1 and inspect raw207 / RoomKind392 / Map5314 plus the AgentServer and RoomServer result.

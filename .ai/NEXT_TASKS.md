@@ -1,3 +1,43 @@
+## CURRENT NEXT G01 ACTION — validate/fix Atelier SelectMode GUI route before another QuickJoin test (2027-01-01)
+
+**This supersedes the immediate raw207-click task until the map-selection dialog is actually available.**
+
+### Client resource finding
+
+Research R188607 main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`:
+
+- Parent `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` blob `5282d6ebec169a4de6b76452642d3c81837b2216` embeds:
+  - `SubDlgRouteJ SelectMode` → `gui3/2024_nightmare/lobby/2024_nightmare_selectmodedlg.gui`.
+  - `SubDlgRouteN Sylinder` → `gui3/2024_nightmare/lobby/2024_nightmare_lobby_sylinderdlg.gui`.
+- Correct Atelier SelectMode exists: blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`, internal name `2025_Atelier_SelectModeDlg`, Join_1..Join_10.
+- The referenced Nightmare SelectMode is internally named `2021_EmotionIsland_SelectModeDlg`, contains Join_1..Join_9 and Ghost buttons.
+- Correct Atelier Sylinder exists: blob `11a812345b23471a2e1f31dc38959a283b0ac932`, internal name `2025_Atelier_Lobby_SylinderDlg`, controls TierImg/TierName/MyAtelierBtn. The referenced Nightmare child is internally named `2023_Blossom_Lobby_SylinderDlg` and contains SeasonPass/Gauge controls instead.
+
+This is static resource mismatch evidence. Do not claim the installed Client necessarily loads these exact bytes until the installed package is verified/repacked.
+
+### Latest live Server evidence
+
+User's `diagnostics-20270101.log`, connection `4495418a-000001`:
+- TypeID47 ServerSetting is ClientVisible with `useCompetitionEvent=34`.
+- PartyUserInfo ACK body reports PartyType148 / EventType34.
+- Schedule ACK contains RoomKinds392–400/402.
+- PlayerCount cache count45 contains all ten Atelier RoomKinds with Min1/Max8.
+- PlayerCount logical1624/raw694 payload is 550 bytes; decoding all 45 records confirms the same ten rows as (1,8).
+- 64-event connection history contains no RX raw207 / logical QuickJoin. No room-entry handler failure was observed in this run.
+
+Earlier controlled DB tests applied/read back RoomKindInfo 392–400/402 as GameMode54 / Channel61 / PlayMode3. This is a reversible historical-family candidate test, not direct recovered production data. The current log does not independently expose each RoomKindInfo cache tuple. All seven Atelier tblMapInfo rows remain missing; do not Ready/start/GoalIn.
+
+### Next steps
+
+1. Validate the installed Client package. The SelectMode parent route should target the Atelier-specific SelectMode file, not the Nightmare file. The parent Sylinder route should likewise target the Atelier-specific Sylinder file.
+2. Do not alter PlayerCount, Schedule, PartyType, ACK serializers, or add EventChannelRenewal ACKs for this symptom.
+3. Once the correct SelectMode dialog is loaded and Join_1 is visibly selectable, click Join_1 only. Capture raw207 body: RoomKind392, Map5314, three option bytes and final MaxUser; correlate AgentServer / RoomServer create/enter result.
+4. Only after room creation/entry is verified should MapInfo be addressed. Do not Ready/start/GoalIn while the seven tblMapInfo rows are absent.
+
+Detailed reports:
+- `reports/R188607/G01_Atelier_Client_GUI_Route_Check_2027-01-01.md`
+- `reports/R188607/G01_Atelier_PlayerCount_UI_Eligibility_Parameters_2026-12-31.md`
+
 ## CURRENT NEXT G01 ACTION — correlate one Atelier Join click with raw207 and RoomKind creation
 
 The user's 15:59 → 16:00 test proves the raw381 ScheduleInfo label returns to the current-hour display. It does not open maps. raw381 is only the timestamp/UI label path.

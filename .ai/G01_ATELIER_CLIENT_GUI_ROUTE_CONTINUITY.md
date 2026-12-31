@@ -45,3 +45,30 @@ The Jan 1 diagnostics ring had no QuickJoin raw207, so no actual QuickJoin attem
 ## Verification boundary
 
 Static resource inspection only. No Client repack/runtime test, DB mutation, C# build, or Server deployment is claimed.
+
+
+## Update — 2027-01-01 runtime + full Atelier parent-child route findings
+
+### What changed since the first report
+
+The Jan 1 diagnostics show PlayerCount is now correctly loaded and sent:
+- Cache count 45; Atelier RoomKinds392–400/402 all Min=1/Max=8.
+- ACK logical1624/raw694, 550 bytes; parsed count45 and all ten target tuples are present.
+- Season schedule ACK contains the ten Atelier IDs.
+- No raw207 is present in the 64-entry packet history, so QuickJoin has not reached AgentServer in that test.
+
+### Second static resource mismatch
+
+The Atelier parent `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` routes:
+- `SelectMode` through `SubDlgRouteJ` to the 2024 Nightmare SelectMode file (previously documented).
+- `Sylinder` through `SubDlgRouteN` to the 2024 Nightmare Sylinder file.
+
+The Atelier-specific Sylinder child exists and contains `TierImg`, `TierName`, and `MyAtelierBtn`; the referenced Nightmare child is internally named `2023_Blossom_Lobby_SylinderDlg` and instead contains SeasonPass/Gauge controls.
+
+### Current next step
+
+Treat the map-selection issue as a Client GUI route/load problem until a visible Atelier SelectMode dialog is opened. Expected child paths are the two Atelier-specific files:
+- `gui3/2025_atelier/lobby/2025_atelier_selectmodedlg.gui`
+- `gui3/2025_atelier/lobby/2025_atelier_lobby_sylinderdlg.gui`
+
+This is based on the Research resource snapshot, not yet a verified installed-package runtime. No Client pack, Server source, DB row, ACK, schedule or opcode was changed. Once the correct SelectMode appears, test only Join_1 and correlate raw207 with the now-provisioned RoomKind metadata. Keep races/GoalIn blocked by missing MapInfo.
