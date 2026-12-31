@@ -94,27 +94,59 @@ const expectedPayloadBytes = 2 + (3 * 4) + (2 * 8) + 2 + 4 + 2 + 1 + 4;
 ok(expectedPayloadBytes === 43,
    'empty-list raw381 response payload is 43 bytes including its two-byte opcode');
 
-const closeBoundary = new Date(2026, 11, 31, 4, 59, 0, 0);
-const afterCloseBoundary = new Date(2026, 11, 31, 4, 59, 0, 1);
-ok(closeBoundary.getHours() === 4 && closeBoundary.getMinutes() === 59 &&
-   afterCloseBoundary.getTime() > closeBoundary.getTime(),
-   '04:59:00 is the inclusive last display instant; the next millisecond is closed');
+function expectedHourlyBounds(now) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0);
+  const end = new Date(start.getTime());
+  end.setMinutes(59);
+  if (now.getTime() > end.getTime()) {
+    start.setHours(start.getHours() + 1);
+    end.setHours(end.getHours() + 1);
+  }
+  return { start, end };
+}
+function assertHourlyBounds(input, expectedStart, expectedEnd, message) {
+  const bounds = expectedHourlyBounds(input);
+  const fmt = value => value.getFullYear() + '-' + (value.getMonth() + 1) + '-' +
+    value.getDate() + ' ' + String(value.getHours()).padStart(2, '0') + ':' +
+    String(value.getMinutes()).padStart(2, '0') + ':' + String(value.getSeconds()).padStart(2, '0') +
+    '.' + String(value.getMilliseconds()).padStart(3, '0');
+  ok(fmt(bounds.start) === expectedStart && fmt(bounds.end) === expectedEnd, message);
+}
+assertHourlyBounds(new Date(2026, 11, 31, 11, 0, 0, 0),
+  '2026-12-31 11:00:00.000', '2026-12-31 11:59:00.000',
+  'at HH:00, the current hour bounds are sent');
+assertHourlyBounds(new Date(2026, 11, 31, 11, 58, 59, 999),
+  '2026-12-31 11:00:00.000', '2026-12-31 11:59:00.000',
+  'during HH:58, the current hour remains active');
+assertHourlyBounds(new Date(2026, 11, 31, 11, 59, 0, 0),
+  '2026-12-31 11:00:00.000', '2026-12-31 11:59:00.000',
+  'HH:59:00.000 is still included by the Client end comparison');
+assertHourlyBounds(new Date(2026, 11, 31, 11, 59, 0, 1),
+  '2026-12-31 12:00:00.000', '2026-12-31 12:59:00.000',
+  'immediately after HH:59:00 the next-hour bounds restore --:-- until HH+1:00');
+assertHourlyBounds(new Date(2026, 11, 31, 11, 59, 59, 999),
+  '2026-12-31 12:00:00.000', '2026-12-31 12:59:00.000',
+  'the final closed remainder of HH:59 retains next-hour bounds');
+assertHourlyBounds(new Date(2026, 11, 31, 23, 59, 0, 1),
+  '2027-1-1 0:00:00.000', '2027-1-1 0:59:00.000',
+  'hourly rollover correctly crosses midnight');
 
 const senderStart = login.indexOf('public static void SendR188607ScheduleInfo');
 const senderEnd = login.indexOf('public static void Logout', senderStart);
 const sender = login.slice(senderStart, senderEnd);
 ok(sender.includes('Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase'),
    'schedule sender enforces the R188607 profile');
-ok(sender.includes('DateTime scheduleEnd = scheduleStart.AddMinutes(59);'),
-   'daily schedule ends at 04:59:00 inclusive, matching the displayed 04:00 ~ 04:59');
+ok(sender.includes('DateTime scheduleStart = scheduleNow.Date.AddHours(scheduleNow.Hour);') &&
+   sender.includes('DateTime scheduleEnd = scheduleStart.AddMinutes(59);'),
+   'sender derives HH:00 through HH:59:00 from the current hour rather than hardcoding 04:00');
 ok(sender.includes('if (scheduleNow > scheduleEnd)') &&
-   sender.includes('segment = "NextDaily";') &&
-   sender.includes('scheduleStart = scheduleStart.AddDays(1);'),
-   'strictly after 04:59:00, the sender moves to tomorrow so the Client shows --:--');
-ok(!sender.includes('segment = "Closing"') &&
-   !sender.includes('scheduleNow.Date.AddHours(5)') &&
-   !sender.includes('AddSeconds(59).AddMilliseconds(999)'),
-   'sender does not create a separate 04:59 ~ 05:00 closing interval');
+   sender.includes('segment = "NextHour";') &&
+   sender.includes('scheduleStart = scheduleStart.AddHours(1);') &&
+   sender.includes('scheduleEnd = scheduleEnd.AddHours(1);'),
+   'strictly after HH:59:00, the sender moves to the next hour so the Client shows --:-- until HH+1:00');
+ok(!sender.includes('AddHours(4)') && !sender.includes('AddDays(1)') &&
+   !sender.includes('segment = "Closing"'),
+   'sender has no 04:00-only daily window or separate closing display');
 ok(login.includes('SendR188607ScheduleInfo(Client, last);'),
    'login path uses the shared profile-guarded schedule sender');
 
@@ -123,7 +155,7 @@ const initEnd = login.indexOf('public static bool canAcceptLogin()', initStart);
 const init = login.slice(initStart, initEnd);
 ok(init.includes('new R188607ScheduleInfoActor()') &&
    init.includes('x.WithIntervalInSeconds(1).RepeatForever()') && init.includes('R188607ScheduleInfoClosedWindowRefresh'),
-   'closed-window placeholder refresh actor is started independently of the optional login queue');
+   'hourly closed-window placeholder refresh actor is started independently of the optional login queue');
 
 const quartzInitAt = startup.indexOf('ServerStatus.QuartzActor = ServerStatus.MainActorSystem.ActorOf');
 const scheduleInitAt = startup.indexOf('LoginTrafficManager.Init();');
@@ -134,18 +166,19 @@ ok(quartzInitAt >= 0 && scheduleInitAt > quartzInitAt && nextScheduleInitAt < 0,
 ok(actor.includes('namespace AgentServer.Holders') &&
    actor.includes('class R188607ScheduleInfoActor'),
    'closing actor is declared inside the compiled AgentServer.Holders namespace');
-ok(actor.includes('now.Hour != 4 || now.Minute != 59') &&
-   actor.includes('now <= dailyEnd') &&
-   actor.includes('_lastClosedWindowRefreshDate.Date == now.Date'),
-   'actor waits until strictly after the inclusive 04:59:00 bound and refreshes at most once per day');
+ok(actor.includes('DateTime currentHourStart = now.Date.AddHours(now.Hour);') &&
+   actor.includes('DateTime hourEnd = currentHourStart.AddMinutes(59);') &&
+   actor.includes('now.Minute != 59 || now <= hourEnd') &&
+   actor.includes('_lastClosedWindowRefreshHour == currentHourStart'),
+   'actor refreshes once after each hour-specific inclusive HH:59:00 boundary');
 ok(actor.includes('account.isLogin') &&
    actor.includes('connection.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase'),
    'closed-window refresh targets logged-in R188607 accounts only');
 ok(actor.includes('LoginTrafficManager.SendR188607ScheduleInfo(connection, 1);'),
-   'closed-window actor reuses the same sender to deliver tomorrow bounds');
+   'closed-window actor reuses the same sender to deliver next-hour bounds');
 
 ok(login.includes('"R188607_NEXT_GAMEINFO userNum={UserNum} segment={Segment}'),
-   'sender diagnostic identifies Daily versus NextDaily segment');
+   'sender diagnostic identifies CurrentHour versus NextHour segment');
 ok(opcodes.includes('new Entry("eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK", 381, 546)'),
    'raw381 / logical546 mapping remains unchanged');
 
