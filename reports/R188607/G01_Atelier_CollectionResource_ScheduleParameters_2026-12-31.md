@@ -402,3 +402,92 @@ This proves a generic message Dialog/StaticText route, not a specific toast or a
 - Do not classify `0x140ECDB50` as a day ordinal or divide its return by 86,400,000 for this gate. It is the millisecond clock value used for the schedule comparisons.
 
 No Client resource values, Client setting values, Server source, DB data or activation flags were modified during this xref audit.
+
+
+## 19. ServerSetting delivery path — raw193 is the source of the shared Client setting map
+
+This section closes the previous uncertainty about where the Client singleton map at complete-object offset +`0x93C8` is populated. It documents the actual R188607 receive path and AgentServer sender. The current database row/value is still not known.
+
+### 19.1 R188607 raw193 receive parser and map identity
+
+Client executable: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+- Opcode: `eServer_GET_SERVERSETTING_INFO_ACK`; R188607 raw wire `193`, AgentServer logical `1200`.
+- Dispatcher case begins at VA `0x1406CBC90`, in the secondary `CNetClientManager` vtable method beginning at `0x1406C7380`.
+- RTTI complete-object locator for that secondary vtable identifies `CNetClientManager` with base-subobject offset `+8`. Consequently the parser's `this+0x93C0` is the complete manager object's `+0x93C8` field — the exact map looked up by all five `ClientScheduleOpen_Test` consumers in §16. This resolves the former ambiguity between `+0x93C0` and `+0x93C8`; they are the same member through different `this` subobject bases.
+- Parser first clears the tree with `0x140180FA0`, then reads an Int32 row count. For each row it reads two length-prefixed strings through `0x1406BC330`. Pair builder `0x1403D7E30` copies the first string into the key field and the second into the mapped-value field; `0x140180610` inserts the pair into the tree at secondary `this+0x93C0`.
+- After all rows, it sets the byte at secondary `this+0x93D0` (complete manager +`0x93D8`) and invokes a callback on the object at `this+0x6610` through vtable slot +`0x2B0`. The flag is recorded as a post-load state byte; its wider consumer semantics are not required to identify the source map.
+
+Therefore the Client's `ClientScheduleOpen_Test` lookup is served by a key/value row in this raw193 setting table. It is not a local-only hardcoded default in the Collection object.
+
+### 19.2 Raw1201 live update contract
+
+- Opcode: `eServer_GET_SERVERSETTING_INFO_CHANGED_ACK`; R188607 raw wire `1201`, AgentServer logical `2021`.
+- Client handler starts at VA `0x1406CC02E` and uses the same secondary `this+0x93C0` / complete `CNetClientManager+0x93C8` map.
+- It reads an Int32 update count; each row contains an Int32 type plus two length-prefixed strings (key and value).
+- **Type 1 and type 2:** both take the same upsert path. `0x140518070` finds or creates a map node by key and returns the mapped-value string; `0x14002B0D0` assigns the second string into that value.
+- **Type 3:** looks up the key via `0x140180F80`, compares the result with the map sentinel through `0x140072310`, and if present removes the node through `0x140787110`.
+- The handler invokes a separate callback at the object stored at secondary `this+0x6610`, vtable slot +`0x2B8`, after processing rows.
+- The Server serializer `AgentServer/AgentServer.Packet.Send/ServerSettingChange.cs` constructs a one-row type-1 key/value update. Its logical opcode is mapped by the R188607 table to raw1201. This confirms that the source has a matching packet format, but does not prove that the admin setting editor calls this serializer.
+
+### 19.3 AgentServer source of raw193
+
+Exact source files on `work/r187237-room-inner-opcode-compat` at the inspected revision:
+
+- `AgentServer/AgentServer.Holders/ServerSettingHolder.cs`, blob `0e022b081786106fedf4dd20c94af9a8d372fd8b`.
+- `AgentServer/AgentServer.Holders/LoginTrafficManager.cs`, blob `266f382c9a8dea768a9f42bde61407f6aa3828f9`.
+- `AgentServer/AgentServer.Packet.Send/NP_Byte.cs`, blob `a60e5b3a706683588d91e139f464d7ba0f89405a`.
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`, blob `c8eeb900b4e4a663d8b8d68f35564376fa188f60`.
+- `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs`, blob `72baf3793eeb60ab2081f0cf73f8970483d88a76`.
+- `AgentServer/AgentServer.Packet.Send/ServerSettingChange.cs`, blob `918cfea2e29b5fd3f31d06d517d9791aef0863c7`.
+
+Server behavior:
+1. `ServerSettingHolder.LoadServerSettingInfo()` queries `SELECT fdKey, fdValue, fdOnlyServerSetting FROM tblserversettinginfo`.
+2. It stores the key after removing spaces, the value as a string, and the Boolean `OnlyServerSetting`.
+3. `BuildClientSettingPacket()` selects only rows where `OnlyServerSetting == false`, writes logical opcode 1200, the row count, then key/value string pairs, and caches the bytes in `DBInit.GameServerSetting`.
+4. `LoginTrafficManager.LoginProcess` sends this cache on login using `Client.SendAsync(new NP_Byte(DBInit.GameServerSetting))`. `NP_Byte` copies the existing bytes into a NetPacket; ordinary `SendAsync` goes through `ClientConnection.EncryptPacket` and the active profile TX resolver, so logical1200 becomes R188607 raw193.
+5. `ServerSettingHolder.LoadServerSettingInfo()` is called during AgentServer startup in `Form1.Init`; it rebuilds the in-memory list and raw193 cache before later logins use it.
+
+**Client visibility rule:** a DB row for `ClientScheduleOpen_Test` must have `fdOnlyServerSetting=0` to be included in raw193. A row with `fdOnlyServerSetting=1` remains server-only and is omitted; an absent or omitted key is not inserted into the Client map, so the Client getter falls back to 0.
+
+### 19.4 Defaults and live reload boundary
+
+- The current holder adds a server-only default for `competitionEventOn=true` if that row is absent.
+- For R188607 only, it may add a **memory-only, Client-visible** default `useCompetitionEvent=34` when no DB row exists. This is a separate Type47/PartyType gate key.
+- It does **not** add any default for `ClientScheduleOpen_Test`. Do not confuse `useCompetitionEvent=34` with the schedule override.
+- `ServerSettingManager.EditSetting` updates `tblserversettinginfo` directly; that method does not rebuild `ServerSettingHolder.ServerSettingList`, rebuild `DBInit.GameServerSetting`, or send `ServerSettingChange`.
+- The main Form1 button named `Reload tblServerSettingInfo` sends `ReloadSetting(Code=8)` to the LoadBalance and RoomServer actors; its local click handler does not call `ServerSettingHolder.LoadServerSettingInfo()`.
+- Therefore a Navicat edit to the row does not change this AgentServer's cached raw193 packet automatically on the inspected path. Restart/reinitialize the AgentServer to reload the setting table before testing a changed row. The source contains a raw1201 serializer for one-row type-1 updates, but no evidence from this audit proves the ServerSettingManager invokes it.
+
+### 19.5 R188607 startup diagnostic and safe DB inspection
+
+Added an R188607-only diagnostic in `ServerSettingHolder.BuildClientSettingPacket()`:
+`R188607_CLIENT_SCHEDULE_OVERRIDE state={State} value={Value} fdOnlyServerSetting={OnlyServerSetting} includedInRaw193={Included}`.
+
+It reports one of:
+- `Missing`: no row in the loaded setting list; Client falls back to 0.
+- `ServerOnly`: row exists but is omitted from raw193; Client falls back to 0.
+- `ClientVisible`: row is included in raw193; its string value is what the Client parses.
+
+The diagnostic does not add, change, or persist the setting value, and is guarded by `Conf.ClientProfileId == R188607`.
+
+For Navicat Premium, the next safe read-only inspection is:
+
+```sql
+SELECT fdKey, fdValue, fdOnlyServerSetting, fdDesc
+FROM tblserversettinginfo
+WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
+```
+
+No current DB row/result was accessible from this source inspection. Do not insert the key or set it nonzero as a test yet. A nonzero value bypasses the date restrictions across all five native consumers listed in §16, including non-Collection custom-text UI paths.
+
+### 19.6 Verification boundary
+
+- Client raw193/raw1201 receive parser behavior: statically disassembled from the SHA-verified R188607 executable.
+- Server raw193 source, DB filter and login send: source inspected.
+- Added R188607-only diagnostic: committed.
+- Added `tools/tests/r188607_atelier_schedule_setting_raw193_delivery_acceptance.js` and added it to the manual Release workflow.
+- No actual row/value from the user's MariaDB was queried in this session.
+- No DB mutation, local Node execution, C# Release build, AgentServer restart, packet capture or live Client test was performed.
+
+This section identifies the setting's delivery path; it does not establish what value is currently stored in the user's running database.
