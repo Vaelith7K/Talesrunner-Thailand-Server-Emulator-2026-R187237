@@ -1,32 +1,29 @@
-## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier ScheduleInfo recurring hourly correction)
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier stage list still hidden; raw2117 allowlist fix)
 
-**User requirement:** Atelier opens every hour. 04:00 ~ 04:59 was an example of the 04:00 hour, not a daily-only window. At each hour H, display HH:00 ~ HH:59 through :59:00.000 inclusive. Immediately after that endpoint, display --:-- until H+1:00.
+**User verification:** hourly raw381 ScheduleInfo display is now correct. Remaining issue: Atelier stages/maps are still not displayed. Treat raw2117 stage-list advertisement separately from raw381 time display.
 
-### Client-proven timing behavior
-- R188607 raw381 / logical546 is the direct NextGameInfo schedule packet.
-- Client parser 0x140762200 stores Int64 start/end in manager +0x9708/+0x9710.
-- Native ScheduleInfo updater 0x140170140 treats start and end as inclusive. It displays the formatted hours while start <= now <= end, then returns to --:-- only when now > end.
+### Evidence and code correction committed
+- R188607 raw2117 parser consumes each row as Start, End, RoomKinds, Int32 row ID.
+- Old user-returned competitionEventUsingRoomKind allowlist and code fallback omit Atelier RoomKinds 392–400/402.
+- R188607 Atelier roominfo.txt has exactly ten Join-button RoomKinds: 392,393,394,395,396,397,398,399,400,402.
+- SEASON_CHANNEL_SCHEDULE_ACK now appends those ten IDs only for R188607 wire layout + active EventType34 when using ServerSetting-backed rows. Existing list order is preserved and duplicates are removed. Legacy profiles and other event types unchanged.
+- Explicit Logs/Agent/season_schedule.txt override retains precedence; not rewritten because per-entry row ID semantics are unknown. New logs reveal source and actual row RoomKinds.
+- Updated tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js and included it in .github/workflows/r187237-room-compat-build.yml.
+- Detailed report: reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md §10.
 
-### Source correction committed
-- LoginTrafficManager.SendR188607ScheduleInfo now derives the current hour start from scheduleNow.Date.AddHours(scheduleNow.Hour), ending 59 minutes later.
-- If scheduleNow > scheduleEnd, it advances both bounds one hour and logs NextHour; this keeps the display blank during the closed remainder before the next hour.
-- R188607ScheduleInfoActor checks every hour's minute 59, waits until strictly after the inclusive endpoint, and refreshes logged-in R188607 clients once per hour using the next-hour bounds.
-- Raw381 serializer layout, legacy constructor and raw381/logical546 mapping are unchanged.
-- Updated acceptance: tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js, including hourly and midnight rollover cases.
-- Detailed reports: reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md (historical filename retained, contents corrected) and reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md.
+### Separate blocker for actually entering/creating stages
+- Latest supplied Navicat snapshot: no essenroomkindid rows for RoomKinds392–400/402; AgentServer RoomKindInfo is projected only by usp_getRoomKindID from that table.
+- No enabled EssenCompetitionEvent_PlayerCount rows for 392–400/402.
+- No tblMapInfo rows for Atelier maps 5314,5315,80301,80302,5316,5317,5318. Missing MapInfo is a later gameplay risk, not the immediate RoomKindInfo lookup gate.
+- Do not copy Client fdRoomMode, MapOption Min/Max, Client RuleNum117/118 or Summer MapInfo values into Server DB.
 
-### Do not mix protocol paths
-- raw1463 → logical1811 / raw350 OfficialCompetitionOpenTime is a legacy channel-info path, not established as the ScheduleInfo source.
-- raw2117 Season Channel Schedule is a separate Start/End/RoomKinds/ID list.
-- raw317 SmartChannel Schedule is separate.
-- No DB activation row, event setting, resource schedule value or other packet serializer was modified.
-
-### Next immediate validation
-1. Run current branch Acceptance JS and verify the updated expected checks.
-2. Run AgentServer Release build.
-3. Verify raw381 and visible UI at an ordinary active hour, exact :59:00.000, immediately after :59:00.000, next hour :00, and 23:59→00:00 rollover.
-4. Confirm an already-connected Client receives one refresh per hour and a Client logging in during the closed remainder receives next-hour bounds.
-5. Do not mark build/client verified until actual outputs are observed.
+### Next exact test
+1. Build AgentServer Release from the latest branch and restart it.
+2. Open Event Channel so the Client requests raw2116 and Server sends raw2117.
+3. Confirm logs: SeasonChannelSchedule source=ServerSetting, autoAddedAtelierKinds=true, and row roomKinds contains 392,393,394,395,396,397,398,399,400,402 with containsAtelierRoomKinds=True.
+4. If source=Logs/Agent/season_schedule.txt, inspect the deployed file's exact rows before editing anything.
+5. Verify the stage buttons display. Separately keep empty-room create/play blocked until an authoritative RoomKind/PlayerCount contract is established.
+6. Do not claim the stage UI fixed until it is observed in Client.
 ---
 
 ## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (PlayerCount controlled test prepared)
