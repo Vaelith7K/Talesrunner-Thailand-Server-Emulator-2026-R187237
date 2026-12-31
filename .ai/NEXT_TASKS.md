@@ -2075,3 +2075,18 @@ The excerpt does not include `TraceR188607Type47ServerSetting`, which is emitted
 **Next:** obtain one full fresh-login log containing `TraceR188607Type47ServerSetting ... state=... source=... value=... fdOnlyServerSetting=... logicalOpcode=1200 expectedRaw=193 packetBytes=...`. This checks the Client's pre-factory TypeID47 predicate requiring `atoi(useCompetitionEvent)==34` at Client VA `0x141059287`. If ServerOnly/wrong value, inspect read-only SQL and make a verified profile-safe correction. If ClientVisible value34, continue to raw193 RX/map-complete and LobbyChannelDlgEvent root/descriptor loading. Do not change RoomKind/PlayerCount/PartyType/schedule DB values.
 
 No raw207 appears in the provided excerpt; that is expected while no Join button is visible.
+
+
+## CURRENT NEXT G01 ACTION — capture raw193 Client-visible setting packet
+
+The latest 20:21 excerpt contains no login-time setting marker or raw193/raw2117/raw207 lines, but may simply start after login. Do not interpret the omission as proof the Server failed to send the setting.
+
+A new R188607-only diagnostic logs the raw193 TX submission from `ClientConnection.SendAsync(byte[])`, including the exact logical payload hex. Expected logical1200 → raw193 with `useCompetitionEvent=34` present.
+
+**Next:** rebuild/restart AgentServer from the latest branch, perform one fresh login, and capture the complete login lines:
+1. `TraceR188607Type47ServerSetting ...`
+2. `R188607 ServerSetting TX submitted ... logical=1200 raw=193 map=true ... logicalPayloadHex=...`
+
+If Server state/value/visibility is wrong, inspect the read-only DB diagnostic before changing the exact row. If raw193 payload is correct, continue Client receive/parse +0x93D0 map-complete and TypeID47 pre-factory gate `0x1410620D0`. Do not change DB, RoomKinds, PartyType, schedule ID/date or raw2117 yet.
+
+Report: `reports/R188607/G01_raw193_ServerSetting_TX_trace_2026-12-31.md`.
