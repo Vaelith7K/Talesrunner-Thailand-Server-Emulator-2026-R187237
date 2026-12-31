@@ -198,7 +198,7 @@
     <Compile Include="AgentServer.Holders\TowerEventHolder.cs" />
     <Compile Include="AgentServer.Holders\TowerEventReady.cs" />
     <Compile Include="AgentServer.Network.Connection\ClientConnection.cs" />
-    <Compile Include="AgentServer.Network.Connection\\R188607DiagnosticLog.cs" />
+    <Compile Include="AgentServer.Network.Connection\R188607DiagnosticLog.cs" />
     <Compile Include="AgentServer.Network\CaptureRedactionPolicy.cs" />
     <Compile Include="AgentServer.Network\ProtocolDump.cs" />
     <Compile Include="AgentServer.Network\GuildMatchProtocolTrace.cs" />
