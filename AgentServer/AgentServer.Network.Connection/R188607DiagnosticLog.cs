@@ -20,47 +20,54 @@ namespace AgentServer.Network.Connections
 
         public static void Write(string eventName, string details)
         {
-            DateTime now = DateTime.Now;
-            string fileName = "diagnostics-" + now.ToString("yyyyMMdd") + ".log";
-            string line = string.Format(
-                "{0:yyyy-MM-dd HH:mm:ss.fff} [{1}] {2}{3}",
-                now,
-                OneLine(string.IsNullOrEmpty(eventName) ? "EVENT" : eventName),
-                OneLine(details ?? string.Empty),
-                Environment.NewLine);
-
-            string primaryDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "log", "R188607");
-            string primaryPath = Path.Combine(primaryDirectory, fileName);
-            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string fallbackPath = string.IsNullOrWhiteSpace(localAppData)
-                ? null
-                : Path.Combine(localAppData, "TRServer", "AgentServer", "log", "R188607", fileName);
-
-            lock (Sync)
+            try
             {
-                Exception primaryError;
-                if (TryAppend(primaryPath, line, out primaryError))
-                {
-                    return;
-                }
+                DateTime now = DateTime.Now;
+                string fileName = "diagnostics-" + now.ToString("yyyyMMdd") + ".log";
+                string line = string.Format(
+                    "{0:yyyy-MM-dd HH:mm:ss.fff} [{1}] {2}{3}",
+                    now,
+                    OneLine(string.IsNullOrEmpty(eventName) ? "EVENT" : eventName),
+                    OneLine(details ?? string.Empty),
+                    Environment.NewLine);
 
-                Exception fallbackError = null;
-                if (!string.IsNullOrEmpty(fallbackPath) &&
-                    !string.Equals(Path.GetFullPath(primaryPath), Path.GetFullPath(fallbackPath), StringComparison.OrdinalIgnoreCase) &&
-                    TryAppend(fallbackPath,
-                        line.Replace("] ", "] sink=fallback "),
-                        out fallbackError))
-                {
-                    ReportFailure("Primary R188607 diagnostic path failed; using LocalAppData fallback. primary=" +
-                        primaryPath + " error=" + primaryError.Message, primaryError);
-                    return;
-                }
+                string primaryDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "log", "R188607");
+                string primaryPath = Path.Combine(primaryDirectory, fileName);
+                string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string fallbackPath = string.IsNullOrWhiteSpace(localAppData)
+                    ? null
+                    : Path.Combine(localAppData, "TRServer", "AgentServer", "log", "R188607", fileName);
 
-                ReportFailure("All R188607 diagnostic paths failed. primary=" + primaryPath +
-                    " primaryError=" + (primaryError == null ? "unknown" : primaryError.Message) +
-                    " fallback=" + (fallbackPath ?? "unavailable") +
-                    " fallbackError=" + (fallbackError == null ? "unavailable" : fallbackError.Message),
-                    fallbackError ?? primaryError);
+                lock (Sync)
+                {
+                    Exception primaryError;
+                    if (TryAppend(primaryPath, line, out primaryError))
+                    {
+                        return;
+                    }
+
+                    Exception fallbackError = null;
+                    string fallbackLine = line.Substring(0, line.Length - Environment.NewLine.Length) +
+                        " sink=fallback" + Environment.NewLine;
+                    if (!string.IsNullOrEmpty(fallbackPath) &&
+                        !string.Equals(Path.GetFullPath(primaryPath), Path.GetFullPath(fallbackPath), StringComparison.OrdinalIgnoreCase) &&
+                        TryAppend(fallbackPath, fallbackLine, out fallbackError))
+                    {
+                        ReportFailure("Primary R188607 diagnostic path failed; using LocalAppData fallback. primary=" +
+                            primaryPath + " error=" + primaryError.Message, primaryError);
+                        return;
+                    }
+
+                    ReportFailure("All R188607 diagnostic paths failed. primary=" + primaryPath +
+                        " primaryError=" + (primaryError == null ? "unknown" : primaryError.Message) +
+                        " fallback=" + (fallbackPath ?? "unavailable") +
+                        " fallbackError=" + (fallbackError == null ? "unavailable" : fallbackError.Message),
+                        fallbackError ?? primaryError);
+                }
+            }
+            catch (Exception ex)
+            {
+                ReportFailure("Unexpected R188607 diagnostic logger failure.", ex);
             }
         }
 
@@ -146,7 +153,14 @@ namespace AgentServer.Network.Connections
 
             string report = "[R188607DiagnosticLog] " + message +
                 (exception == null ? string.Empty : " exception=" + exception);
-            Trace.WriteLine(report);
+            try
+            {
+                Trace.WriteLine(report);
+            }
+            catch
+            {
+                // Last-resort diagnostic reporting must never affect AgentServer.
+            }
         }
     }
 }
