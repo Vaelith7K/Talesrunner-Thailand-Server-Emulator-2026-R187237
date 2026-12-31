@@ -31,3 +31,20 @@ Appended capture, same physical log file — 2026-12-31 20:54–20:55 (local tim
 - The user confirms this appended second session was produced by the latest AgentServer commit available at test time: source fix `1ed6e76` (followed by test-only commit `07fdd0c`). No `TX_EXCEPTION` appears in this session, confirming the ActorContext send exception is resolved in the tested AgentServer. Later `c614ac8` documentation commits occurred after the capture and did not change AgentServer source or the tested binary.
 - At 20:55:35 the peer closed connection `554c4fd1-000001`: `TCP_CONNECTION_CLOSED ... ErrorClosed('An existing connection was forcibly closed by the remote host')`. This is a peer-side connection reset/close notification, not a logged `TCP_COMMAND_FAILED`. There is no `TCP_COMMAND_FAILED` event in the appended capture. Investigate why the Client/peer closes after these responses; do not conflate this with the resolved ActorContext exception.
 
+## Peer-close packet-history instrumentation — 2026-12-31
+
+The old capture only stated that the peer reset the socket; it did not preserve the packets immediately preceding the close. To distinguish a Client-side parser/exit after a particular ACK from an unrelated peer disconnect, AgentServer now keeps a bounded, in-memory packet metadata history per R188607 connection.
+
+Source commit: `585faf69ef6d3cf971b0165fe891ada9ceb27a82`.
+Acceptance update: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877`.
+
+- Ring size: last 24 packet events per connection.
+- RX captures raw wire opcode, resolved logical opcode, map result, payload/frame byte counts, and login/in-game/room/userNum state.
+- TX captures the same metadata for NetPacket, raw NetPacket, byte-array outer packets, and RoomInner paths.
+- `TCP_CONNECTION_CLOSED` and `TCP_COMMAND_FAILED` now include the bounded packet-history snapshot and current account/session state.
+- No new packet payload bytes, credentials, or item contents are added to the packet-history snapshot. The older explicit selected-ACK payload hex traces remain unchanged.
+- Entries are held in memory and written only when a TCP failure/close snapshot is emitted; no per-packet disk write is added.
+
+Validation boundary: source transformations were anchor-checked and the resulting source contains all five tracking routes, a 24-entry bound, and both close/failure snapshot fields. The updated Node acceptance script has not yet been run in this environment; no Windows Release build, deployment, or new Client runtime capture has occurred.
+
+Next test: build AgentServer from the latest branch HEAD, deploy/restart it, enter with R188607, open Event Channel / 2025 Atelier, and supply the appended daily diagnostics file after reproducing the close. The `recentPackets=[...]` field should show the final RX/TX sequence. Do not change DB or Client binaries for this instrumentation-only test.
