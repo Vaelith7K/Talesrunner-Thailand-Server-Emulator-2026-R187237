@@ -70,6 +70,31 @@ ok(opcodes.includes('new Entry("eServer_SEASON_CHANNEL_SCHEDULE_REQ", 2116, 2124
    opcodes.includes('new Entry("eServer_SEASON_CHANNEL_SCHEDULE_ACK", 2117, 2125)'),
    'R188607 request 2116 / ACK 2117 profile mapping remains unchanged');
 
+ok(serializer.includes('private const string AtelierRoomKinds = "392,393,394,395,396,397,398,399,400,402";'),
+   'Atelier allowlist uses exactly the ten RoomKinds from the Client Join_1..Join_10 resource');
+ok(serializer.includes('bool addR188607AtelierKinds = useR188607WireLayout && activeEventType == 34;') &&
+   serializer.includes('kinds = AppendRoomKinds(kinds, AtelierRoomKinds);'),
+   'only the R188607 layout with active EventType34 extends the ServerSetting-backed RoomKind list');
+const appendStart = serializer.indexOf('private static string AppendRoomKinds');
+const appendEnd = serializer.indexOf('private static bool ContainsAllAtelierRoomKinds', appendStart);
+const appendHelper = serializer.slice(appendStart, appendEnd);
+ok(appendStart >= 0 && appendEnd > appendStart &&
+   appendHelper.includes('seen.Add(value)') && appendHelper.includes('string.Join(",", values)'),
+   'allowlist extension preserves existing entries and avoids duplicate RoomKind tokens');
+ok(serializer.includes('string scheduleSource = entries == null ? "ServerSetting" : "Logs/Agent/season_schedule.txt";'),
+   'an explicit season_schedule.txt override retains precedence and is not silently rewritten');
+ok(serializer.includes('entry.Kinds, ContainsAllAtelierRoomKinds(entry.Kinds)'),
+   'each actual outgoing schedule entry logs whether it contains every Atelier RoomKind');
+
+const baseKinds = '381,382,392,310,382';
+const atelierKinds = '392,393,394,395,396,397,398,399,400,402';
+const mergedKinds = Array.from(new Set(baseKinds.split(',').concat(atelierKinds.split(',')))).join(',');
+ok(mergedKinds.split(',').filter(x => x === '382').length === 1 &&
+   atelierKinds.split(',').every(x => mergedKinds.split(',').includes(x)) &&
+   mergedKinds.startsWith('381,382,392,310'),
+   'allowlist behavior example keeps existing order, appends missing Atelier IDs and deduplicates');
+
+
 console.log('PASS: ' + checks.length + ' R188607 Season Channel Schedule wire-layout checks.');
 for (const check of checks) console.log(' - ' + check);
 console.log('INFO: source-level acceptance only; Release build and live Client test remain separate.');
