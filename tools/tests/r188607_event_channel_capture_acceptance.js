@@ -40,6 +40,12 @@ if (!handler.includes("connectionId={ConnectionId} session={Session}") ||
 if (!handler.includes("ackSent=false")) {
   throw new Error("Capture-only/no-ACK behavior must remain explicit until ACK body contracts are verified");
 }
+if (!handler.includes('R188607DiagnosticLog.Write("EVENT_CHANNEL_RENEWAL_CAPTURED"') ||
+    !handler.includes("Math.Min(packetBytes, 256)") ||
+    !handler.includes("capturedBytes={8}") ||
+    !handler.includes("truncated={9}")) {
+  throw new Error("EventChannelRenewal request evidence must be persisted durably with bounded payload hex");
+}
 
-console.log("PASS: all 7 R188607 EventChannelRenewal raw requests are routed to capture handler with their paired ACK IDs recorded.");
+console.log("PASS: all 7 R188607 EventChannelRenewal raw requests are routed to capture handler with paired ACK IDs and durable request evidence.");
 console.log("INFO: no ACK is emitted; payload contract and Client-acceptable ACK serialization remain pending.");
