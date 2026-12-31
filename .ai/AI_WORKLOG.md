@@ -7286,3 +7286,14 @@ Rebuild AgentServer Release, restart and open Event Channel. Confirm raw2116/raw
 
 ### Next
 Read back latest files, run source assertions, rebuild AgentServer Release, restart, and verify the raw2117 TX submitted log and stage visibility. If still absent, trace actual raw2117 Client receive/callback/UI path and row ID semantics; no more allowlist edits or guessed ID changes.
+
+
+## 2026-12-31 — G01 12:23 runtime excerpt: no EventChannel trigger/TX evidence
+
+- User supplied AgentServer excerpt spanning 12:23:22–12:23:35. It contains general lobby/bootstrap requests (storage, ItemCollection, farm, puzzle, attendance, StatSystem, shop, missions and other feature traffic).
+- Within the supplied excerpt only: no RX raw957 / logical65 PartyUserInfo request; no RX raw2116 / logical2124 Schedule request; no `R188607 Type47 gate writer queued`; and no `R188607 SeasonChannelSchedule TX submitted`.
+- This is excerpt-scoped negative evidence, not proof the full session lacked those packets and not proof the Client rejected raw2117.
+- Read back active `CompetitionEventHandle.Handle_PartyUserInfo`: active EventType membership is re-resolved; PartyUserInfo is queued first; PlayerCount + Schedule are sent only when `partyType > 0`. For partyType=0 the handler sends only PartyUserInfo.
+- Next same-session test must capture: (1) raw957; (2) Type47 gate writer queued with partyType/subPartyType; (3) logical2125/raw2117 TX submitted. Branch by evidence: no raw957 → inspect EventChannel open/click dispatch; partyType=0 → investigate active EventType-34 membership; partyType>0/no TX → inspect running build and SendAsync; TX present → proceed to raw2117 wire/Client receive/parser/UI.
+- No source, DB, opcode, RoomKind allowlist, row ID, or Client resource was changed for this excerpt. Existing RoomKinds392,393,394,395,396,397,398,399,400,402 and row id=1 remain untouched.
+- Detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md` §12.
