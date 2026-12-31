@@ -1762,3 +1762,15 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 **Verification:** current source readback assertions passed **22/22** across holder, serializer, login sender, NP_Byte, TX resolver, mapping, admin edit/cache boundary, acceptance test and manual workflow. This is not running the Node file or workflow. No current DB row/value was queried, no DB write, no AgentServer Release build/restart, no raw193/raw1201 capture, and no live Client test.
 
 **Next exact action:** obtain the read-only Navicat row result above; compare it to the new startup log after AgentServer restart. Do not set the value nonzero before deliberately testing its impact on all five shared ClientScheduleOpen_Test consumers.
+
+
+### Raw193 ServerSetting acceptance verification manifest — 2026-12-31
+
+- Current test file blob: `tools/tests/r188607_atelier_schedule_setting_raw193_delivery_acceptance.js` = `3f4cfbd44af51a3b7fe6c730e12c973e536990e8`.
+- Manual workflow blob: `.github/workflows/r187237-room-compat-build.yml` = `03a61909b18b648b1cfd3b6017d9667a4402a31f`.
+- Diagnostic source blob: `ServerSettingHolder.cs` = `0e022b081786106fedf4dd20c94af9a8d372fd8b`.
+- Readback assertions passed **22/22** across ServerSetting DB source, raw193 build/cache, login send, NP_Byte, TX resolver, raw193/raw1201 mappings, admin-edit/cache boundary, test inclusion and manual workflow.
+- Acceptance JavaScript passed V8 compile-only syntax validation. It was not executed as a Node process; manual GitHub Actions workflow was not triggered.
+- Detailed report §19–20: `reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`.
+- Next operator evidence is the read-only Navicat query result for `ClientScheduleOpen_Test`; no current DB value has been observed. Restart AgentServer after any intentional row/visibility edit so the local cached raw193 packet is rebuilt. Do not set a nonzero value until side effects across all five Client consumers are tested.
+
