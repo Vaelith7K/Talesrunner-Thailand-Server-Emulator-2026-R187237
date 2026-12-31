@@ -53,7 +53,7 @@ ok(connection.includes('R188607DiagnosticLog.Write("TX_EXCEPTION"'),
 ok(connection.includes('R188607PacketHistoryLimit = 24') &&
    connection.includes('Queue<string> _r188607PacketHistory'),
    'per-connection packet history is bounded to the latest 24 metadata entries');
-for (const route of ['RX", "Outer', 'TX", "NetPacket', 'TX", "RawNetPacket', 'TX", "RoomInner', 'TX", "ByteArray']) {
+for (const route of ['RX", "Outer', 'TX_SUBMITTED", "NetPacket', 'TX_SUBMITTED", "RawNetPacket', 'TX_SUBMITTED", "RoomInner', 'TX_SUBMITTED", "ByteArray']) {
   ok(connection.includes('TrackR188607Packet("' + route),
      'packet history records ' + route.replace('"', ''));
 }
@@ -62,6 +62,11 @@ ok(connection.includes('recentPackets=[{7}]') &&
    'peer-close diagnostics include the recent per-connection packet history');
 ok(connection.includes('recentPackets=[{2}]'),
    'TCP command-failure diagnostics include the recent per-connection packet history');
+ok(connection.includes('clientConnection.HandleReceived(array2, num2)') &&
+   connection.includes('data.Length, frameBytes'),
+   'RX history records the original TCP frame length from the frame parser');
+ok(connection.includes('TrackR188607Packet("TX_SUBMITTED"'),
+   'TX history is explicitly marked as a write submission, not socket-delivery proof');
 const historyStart = connection.indexOf('private void TrackR188607Packet(');
 const historyEnd = connection.indexOf('private string GetR188607PacketHistory()', historyStart);
 const historyBody = connection.slice(historyStart, historyEnd);
