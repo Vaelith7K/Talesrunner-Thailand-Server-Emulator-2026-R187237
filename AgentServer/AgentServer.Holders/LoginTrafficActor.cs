@@ -61,25 +61,26 @@ namespace AgentServer.Holders
 namespace AgentServer.Holders
 {
 	/// <summary>
-	/// Refreshes logged-in R188607 clients after the inclusive 04:59:00 end bound,
-	/// sending tomorrow's bounds so the closed-period ScheduleInfo returns to --:--.
+	/// Refreshes logged-in R188607 clients after each inclusive HH:59:00 end bound,
+	/// sending the next hour's bounds so ScheduleInfo returns to --:-- until HH+1:00.
 	/// It is separate from the optional LoginTrafficManager queue actor.
 	/// </summary>
 	public sealed class R188607ScheduleInfoActor : ActorBase
 	{
-		private DateTime _lastClosedWindowRefreshDate = DateTime.MinValue;
+		private DateTime _lastClosedWindowRefreshHour = DateTime.MinValue;
 
 		protected override bool Receive(object message)
 		{
 			DateTime now = GameDate.NowGregorian();
-			DateTime dailyEnd = now.Date.AddHours(4).AddMinutes(59);
-			if (now.Hour != 4 || now.Minute != 59 ||
-				now <= dailyEnd || _lastClosedWindowRefreshDate.Date == now.Date)
+			DateTime currentHourStart = now.Date.AddHours(now.Hour);
+			DateTime hourEnd = currentHourStart.AddMinutes(59);
+			if (now.Minute != 59 || now <= hourEnd ||
+				_lastClosedWindowRefreshHour == currentHourStart)
 			{
 				return true;
 			}
 
-			_lastClosedWindowRefreshDate = now.Date;
+			_lastClosedWindowRefreshHour = currentHourStart;
 			int sent = 0;
 			foreach (Account account in ClientConnection.CurrentAccounts.Values)
 			{
@@ -95,8 +96,8 @@ namespace AgentServer.Holders
 			}
 
 			Serilog.Log.Information(
-				"R188607_NEXT_GAMEINFO closed-window placeholder refresh date={Date:yyyy-MM-dd} clients={ClientCount}",
-				now.Date, sent);
+				"R188607_NEXT_GAMEINFO closed-hour placeholder refresh hourStart={HourStart:yyyy-MM-dd HH:mm:ss} clients={ClientCount}",
+				currentHourStart, sent);
 			return true;
 		}
 	}
