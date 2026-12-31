@@ -68,6 +68,37 @@ Appended capture, same physical log file — 2026-12-31 20:54–20:55 (local tim
 - A second `AGENTSERVER_START` appeared at 20:54:26 with Profile R188607 and the same base directory. It created a new connection/session identity.
 - `TYPE47_SETTING_LOGIN` again showed `useCompetitionEvent=34`, ClientVisible, DatabaseRow, `fdOnlyServerSetting=False`, 690 client-visible settings.
 - `SERVERSETTING_TX_SUBMITTED` logical1200/raw193, `TX_SUBMITTED` schedule logical2125/raw2117, and PlayerCount logical1624/raw694 were recorded again. `PLAYERCOUNT_REQUEST_HANDLED` again showed cacheCount=45 and all Atelier RoomKinds392–400/402 at Min=1, Max=8.
-- No `TX_EXCEPTION` appears in the appended second session, unlike the first session's two ActorContext failures. This is consistent with the captured-`_self` correction, but the log does not include a binary build ID or commit SHA, so it cannot prove which source revision was deployed.
+- No `TX_EXCEPTION` appears in the appended second session, unlike the first session's two ActorContext failures. The user explicitly clarified that this session was generated from the latest AgentServer source commit available at test time: `1ed6e76` (followed by test-only `07fdd0c`). The later `c614ac8` and `61551f5` commits were documentation-only and did not change the tested AgentServer source or binary. Record this capture as runtime confirmation of the captured-`_self` sender correction; the build provenance is the user's direct confirmation rather than an embedded binary hash.
 - At 20:55:35 the peer closed connection `554c4fd1-000001`: `TCP_CONNECTION_CLOSED ... ErrorClosed('An existing connection was forcibly closed by the remote host')`. This is a remote-side close notification, not a logged `TCP_COMMAND_FAILED`. There is no `TCP_COMMAND_FAILED` event in the appended capture.
 
+## Peer-close follow-up instrumentation — 2026-12-31
+
+### Why this change was needed
+The previous `TCP_CONNECTION_CLOSED` line identified an `ErrorClosed` with “An existing connection was forcibly closed by the remote host”, but the file did not contain the complete sequence of packets immediately before the reset. That reason describes the TCP-level peer reset; it does not identify which application packet, if any, caused the Client to exit or close the socket.
+
+### Source change
+Commit: `585faf69ef6d3cf971b0165fe891ada9ceb27a82`.
+
+`ClientConnection.cs` now keeps a per-connection ring of the latest 24 packet metadata records:
+- RX outer frames: raw wire opcode, resolved logical opcode, mapping result, payload/frame byte counts.
+- TX `NetPacket`, raw `NetPacket`, byte-array outer packets, and RoomInner packets: corresponding wire/logical opcode and mapping metadata.
+- Each entry also carries login, in-game, room ID, and user number state.
+- A lock protects the queue because send paths may execute on asynchronous continuations.
+- `TCP_CONNECTION_CLOSED` writes the account state and the recent packet history; `TCP_COMMAND_FAILED` includes the same history.
+- The history stores metadata only and is bounded to 24 entries. It does not add payload dumps or per-packet disk writes; the existing selected-ACK hex trace remains unchanged.
+
+Acceptance source update: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877` adds checks for the queue bound, RX and all four TX routes, and the close/failure snapshots.
+
+### Validation boundary
+- GitHub source updates succeeded and each text replacement was guarded by a unique anchor.
+- Source-level checks confirmed the existing four TCP writes remain intact and all RX/TX history paths are present.
+- The updated Node acceptance script has not been executed here.
+- No C# Release build, AgentServer deployment, Client test, or new socket-close reproduction has yet been performed.
+- No database or Client binary changes were made.
+
+### Next discriminator
+On the next reproduction, inspect `TCP_CONNECTION_CLOSED`'s `recentPackets=[...]`:
+- If a final server TX is followed by no further RX, the last server response becomes the prime Client-side parsing/handling candidate, but still is not proof of a malformed packet.
+- If the Client sends additional RX requests before closing, use their exact raw/logical IDs and sequence to find the last handler reached.
+- If `TCP_COMMAND_FAILED` appears, compare its snapshot with the close event to identify the rejected write.
+- If the history is empty, the close occurred before any packet was processed on that connection; then the investigation moves to connection/login lifecycle rather than Atelier ACK serialization.
