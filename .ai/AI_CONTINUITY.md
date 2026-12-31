@@ -1,17 +1,15 @@
 # AI Continuity — R188607
 
 
-## CURRENT G01 FRONTIER — 2026-12-31 (Atelier ScheduleInfo recurring hourly correction)
+## CURRENT G01 FRONTIER — 2026-12-31 (Atelier stages still hidden; raw2117 RoomKind allowlist)
 
-- Latest user clarification controls: Atelier opens every hour. 04:00 ~ 04:59 was only an example for the 04:00 hour. Every hour must display HH:00 ~ HH:59; after the inclusive HH:59:00.000 end bound, show --:-- until the next :00.
-- Client raw381/logical546 direct parser 0x140762200 writes Int64 bounds to manager +0x9708/+0x9710. Native updater 0x140170140 is inclusive at both ends and returns to placeholder only when now > end.
-- Current branch source now calculates scheduleNow.Date.AddHours(scheduleNow.Hour) through +59 minutes. After the end, it advances both bounds one hour and logs NextHour so the Client stays blank through the closed remainder.
-- The Quartz Actor waits during every hour's minute 59 until strictly after that hour's :59:00.000, uses the hour-start as its once-per-hour sentinel and refreshes logged-in R188607 clients with next-hour bounds. It is no longer once per day.
-- Changed source: AgentServer/AgentServer.Holders/LoginTrafficManager.cs and AgentServer/AgentServer.Holders/LoginTrafficActor.cs; serializer and opcode mapping unchanged.
-- Updated acceptance test: tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js; updated detailed reports: G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md (filename retained) and G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md. Collection-resource report clarifies this is separate from its date fields.
-- raw1463/raw350, raw2117 Season Channel Schedule, raw317 SmartChannel Schedule and DB event activation remain separate; untouched.
-- Hourly change is committed to GitHub branch work/r187237-room-inner-opcode-compat. Run the updated acceptance script against current branch; AgentServer Release build, restart, timezone, outgoing raw381 capture and live Client hourly-boundary checks remain pending. No DB/settings/resources changed.
-- Next: finish source/readback and boundary assertions, then rebuild AgentServer Release and test e.g. 11:00–11:59, 11:59:00.001 placeholder, 12:00–12:59, plus midnight rollover. Keep G01 only.
+- User confirmed the recurring hourly raw381 ScheduleInfo now displays correctly. Do not revisit raw381 unless new contrary evidence appears.
+- Remaining symptom: Atelier stage/map buttons are still not displayed. Strong next candidate is raw2117 SEASON_CHANNEL_SCHEDULE_ACK: its R188607 Client parser reads Start, End, RoomKinds, then row ID. The Server's RoomKinds string was an older allowlist that omitted Atelier RoomKinds 392–400/402.
+- Committed R188607-only fix in AgentServer/AgentServer.Packet.Send/SEASON_CHANNEL_SCHEDULE_ACK.cs: when useR188607WireLayout && activeEventType==34, append exact Client-resource IDs 392,393,394,395,396,397,398,399,400,402 to the ServerSetting-backed default list, preserve existing order and deduplicate. Legacy profiles and other event types unchanged.
+- An explicit Logs/Agent/season_schedule.txt override retains precedence and is not modified. New log lines show source and exact outgoing row RoomKinds plus containsAtelierRoomKinds; if source is the override, inspect it rather than delete/rewrite blindly.
+- Added assertions in tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js and added it to the manual GitHub workflow. No workflow run or AgentServer Release build has occurred yet.
+- Separate playability blocker remains: previous Navicat snapshot has no essenroomkindid 392–400/402, no PlayerCount rows 392–400/402, and no tblMapInfo entries for Atelier maps. The allowlist can make stages visible but cannot make rooms create/play; never guess GameMode/Channel/PlayMode/Min/Max or MapInfo rules.
+- Next: rebuild AgentServer Release, restart, open Event Channel; confirm raw2117 is sent and logs show source=ServerSetting/autoAddedAtelierKinds=true/containsAtelierRoomKinds=True. Verify stage buttons. If source is season_schedule.txt, inspect the deployed override first. Keep G01 only.
 
 
 > Compact resume pointer. Read this file first; load only the active workstream's report. GitHub is the project memory/archive.
