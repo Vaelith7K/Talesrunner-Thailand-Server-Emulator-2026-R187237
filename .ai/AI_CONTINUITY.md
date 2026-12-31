@@ -1,17 +1,15 @@
 # AI Continuity — R188607
 
-## CURRENT G01 FRONTIER — 2026-12-31 12:23 (EventChannel trigger not evidenced in supplied excerpt)
+## CURRENT G01 FRONTIER — 2026-12-31 12:27 (Schedule ACK queued; continue at Client boundary)
 
-- Latest user log excerpt (12:23:22–12:23:35) contains no RX raw957 PartyUserInfo request, no RX raw2116 Schedule request, no `R188607 Type47 gate writer queued`, and no `R188607 SeasonChannelSchedule TX submitted`. It shows general lobby/bootstrap feature traffic only. This absence is scoped strictly to the excerpt; do not say the entire session lacked these packets.
-- Active source readback: R188607 `Handle_PartyUserInfo` re-resolves membership for active `useCompetitionEvent`, logs partyType/subPartyType, queues PartyUserInfo first, and sends PlayerCount + Schedule only when `partyType > 0`. When partyType=0, it deliberately sends only PartyUserInfo.
-- Next discriminator: during one actual EventChannel open attempt, capture RX raw957; then the same-session `R188607 Type47 gate writer queued ... partyType=...`; then any `R188607 SeasonChannelSchedule TX submitted ... logical=2125 raw=2117 map=true`.
-- No raw957 -> this handler path was not triggered in the excerpt; capture the click/open interval and inspect Client-side activation/dispatch before editing Server ACKs.
-- raw957 + partyType=0 -> positive-membership gate suppresses PlayerCount/Schedule; investigate active EventType-34 persisted membership/PartyType source. Do not edit RoomKinds.
-- raw957 + partyType>0 but no TX -> verify deployed rebuilt AgentServer, SendAsync connection/disconnect/exception path.
-- TX line present -> then inspect raw2117 wire delivery, Client receive/parser/UI consumer, and row-id semantics. TX proves Tcp.Write submission only, not remote receipt.
-- The full RoomKinds row (392,393,394,395,396,397,398,399,400,402; row id=1) was already observed in the earlier 12:09:29 runtime log; do not keep changing its allowlist or guess another ID.
-- No source, DB, opcode, RoomKind, row ID, or Client resource changes were made for the 12:23 excerpt. Detailed evidence: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md` §12.
-- Retain existing ACK ordering correction and targeted TX trace commits. G01 only.
+- Latest 12:27:35 runtime trace, same connection 3d951507-000001, proves RX raw957 PartyUserInfo request → R188607 Type47 gate PartyType148/SubPartyType0 → active ServerSetting row id1 with complete Atelier RoomKinds 392,393,394,395,396,397,398,399,400,402 → Schedule ACK TX submitted logical2125/raw2117/map=true, payloadBytes93/frameBytes103.
+- Thus raw957 trigger, positive PartyType gate and Tcp.Write submission are all confirmed for this connection. Earlier 12:23 excerpt began after the relevant event-load point; do not interpret its missing raw957 as the whole-session absence.
+- No RX raw2116 appears in the 12:27 excerpt. The Server sends raw2117 proactively from Handle_PartyUserInfo.
+- Immediately after Schedule TX, Client requests raw1280/logical598 PartyInfo and raw1682/logical301 TodayGame. Source dispatch: PartyInfo -> Handle_GetPartyPointInfo -> usp_competitionEvent_partyInfo -> CompetitionEvent_PartyInfo ACK; TodayGame -> Handle_TodayGameInfo -> fixed/static CompetitionEvent_TodayGameInfo ACK. Their handlers call SendAsync, but no targeted ACK TX traces or Client response acceptance are present in this capture. Their relevance to stage visibility is unproven.
+- Next: determine whether ten stage buttons appeared in this run. If not, move investigation to Client raw2117 receive/parser/downstream consumer and correlate row id1/RoomKinds with actual controls. Existing EventChannelListInfo research documents the 2025Atelier TypeID47 catalog and builder, but leaves selected-name writer/row callback open; keep it distinct from raw2117 network parsing.
+- Do not modify RoomKinds, PartyType gate, or schedule id based on current evidence. No DB/config/source/client changes were made for the 12:27 capture; no Release build/native acceptance test is claimed.
+- Detailed report §13: reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md.
+- Keep G01 only.
 
 > Compact resume pointer. Read this file first; load only the active workstream's report. GitHub is the project memory/archive.
 
