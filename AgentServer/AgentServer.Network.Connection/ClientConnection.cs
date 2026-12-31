@@ -93,8 +93,8 @@ namespace AgentServer.Network.Connections
 
 			Account account = CurrentAccount;
 			string entry = string.Format(
-				"{0}/{1} raw={2} logical={3} map={4} payloadBytes={5} frameBytes={6} login={7} inGame={8} room={9} userNum={10}",
-				direction, path, rawOpcode, logicalOpcode, mapApplied, payloadBytes, frameBytes,
+				"{0:HH:mm:ss.fff} {1}/{2} raw={3} logical={4} map={5} payloadBytes={6} frameBytes={7} login={8} inGame={9} room={10} userNum={11}",
+				DateTime.Now, direction, path, rawOpcode, logicalOpcode, mapApplied, payloadBytes, frameBytes,
 				account != null && account.isLogin,
 				account != null && account.InGame,
 				account != null ? account.CurrentRoomId : 0,
