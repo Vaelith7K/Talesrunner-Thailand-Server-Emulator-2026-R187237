@@ -114,3 +114,10 @@ Uploaded file: `diagnostics-20261231(3).log`; connection `a49ce5b0-000001`, sess
 - Event page visual outcome is not represented in this log; do not claim it rendered or remained blank based on packet submissions.
 
 Next source-only diagnostics update: raise ring limit to 64; write bounded EventChannelRenewal request samples to `EVENT_CHANNEL_RENEWAL_CAPTURED`; persist payload hex for selected Competition Event ACKs (logical358,60,1088) as `EVENT_CHANNEL_ACK_TX_SUBMITTED`. Do not send speculative EventChannelRenewal ACKs or mutate DB. After the next Release build/deploy, capture while opening Event Channel / 2025 Atelier, then Exit Game, and send the daily log plus the visual result.
+
+
+### Follow-up diagnostics source read-back — 2026-12-31
+
+Fetched the latest branch files back from GitHub and ran 23 targeted source assertions: all 23 passed. Checks cover the 64-entry per-connection history, durable payload trace for PARTY_USER_INFO / PARTY_INFO / TODAY_GAME ACKs, all four captured-`_self` TCP sender paths, seven EventChannelRenewal request/expected-ACK pairs, 256-byte capped durable request evidence with no speculative ACK, R188607-only GameOptionSet ACK52/raw738 behavior, and presence of both scripts in the manual workflow.
+
+Boundary: this is source read-back validation, not execution of repository Node tests, a Windows C# Release build, a GitHub Actions run, or post-patch Client runtime verification. Next: build/deploy AgentServer from this branch; capture while opening Event Channel / 2025 Atelier, then Exit Game. Inspect `EVENT_CHANNEL_RENEWAL_CAPTURED`, `EVENT_CHANNEL_ACK_TX_SUBMITTED`, and the 64-packet close snapshot. Do not change DB or rebuild Client.
