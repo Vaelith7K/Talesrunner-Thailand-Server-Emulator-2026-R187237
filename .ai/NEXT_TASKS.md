@@ -1,3 +1,39 @@
+## CURRENT NEXT G01 ACTION — verify Client-visible useCompetitionEvent=34 before more raw2117 work
+
+User reports Atelier Join_1..Join_10 stage buttons are still hidden after the ID-first Schedule ACK retest.
+
+Client R188607 binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+Exact Client pre-factory gate:
+- `0x1410620D0` calls `0x141058C50` for each descriptor TypeID before factory `0x141059330`.
+- TypeID47 looks up `useCompetitionEvent` in CNetClientManager+0x93C8, calls CRT `atoi`, and requires 34 at `0x141059287`.
+- A false predicate skips TypeID47 construction before the Atelier dialog can proceed.
+
+Important current Server source behavior:
+- `ServerSettingHolder.LoadServerSettingInfo()` adds an R188607 memory-only Client-visible `useCompetitionEvent=34` only when the DB has **no matching row**.
+- Any explicit DB row suppresses this fallback. If the row is `fdOnlyServerSetting=1), raw193 omits it. If Client-visible but its value does not parse to 34, the Client predicate fails.
+- Server log `activeEventType=34` alone does not establish Client visibility.
+- Per-login source diagnostic already exists: `TraceR188607Type47ServerSetting` with state/source/value/fdOnlyServerSetting/clientWireSettingCount/logical1200→raw193/packetBytes.
+
+New additions:
+- Read-only Navicat query: `database/diagnostics/G01_Type47_useCompetitionEvent_ClientVisibility_ReadOnly.sql`.
+- Acceptance: `tools/tests/r188607_type47_use_competition_event_setting_acceptance.js`.
+- Workflow step added in `.github/workflows/r187237-room-compat-build.yml`.
+- V8 exact-source harness: PASS 19/19; no native Node/Actions/Release/live test.
+- Full evidence: `reports/R188607/G01_TypeID47_useCompetitionEvent_raw193_gate_2026-12-31.md`.
+
+**Next runtime evidence:** one fresh R188607 login with the AgentServer branch build, preserving:
+`TraceR188607Type47ServerSetting profile=... connection=... key=useCompetitionEvent state=... source=... value=... fdOnlyServerSetting=... clientWireSettingCount=... logicalOpcode=1200 expectedRaw=193 packetBytes=...`
+
+Decision:
+1. `ServerOnly` or value not parsing to 34 → inspect the read-only SQL result and make an explicit, profile-safe correction only after confirming the existing row.
+2. `ClientVisible`, value 34 → this Server preflight source is correct. Verify raw193 TX translation and Client raw193 receive/map-complete (+0x93D0) before `0x1410620D0). If passed, follow LobbyChannelDlgEvent root/resource and descriptor gates.
+3. Do not change RoomKinds, PartyType, schedule row ID or raw2117 payload based on this gate alone.
+
+The previous raw2117 payload-hex test remains secondary. It records the exact logical body before TX rewrite/encryption and still needs a fresh runtime capture. The raw2117 receiver +0x30/C0 callback is a separate Schedule/status UI route; it is not proven to create numbered Join buttons. Stage Join_1..Join_10 actions are QuickJoin raw207.
+
+---
+
 ## CURRENT NEXT G01 ACTION — verify actual raw2117 bytes before Client listener work
 
 User reports Atelier stages remain absent after the ID-first Serializer retest. The earlier 93-byte size is not proof of byte order: ID-first and strings-first rows have the same total length.
