@@ -1,11 +1,13 @@
-# G01 — Atelier ScheduleInfo Daily / Closing Window Parameters
+# G01 — Atelier ScheduleInfo Daily Window and Closed-State Parameters
 
-- Recorded: 2026-12-31
-- Target: TalesRunner Client R188607
-- Scope: UI schedule bounds used by the Atelier Lobby `ScheduleInfo` control only.
-- Status: Client native semantics statically recovered; Server packet path implemented; Release build and live Client verification pending.
+- Recorded: 2026-12-31 (Asia/Bangkok)
+- Target Client: TalesRunner R188607
+- Branch: `work/r187237-room-inner-opcode-compat`
+- Status: Client raw381 parsing and ScheduleInfo comparison semantics are statically confirmed; Server source now follows the user's clarified closed-period behavior. Release build and live Client verification remain pending.
 
-## 1. Source revisions and exact evidence
+> **Authoritative user clarification from A1-9:** the active display should be `04:00 ~ 04:59`. The closed period `04:59–05:00` must return to `--:--`, not display a second `04:59 ~ 05:00` interval. This supersedes the earlier Closing-window implementation and any older note below that still describes it.
+
+## 1. Client evidence and UI contract
 
 ### Client binary
 
@@ -14,157 +16,143 @@
 - SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
 - PE ImageBase: `0x140000000`
 
-### Client UI and timing source
+### ScheduleInfo native consumer
 
-- Native ScheduleInfo updater: VA `0x140170140`.
-- Control lookup string: `ScheduleInfo`, VA `0x141CD9C98`.
-- Placeholder string: `--:--`, VA `0x141CD9C90`.
-- Formatter: `{0:02}:{1:02} ~ {2:02}:{3:02}`, VA `0x141CD9C70`.
-- Native updater gets the schedule manager through singleton helper `0x14003B050` and reads QWORDs at manager offsets `+0x9708` (start) and `+0x9710` (end).
-- Start comparison uses `cmp rsi,r12; jge`: start is inclusive.
-- End comparison uses `cmp rsi,r15; jg`: end is inclusive; it leaves the active range only when current time is strictly greater than the end.
-- While in range, Client converts both bounds to hour/minute and formats the four placeholders. Before start and after end, the visible value is `--:--`.
+- Native updater: VA `0x140170140`.
+- Control name: `ScheduleInfo`, string VA `0x141CD9C98`.
+- Placeholder: `--:--`, string VA `0x141CD9C90`.
+- Formatter: `{0:02}:{1:02} ~ {2:02}:{3:02}`, string VA `0x141CD9C70`.
+- Manager singleton helper: `0x14003B050`.
+- Start/end QWORDs: manager offsets `+0x9708` and `+0x9710`.
+- Start comparison is inclusive: Client enters the formatted path when `now >= start`.
+- End comparison is inclusive: Client returns to placeholder only when `now > end`.
+- In the active path, Client converts both timestamps to hour/minute and writes the formatted text through the ScheduleInfo control's virtual text setter at vtable offset `+0x30`. Before start and after end it keeps `--:--`.
 
-### Raw381 data path
+### Raw381 receive and parse path
 
-- Opcode: `eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK`.
-- R188607 wire opcode: raw `381`; Server logical opcode: `546`.
-- Dispatcher case VA `0x1406E3E6B` calls wrapper `0x14079D9D0`.
-- Wrapper `0x14079D9D0` calls parser `0x140762200` directly, with destination at singleton +`0x9700`. There is no result/status preamble.
-- Parser reads two Int32 header values, Int32 record count, optional 11-byte records (Int32 + Int32 + byte + byte + byte), then Int64 start/end bounds at destination +`0x08` and +`0x10`. It continues with two length-prefixed strings, an Int32, a byte and a nested list parser.
-- The nested parser `0x140761820` reads an Int32 count and accepts zero.
+- R188607 raw wire: `381`; Server logical opcode: `546`; packet: `eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK`.
+- Dispatcher case: VA `0x1406E3E6B`.
+- Wrapper: VA `0x14079D9D0`.
+- Direct parser: VA `0x140762200`.
+- There is **no** result/status preamble on this opcode.
+- Parser order: Int32 header1, Int32 header2, Int32 record count; optional 11-byte records; Int64 start, Int64 end; UInt16-length-prefixed string; Int32; another UInt16-length-prefixed string; byte; nested list count.
+- The two Int64 values land at manager offsets `+0x9708` and `+0x9710`, which the ScheduleInfo native updater reads.
 
-### Payload length for the empty-list R188607 response
+### Empty-list payload
 
-With two zero Int32 header fields, zero Int32 record count, two Int64 timestamps, two empty UInt16-length-prefixed strings, one Int32, one byte boolean and zero nested Int32 count, the serializer's internal packet payload is **43 bytes including the two-byte opcode**:
+The R188607 overload uses two zero header Int32 values, zero record count, two Int64 timestamps, two empty length-prefixed strings, one Int32, one false byte and zero nested count. Internal payload size is **43 bytes including the two-byte opcode**, excluding outer TCP framing/checksum.
 
-`2 opcode + 12 header/count + 16 timestamps + 2 first empty string + 4 Int32 + 2 second empty string + 1 byte + 4 nested count = 43 bytes`.
+Wire widths confirmed from `PacketWriter.cs` / `NetPacket.cs`:
+- opcode/short/UInt16: 2 bytes;
+- byte: 1 byte;
+- Int32: 4 bytes;
+- Int64: 8 bytes;
+- length-prefixed TRAnsi string: UInt16 byte length + encoded bytes;
+- default writer: little-endian.
 
-This is the payload produced by `NetPacket` before the AgentServer outer TCP framing/checksum is applied. It is not the complete TCP frame length. Use the capture layer's framing convention when comparing packet-size logs.
+## 2. Authoritative time parameters
 
-Wire-width confirmation:
-- `AgentServer/LocalCommons.Network/PacketWriter.cs` blob: `3ddeb84b2eeb619962fe4b906c43a7237f2a451b`.
-- `AgentServer/LocalCommons.Network/NetPacket.cs` blob: `dd6a0ce7973096de1aacefd9f5de3617b7f01a0f`.
-- Default `NetPacket` constructors create a little-endian PacketWriter.
-- `PacketWriter.Write(short)` and `Write(ushort)` write 2 bytes; `Write(int)` writes 4; `Write(long)` writes 8.
-- `WriteAnsiFixed_intSize` calculates the byte length using `TRAnsi.Encoding`, writes that length as a short (2 bytes), then writes the encoded bytes.
-- After parsing, the wrapper invokes the event-listener vtable callback at offset `+0x2150`.
+| State | Bounds supplied to Client | Expected ScheduleInfo |
+|---|---|---|
+| Before daily start | Today's 04:00:00.000–04:59:00.000 | `--:--` |
+| Active | 04:00:00.000–04:59:00.000 | `04:00 ~ 04:59` |
+| Closed interval, after 04:59:00 | Tomorrow's 04:00:00.000–04:59:00.000 | `--:--` |
 
-### Server source currently committed
+Important boundary detail: because the Client end comparison is inclusive, exactly `04:59:00.000` is still the final instant of the active interval and formats `04:00 ~ 04:59`. At the first instant greater than that bound (for example `04:59:00.001`) the Client is outside the interval and must show `--:--`. The one-second Server actor can refresh an already logged-in Client on its next tick after that boundary.
 
-- `AgentServer/AgentServer.Packet.Send/CompetitionEvent_NextGameInfo.cs` blob: `8ac1a880c0724e04dfb7d03ba0112384c2ba1caa`
-- `AgentServer/AgentServer.Holders/LoginTrafficManager.cs` blob: `266f382c9a8dea768a9f42bde61407f6aa3828f9`
-- `AgentServer/AgentServer.Holders/LoginTrafficActor.cs` blob: `c9ef71bdbad33436493dba96d9c9fd87f1ccad8c`
-- `AgentServer/LocalCommons.Utilities/Utility.cs` blob: `1b9994d78fa1ab9889366c76169a26f1e47f11a3`
-- `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` blob: `72baf3793eeb60ab2081f0cf73f8970483d88a76`
-- `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js` blob: `ee7bcbb01fa6927fdc499ecb7c7e3cb0eae0ab8b`.
+There is no separate `04:59 ~ 05:00` display interval. In the closed period `04:59–05:00`, the expected text is `--:--`.
 
-## 2. Exact UI time parameters
+## 3. Timestamp unit and timezone
 
-| Segment | Start bound | End bound | Display while inclusive |
-|---|---|---|---|
-| Daily | 04:00:00.000 | 04:59:59.999 | `04:00 ~ 04:59` |
-| Closing | 04:59:00.000 | 05:00:00.000 | `04:59 ~ 05:00` |
+- Server obtains local wall-clock time from `GameDate.NowGregorian()`, normalizing Buddhist-era year values to Gregorian.
+- Server converts a DateTime with `Utility.ConvertToTimestamp` to milliseconds relative to the local epoch (Unix epoch converted to the host's local timezone).
+- The Server sends Int64 millisecond timestamps, matching the Client QWORD fields.
+- The packet carries no timezone/offset negotiation. AgentServer and Client local clocks must agree; this deployment expects Thailand time (UTC+07:00). The deployed Windows timezone must still be verified during live testing.
 
-Other states:
-- Before the applicable interval begins: `--:--`.
-- At the exact end timestamp: still in the interval, because Client exits only when current time is greater than end.
-- Immediately after the end timestamp: `--:--`.
-- The Client's exact separator is ` ~ ` (tilde), not a hyphen.
+## 4. Current R188607-only Server implementation
 
-The Daily and Closing intervals overlap during 04:59. The intended transition is a new raw381 bounds update when the Client enters that minute. A Client that logs in during 04:59 receives Closing bounds immediately; a Client already online is updated by the periodic Server actor.
+### Serializer
 
-## 3. Timestamp unit and timezone behavior
+File: `AgentServer/AgentServer.Packet.Send/CompetitionEvent_NextGameInfo.cs`
 
-- Server uses `GameDate.NowGregorian()` to obtain the host's current local wall-clock date while normalizing Buddhist-era year values.
-- Server uses `Utility.ConvertToTimestamp(DateTime)`, which calculates milliseconds relative to `1970-01-01 00:00:00 UTC` converted to the host's local timezone.
-- Wire values are Int64 timestamps. This matches the Client's QWORD fields consumed by the ScheduleInfo updater.
-- The packet carries no timezone identifier or offset. The implementation assumes the AgentServer host's local timezone and Client local game clock agree. The actual deployed Windows timezone has not been independently inspected in this session; confirm it is the intended Thailand timezone before interpreting a live boundary test.
+- R188607 overload accepts explicit start/end DateTime values and emits the direct raw381 parser layout.
+- Its first three Int32 values remain zero; no status prefix was added.
+- Empty ancillary fields/lists remain empty; no unverified competition rows are fabricated.
+- The original one-argument constructor remains unchanged for legacy behavior.
 
-### Worked timestamp example for raw381 inspection
+### Login sender
 
-Assuming the AgentServer host is on Thailand local time (UTC+07:00) and its clock is `2026-12-31 05:16:00`, the login helper is after the current day's Daily window and selects the next day's Daily interval:
+File: `AgentServer/AgentServer.Holders/LoginTrafficManager.cs`, method `SendR188607ScheduleInfo`.
 
-- Start: `2027-01-01 04:00:00.000` → Int64 milliseconds `1798750800000` → hex `0x000001A2CDE70880`.
-- End: `2027-01-01 04:59:59.999` → Int64 milliseconds `1798754399999` → hex `0x000001A2CE1DF6FF`.
+- Profile guard: only `Client.Profile.ProfileId == "R188607"`.
+- Daily start: local date at 04:00:00.000.
+- Daily end: 04:59:00.000.
+- If `scheduleNow > scheduleEnd`, both bounds move to the next day and the log segment is `NextDaily`; this leaves the Client in `--:--` for the closed interval.
+- At exactly 04:59:00.000, today's interval is still sent because the Client's end comparison is inclusive.
+- This helper is sent on login after the existing Party/Event login state.
 
-These are conditional reference values for that exact local date/time/timezone. If the server host uses another timezone or the login occurs on another date/segment, calculate from the actual logged `start`/`end` values in `R188607_NEXT_GAMEINFO`; do not use this example as a hard-coded expected packet for every test.
+### Closed-window refresh actor
 
-## 4. Ownership and configuration source
+File: `AgentServer/AgentServer.Holders/LoginTrafficActor.cs`, class `R188607ScheduleInfoActor`.
 
-These schedule values are currently **hard-coded in the R188607 Server helper**, not read from an event table or a new DB setting.
+- Runs on the existing Quartz actor system at one-second intervals, independent of optional `Conf.useLoginTrafficManager`.
+- It does not send special 04:59–05:00 bounds.
+- It waits until local time is strictly greater than today's 04:59:00.000 boundary and still within minute 04:59.
+- Once per local date, it selects logged-in R188607 clients and invokes the shared sender. The sender therefore sends tomorrow's daily bounds, causing the Client's end comparison to select `--:--`.
+- Quartz job name: `R188607ScheduleInfoClosedWindowRefresh`.
+- A log records the number of clients refreshed.
 
-- Daily bounds are constructed in `LoginTrafficManager.SendR188607ScheduleInfo`.
-- During the hour 04 and minute 59, the helper constructs Closing bounds.
-- Otherwise it constructs Daily bounds. If current time is at/after today's Daily end, both bounds roll to the next day.
-- The Server sends the packet only when `Client.Profile.ProfileId == "R188607"`.
-- `R188607ScheduleInfoActor` runs on a one-second Quartz schedule and broadcasts Closing bounds once per local date to currently logged-in R188607 accounts during 04:59.
-- New R188607 logins during 04:59 receive Closing bounds through the same helper.
-- The actor is independent of optional `Conf.useLoginTrafficManager` (the queue throttle feature).
+## 5. Configuration and independent protocol paths
 
-### DB and activation flags
-
-No DB field or setting currently supplies these four time values. The schedule sender and closing actor do not consult:
+The raw381 schedule bounds currently come from the R188607 Server helper. They are not loaded from:
 - `CompetitionEventPeriod_StartDateTime` / `CompetitionEventPeriod_EndDateTime`;
 - `competitionEventOn`;
 - `useCompetitionEvent`;
 - `essensmartchannelschedule` / raw317 SmartChannel Schedule.
 
-This is intentionally recorded as a current source behavior, not a claim that these settings are irrelevant to event functionality. The Closing UI update is time-driven and may still be sent on a date when another event activation condition is false. Whether this UI should be suppressed when the Atelier event is disabled is unresolved and requires a Client-proven event-state dependency before adding a gate.
+The following are separate protocol paths and must not be modified as a substitute for raw381:
+- raw1463 → logical1811: legacy `CHANNEL_INFO_REQ` collision to `Handle_GetOfficialCompetitionOpenTime`; its serializer still sends fixed logical2055 ACK body `1,0,0,0`. Field meanings are not established. Do not change zeroes to 4/5.
+- raw2117: Season Channel Schedule list; its Client parser reads three strings then an Int32 ID per row. It is a separate list/allowlist response.
+- raw317: SmartChannel Schedule.
 
-## 5. User-visible lifecycle and implementation behavior
+The ScheduleInfo label is display-only. Supplying bounds does not itself authorize event entry, PartyJoin, room start, point submission or reward claims. Event activation gating remains unproven and is not changed by this schedule correction.
 
-1. Login before 04:00: send today's Daily bounds; Client sees `--:--` until the start bound.
-2. From 04:00 through 04:58:59.999: the Client sees `04:00 ~ 04:59`.
-3. At 04:59: a new Closing bounds packet is sent. Existing logged-in R188607 users receive it from `R188607ScheduleInfoActor`; users logging in during the minute receive it from the login path. Client then sees `04:59 ~ 05:00`.
-4. At exactly 05:00:00.000 the Client's inclusive end comparison still accepts the Closing interval.
-5. After 05:00:00.000: Client returns to `--:--`. A new login sends the next day's Daily interval.
+## 6. Verification status and next test
 
-The schedule display does not itself authorize entering an event, joining a Party, starting an Atelier room, claiming rewards, or writing points. It only supplies the two QWORD bounds used by the named UI renderer.
+### Source state
 
-## 6. Operational risks and unknowns
+- Client native dispatcher/parser and ScheduleInfo comparison logic: statically inspected from the SHA-verified Client executable.
+- R188607 raw381 serializer and mapping: source inspected.
+- Login sender and closed-window refresh actor: source updated on the working branch.
+- Acceptance test: updated to assert the 04:59:00 inclusive boundary and absence of a separate Closing interval.
+- GitHub source readback is not equivalent to running the Node acceptance test or compiling C#.
 
-- Server and Client local clocks/timezones must agree. No offset negotiation is present in this packet.
-- The periodic actor polls every second. The transition for already logged-in users can therefore occur after the actual minute boundary by up to approximately one actor tick plus normal queue/network delay.
-- The once-per-date sentinel is in memory only. Restarting the AgentServer during 04:59 can cause a second broadcast after restart. This is a state-refresh packet, but duplicate behavior has not been observed live.
-- Event activation gating remains unresolved as described above.
-- The exact row meaning of the two raw381 header Int32 values is not needed for an empty row list; they are currently sent as zero. Their nonzero semantics remain unknown.
-- The empty ancillary strings/list are parser-valid by static structure (including nested count zero), but their full downstream business semantics have not been validated by a live Client.
+### Not yet verified
 
-## 7. Verification status
+- Node acceptance script execution.
+- AgentServer Release build.
+- AgentServer restart and deployed timezone.
+- Outgoing raw381 packet capture.
+- Visible Client text at the exact boundary.
 
-- Client EXE SHA verified.
-- Client dispatcher/wrapper/parser and native ScheduleInfo compare logic statically disassembled.
-- Server direct raw381 serializer corrected to have exactly three leading Int32 values and no result/status prefix.
-- R188607-only login sender and one-second closing-minute broadcast actor are committed.
-- Current-HEAD GitHub source readback assertions passed **43/43**. These include exact raw381 serializer order, writer sizes (WriteOP/short=2, byte=1, Int32=4, Int64=8), TRAnsi UInt16 prefix, little-endian NetPacket, 43-byte payload calculation, schedule sender, actor/startup order, profile isolation, project inclusion, manual workflow inclusion and resource parameter-report links.
-- The committed Node acceptance script has not been run as a local Node process.
-- No AgentServer Release build, service restart, DB update, time-simulation, outgoing raw381 capture, or live Client boundary test has been performed.
+### Required live boundary matrix
 
-## 8. Required live boundary test matrix
-
-| Local Client/Server time | Expected packet bounds | Expected ScheduleInfo |
+| Server/Client local time | Expected raw381 bounds | Expected text |
 |---|---|---|
-| 03:59:59.999 | Daily 04:00–04:59:59.999 | `--:--` |
-| 04:00:00.000 | Daily 04:00–04:59:59.999 | `04:00 ~ 04:59` |
-| 04:58:59.999 | Daily 04:00–04:59:59.999 | `04:00 ~ 04:59` |
-| 04:59:00.000 after Closing update | Closing 04:59–05:00 | `04:59 ~ 05:00` |
-| 04:59:59.999 | Closing 04:59–05:00 | `04:59 ~ 05:00` |
-| 05:00:00.000 | Closing 04:59–05:00 | `04:59 ~ 05:00` |
-| 05:00:00.001 | Previous Closing bounds | `--:--` |
+| 03:59:59.999 | 04:00 today–04:59 today | `--:--` |
+| 04:00:00.000 | 04:00 today–04:59 today | `04:00 ~ 04:59` |
+| 04:58:59.999 | 04:00 today–04:59 today | `04:00 ~ 04:59` |
+| 04:59:00.000 | 04:00 today–04:59 today | `04:00 ~ 04:59` (inclusive end) |
+| 04:59:00.001 | 04:00 tomorrow–04:59 tomorrow | `--:--` |
+| 04:59:59.999 | 04:00 tomorrow–04:59 tomorrow | `--:--` |
+| 05:00:00.000 | 04:00 tomorrow–04:59 tomorrow | `--:--` |
 
-Capture raw381 and decode the first three Int32 values, both Int64 timestamps, length-prefixed fields, Boolean byte and nested count. Do not expect result/status bytes. Verify the actor sends only once for the date in a normal uninterrupted run.
+For an already logged-in Client, verify one closed-window refresh after 04:59:00 and confirm the actor does not send repeated updates within that date. For a fresh login during the closed interval, confirm the login sender supplies tomorrow's bounds directly.
 
----
+## 7. Other Atelier resource schedules
 
-This file is the detailed parameter record for the Atelier ScheduleInfo UI window. The general protocol/wire trace remains in `G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+The Collection resource date windows are separate from raw381 ScheduleInfo:
+- CollectionType175: `script/eventchannel/winter2025/atelier_collection_category.data`, 2025-12-09 00:00:00 to 2027-06-11 05:00:00.
+- CollectionType187: `script/eventchannel/winter2025/atelier_myateliercollectiondata.data`, 2023-06-01 00:00:00 to 2027-09-13 06:00:00.
 
-
-## 9. Separate Atelier Collection resource date windows
-
-The resource audit found two additional, distinct Client-side panel schedules:
-- CollectionType175 in `script/eventchannel/winter2025/atelier_collection_category.data`: `2025-12-09 00:00:00` to `2027-06-11 05:00:00`.
-- CollectionType187 in `script/eventchannel/winter2025/atelier_myateliercollectiondata.data`: `2023-06-01 00:00:00` to `2027-09-13 06:00:00`.
-
-These are not the raw381 daily/closing values described in this report. Their parser, timezone and comparison semantics remain unproven, and no evidence shows they write the ScheduleInfo manager bounds at +0x9708/+0x9710. See the separate resource parameter report:
-`reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`.
+Their resource schedule semantics and Client/Server gating are documented in `G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`; do not conflate those values with raw381.
