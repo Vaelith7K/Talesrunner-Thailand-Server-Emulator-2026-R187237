@@ -330,3 +330,75 @@ This adds an important negative proof: the explicit recursive visibility query r
 - Caller `0x1416D8720` requires child flags DWORD +`0x18` bit0x40 set, bit0x02 set, and bit0x01 clear, then calls the child's vtable slot +`0xD8`.
 - The base CGUIControl slot target is `0x1416D90F0`. It checks a child layout descriptor at object +`0xF0`; when present, it reads parent pointer +`0x80` and parent bounds +`0xD0..+0xDC`, calls geometry helper `0x1416E6D50`, and writes the resulting rectangle to child +`0xF4`.
 - This confirms that bit0x02 participates in child layout/update traversal eligibility. It still does not establish whether the date gate makes the DisableImg control visible, hidden, interactive or disabled; the separate recursive visibility query continues to use byte +`0x5C`.
+
+
+## 16. Full native xref audit for ClientScheduleOpen_Test
+
+The SHA-verified R188607 executable has **five** direct code references to the string at VA `0x141CE49C8`. The key is read through the Client singleton's setting map at object offset `+0x93C8`; it is not stored inside an individual CollectionType row.
+
+### 16.1 Collection-specific consumers
+
+1. **Tab-selection gate — `0x1401FF210`**
+   - Direct key reference: `0x1401FF334`.
+   - Looks up the selected TabData row and compares current Client time with the row's `+0x70/+0x78` bounds.
+   - With the test override absent/zero, the allowed condition is strictly `now > Start && now < End`.
+   - A nonzero parsed integer bypasses the date restriction for selection.
+
+2. **Collection refresh — `0x1401FFB30`**
+   - Direct key reference: `0x1401FFC60`.
+   - Re-evaluates the date state while refreshing row/DisableImg controls and applies the same override.
+   - This is a second consumer in the same Collection class, not a separate resource field.
+
+3. **Atelier panel button/date state updater — `0x140208660`**
+   - Direct key reference: `0x1402088EE`.
+   - Reads the current Client millisecond clock using `0x140ECD820` then `0x140ECDB50`.
+   - Applies the same strict bounds (`now <= Start` or `now >= End` means out of range) unless the shared override is nonzero.
+   - The resulting state is passed to controls resolved by names including `Date`, `GuideBtn`, `GradeTabBtn`, and `GetBtn`. The exact visual/input semantic of the common control flag remains as documented in §§13–15; do not call it a proven hide/disable flag.
+
+### 16.2 Additional setting consumers outside the Collection row parser
+
+4. **Time/setting helper — `0x14030E290`**
+   - Direct key reference: `0x14030E340`.
+   - Called from `0x14030D229` within the surrounding helper beginning at `0x14030D180`.
+   - It obtains the Client clock state, builds the same setting key, looks in singleton +`0x93C8`, and parses a found value through `0x14007F050` with fallback `0`.
+   - This helper participates in a separate date/data-selection path. Its downstream return-value contract and owning UI feature are not yet conclusively classified; do not label it as a CollectionType175/187 consumer.
+
+5. **Generic custom-text UI loader — `0x14038AD00`**
+   - Direct key reference: `0x14038AED6`.
+   - The embedded diagnostic/function label at VA `0x141CFC428` is `CTRCustomTextUI::LoadGUITextData`.
+   - It also reads resource properties `Check_Time` (VA `0x141CFC458`), `StartTime` (VA `0x141CE5760`) and `EndTime` (VA `0x141CFC450`).
+   - The `Check_Time` value is parsed as a Boolean. When it is enabled and the shared test override is zero, the method parses the StartTime/EndTime strings with `0x14012BC20` and checks the Client millisecond clock:
+     - `now < StartTime` takes the out-of-range path;
+     - `now > EndTime` takes the out-of-range path;
+     - equality at either endpoint remains within the interval.
+   - Thus this generic loader uses an **inclusive** `StartTime <= now <= EndTime` rule, unlike the strict Collection TabData gate.
+   - The generic loader has eight observed callsites: `0x1403418DF`, `0x14038C6CA`, `0x140390109`, `0x1403903D8`, `0x1405F6A16`, `0x140FC0160`, `0x14103BF02`, and `0x141243E9C`. The individual feature ownership of all eight callers has not been fully assigned here.
+
+### 16.3 Global override risk and proof boundary
+
+- All five code references use the same setting key and singleton map offset +`0x93C8`.
+- A nonzero `ClientScheduleOpen_Test` therefore is **not a Collection-only override**. It bypasses the date gate in all consumers that check this key, including the Collection selection/refresh paths and the generic custom-text loader.
+- If the key is absent, the observed getter `0x14007F050` is called with fallback `0`; this proves the missing-key default only. It does not prove the deployed runtime map currently lacks the key or that its effective value is zero.
+- No literal entry was found in the 28 inspected Research `script/*.xml` settings files. The code path that populates the singleton setting map and the deployed Client's effective value are still unresolved.
+- Do **not** turn this setting on as a speculative fix for CollectionType175/187. It can change schedule-gated UI behavior outside those two tabs. Validate it only in an isolated Client/config copy after identifying the map population source.
+
+## 17. DisMent final message-control path
+
+The previously identified blocked-selection route was followed one level further:
+
+- Collection gate `0x1401FF210` calls message wrapper `0x1400CA740` with the row's `DisMent` string.
+- The wrapper obtains the shared Message Manager singleton through `0x14136D640` and enters manager method `0x14136D6B0`.
+- The manager creates/reuses a Dialog-like message object (object size `0x1E0`; vtable initialized to `0x141E7B860` when required).
+- It resolves a child control named `Message` (string VA `0x141CB55B0`) and calls that control's text setter through virtual slot `+0x30` (callsite `0x14136D9DD`).
+- Research resource `gui/message.gui`, blob `01a303939fe4142068de0b720ce84a470e3b8f37`, contains a `Dialog` with a `StaticText` control named `Message`, consistent with this native manager path.
+
+This proves a generic message Dialog/StaticText route, not a specific toast or a particular popup animation. The resource rows for CollectionType175 and CollectionType187 both supply an empty `DisMent`, so these two rows currently provide no visible text for that blocked path. The exact resource-selection branch for the message manager's generic `gui\\message.gui` fallback is not claimed here.
+
+## 18. Clock-helper clarification
+
+- `0x140ECD820` returns the Client clock-manager state object.
+- `0x140ECDB50` computes the current clamped millisecond timestamp from the active clock state, elapsed tick count, scale factor and stored base/offset, then clamps against the manager's lower/upper bounds.
+- Collection refresh `0x140208660` calls these helpers and compares the returned millisecond timestamp directly with the parsed Start/End QWORDs.
+- Do not classify `0x140ECDB50` as a day ordinal or divide its return by 86,400,000 for this gate. It is the millisecond clock value used for the schedule comparisons.
+
+No Client resource values, Client setting values, Server source, DB data or activation flags were modified during this xref audit.
