@@ -1,3 +1,21 @@
+## CURRENT NEXT G01 ACTION — 2026-12-31 12:23 capture (supersedes earlier raw2117-first step)
+
+The supplied 12:23:22–12:23:35 excerpt has no raw957, raw2116, Type47 gate writer line, or SeasonChannelSchedule TX-submitted line. This only establishes that the EventChannel schedule path is not evidenced in this excerpt; it does not establish Client rejection of raw2117.
+
+**Capture one real EventChannel open attempt and correlate these in the same connection/session:**
+1. RX raw957 / logical65 `eServer_COMPETITION_EVENT_PARTY_USER_INFO_REQ`.
+2. `R188607 Type47 gate writer queued ... partyType=... subPartyType=...`.
+3. `R188607 SeasonChannelSchedule TX submitted ... logical=2125 raw=2117 map=true`.
+
+Decision:
+- No raw957: trace EventChannel open/click → Client dispatcher; do not change Server ACK or RoomKinds.
+- raw957 and partyType=0: Handler intentionally suppresses PlayerCount/Schedule; investigate active EventType-34 Party membership/PartyType lookup.
+- raw957 and partyType>0 but no TX: verify rebuilt process and SendAsync/disconnect/exception path.
+- TX appears: then capture raw2117 wire/Client receive and trace parser/UI consumer; TX log is only Tcp.Write submission proof.
+
+Do not alter the already-complete RoomKinds row (392,393,394,395,396,397,398,399,400,402), do not guess row id, and do not change DB/opcodes/resources on this excerpt alone. Detailed evidence is report §12.
+---
+
 ## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier stage visibility; runtime row present; ACK order corrected)
 
 **User capture:** raw381 ScheduleInfo is good. At 12:09:29 the Server logs profileLayout=R188607 / activeEventType=34 / source=ServerSetting / id=1 / RoomKinds=392,393,394,395,396,397,398,399,400,402 / containsAtelierRoomKinds=true. autoAddedAtelierKinds=false means the user's active ServerSetting already contained all ten IDs. The tested failure is therefore not an absent RoomKind allowlist.
