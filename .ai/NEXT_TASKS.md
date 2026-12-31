@@ -1,3 +1,25 @@
+## CURRENT NEXT G01 ACTION — verify actual raw2117 bytes before Client listener work
+
+User reports Atelier stages remain absent after the ID-first Serializer retest. The earlier 93-byte size is not proof of byte order: ID-first and strings-first rows have the same total length.
+
+New trace committed:
+- `ClientConnection.SendAsync` logs `logicalPayloadHex` for the R188607 SeasonChannelSchedule ACK after Tcp.Write submission.
+- The hex is the original logical packet before TX opcode translation/encryption, so its first two bytes are logical 2125 (`4D-08`), not raw 2117.
+- With rowCount=1 and rowId=1, expected first 12 bytes are `4D-08-01-00-00-00-01-00-00-00-13-00`.
+- Acceptance test executed in V8 harness against exact GitHub-readback files: PASS 23/23; no native Node process, C# build, Actions run or deployed-client test.
+
+**Next operator evidence:** rebuild/restart AgentServer from this branch, open EventChannel once, and capture the whole line:
+`R188607 SeasonChannelSchedule TX submitted ... logical=2125 raw=2117 map=true ... logicalPayloadHex=...`
+
+Decision:
+1. If the prefix or following row fields are not ID → Start → End → RoomKinds, fix the actual running build/serializer path first.
+2. If the payload is correct and the stages are still absent, stop changing Server schedule values/RoomKinds/PartyType/DB. The remaining target is Client parser/list object `CTRLobbyUI+0x2D00` listener `+0x30` and virtual callback `+0xC0`.
+3. Further exact native-address work needs the matching R188607 EXE or complete IDA/Ghidra export in the active workspace; do not invent the writer or vtable from the existing frontier.
+
+Detailed report: `reports/R188607/G01_Atelier_Post_IDFirst_Hidden_Stage_Payload_Trace_2026-12-31.md`.
+
+---
+
 ## CURRENT NEXT G01 ACTION — 2026-12-31 raw2117 ID-first correction and listener attachment boundary
 
 Exact R188607 Client parser 0x1407B3180 reads each Schedule row as Int32 rowId first, then Start, End and RoomKinds strings. The Server serializer is committed to this ID-first layout for all profiles; R188607/EventType34 still gates only the ten Atelier RoomKind append and diagnostics. Do not touch RoomKinds or row ID.
