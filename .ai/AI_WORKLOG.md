@@ -14873,3 +14873,5 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - Detailed report: `reports/R188607/G01_raw193_ServerSetting_TX_trace_2026-12-31.md`.
 - Commit sequence: source trace `65b7e432551ce80a2bcd99968f390f00b7b85403`; report `40f2b610347d06580ad3cebd09917d15b6dd0dab`.
 - Verification boundary: instrumentation only; no C# build, Actions, DB query or live Client test.
+
+Add R188607 AgentServer durable diagnostics: separate daily file under log/R188607, targeted TX capture for schedule/playercount/server-setting ACKs in both NetPacket and byte[] send paths. Submitted-to-Akka only; no runtime/build validation yet.
