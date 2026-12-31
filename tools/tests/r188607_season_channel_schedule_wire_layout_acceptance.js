@@ -12,39 +12,25 @@ const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnec
 const writer = read('LocalCommons/LocalCommons.Network/PacketWriter.cs');
 const opcodes = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 
-const rStart = serializer.indexOf('if (useR188607WireLayout)');
-const legacyStart = serializer.indexOf('else', rStart);
 const loopStart = serializer.indexOf('foreach (ScheduleEntry entry in entries)');
-ok(rStart >= 0 && legacyStart > rStart && loopStart >= 0,
-   'serializer contains distinct R188607 and legacy row-layout branches');
-
-const rBranch = serializer.slice(rStart, legacyStart);
-const rFields = [
-  'ns.WriteAnsiFixed_intSize(entry.Start);',
-  'ns.WriteAnsiFixed_intSize(entry.End);',
-  'ns.WriteAnsiFixed_intSize(entry.Kinds);',
-  'ns.Write(entry.Id);'
-];
-let last = -1;
-for (const field of rFields) {
-  const at = rBranch.indexOf(field);
-  ok(at > last, 'R188607 field order: ' + field);
-  last = at;
-}
-
-const legacy = serializer.slice(legacyStart, serializer.indexOf('\n\t\t\t}', legacyStart));
-const legacyFields = [
+const loopEnd = serializer.indexOf('\n\t\t\t}', loopStart);
+ok(loopStart >= 0 && loopEnd > loopStart,
+   'serializer contains a schedule-row write loop');
+const rowLoop = serializer.slice(loopStart, loopEnd);
+const wireFields = [
   'ns.Write(entry.Id);',
   'ns.WriteAnsiFixed_intSize(entry.Start);',
   'ns.WriteAnsiFixed_intSize(entry.End);',
   'ns.WriteAnsiFixed_intSize(entry.Kinds);'
 ];
-last = -1;
-for (const field of legacyFields) {
-  const at = legacy.indexOf(field);
-  ok(at > last, 'legacy field order preserved: ' + field);
+let last = -1;
+for (const field of wireFields) {
+  const at = rowLoop.indexOf(field);
+  ok(at > last, 'Client-proven row field order: ' + field);
   last = at;
 }
+ok(!rowLoop.includes('if (useR188607WireLayout)'),
+   'R188607 and legacy profiles share the Client-proven ID-first wire row order');
 
 ok(serializer.includes('public SEASON_CHANNEL_SCHEDULE_ACK(byte last)\n\t\t\t: this(last, false)'),
    'one-argument constructor retains the legacy wire layout');
