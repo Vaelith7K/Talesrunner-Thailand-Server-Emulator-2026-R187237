@@ -2486,3 +2486,18 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 - Existing 16:25 logs confirm PartyUserInfo and raw2117 schedule path; raw1280 PartyInfo and raw1682 TodayGame are subsequent separate requests. No raw207 QuickJoin appears, consistent with there being no Join button to click.
 - Next: capture fresh login from process start through `TraceR188607Type47ServerSetting` and raw193 TX mapping, then EventChannel open. If trace is ServerOnly or value not 34, inspect the read-only SQL diagnostic and correct only after exact DB row is known. If ClientVisible value 34, trace raw193 delivery/map-complete and TypeID47 descriptor root/GUI route. Do not touch RoomKind rows, PlayerCount, PartyType, raw2117, row id or dates.
 - Detailed report: `reports/R188607/G01_Atelier_Runtime_1625_Raw2117_Confirmed_Type47_Setting_Still_Unverified_2026-12-31.md`.
+
+
+## 2026-12-31 — raw193 ServerSetting TX trace added
+
+The 20:21 user log excerpt shows only ordinary Lobby initialization. It does not include the login-time Type47 setting marker, raw193, raw2117 or raw207; because it may start after login, do not treat these absent lines as proof of non-transmission.
+
+A new R188607-only trace in `ClientConnection.SendAsync(byte[])` logs logical1200 → resolved raw opcode, mapping flag, packet sizes and exact logical payload hex after TCP write submission. Expected wire mapping is raw193. Use the hex to confirm `useCompetitionEvent=34` is in the Client-visible settings body.
+
+Next: rebuild/restart AgentServer, then capture the complete fresh-login lines:
+- `TraceR188607Type47ServerSetting ...`
+- `R188607 ServerSetting TX submitted ... logical=1200 raw=193 map=true ... logicalPayloadHex=...`
+
+Only after raw193 payload visibility is proven should the next pass follow Client receive/parse and the TypeID47 pre-factory gate at `0x1410620D0`. Do not alter RoomKinds, PartyType, row ID, dates or raw2117 based on the current excerpt.
+
+Report: `reports/R188607/G01_raw193_ServerSetting_TX_trace_2026-12-31.md`.
