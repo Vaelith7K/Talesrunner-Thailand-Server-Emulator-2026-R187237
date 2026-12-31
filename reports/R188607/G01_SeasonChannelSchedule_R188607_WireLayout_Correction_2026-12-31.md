@@ -284,3 +284,37 @@ This occurs after the stage-list exchange and is a separate logout-time stored-p
 ### Next proof step
 
 Rebuild AgentServer Release and repeat the Event Channel open. Confirm the new `R188607 SeasonChannelSchedule TX submitted ... logical=2125 raw=2117` line. Then verify whether the stages display. If they remain absent despite the queued raw2117 and full RoomKinds row, stop changing the allowlist and continue with the Client's raw2117 receive/callback/UI consumer and the schedule row ID semantics, using captured packets/evidence rather than changing ID 1 by guess.
+
+
+## 12. 2026-12-31 12:23 runtime excerpt — EventChannel trigger not present
+
+The user supplied an AgentServer log excerpt beginning at 12:23:22 and ending at 12:23:35. Within this excerpt:
+
+- No RX raw957 / logical65 `eServer_COMPETITION_EVENT_PARTY_USER_INFO_REQ` appears.
+- No RX raw2116 / logical2124 `eServer_SEASON_CHANNEL_SCHEDULE_REQ` appears.
+- No `R188607 Type47 gate writer queued` line appears.
+- No `R188607 SeasonChannelSchedule TX submitted` line appears.
+- The visible packet burst consists of general lobby/bootstrap and unrelated feature requests (storage, item collection, farm, puzzle, attendance, stat, shop, missions, etc.); it does not establish an EventChannel stage-list exchange.
+
+This is negative evidence limited to the supplied excerpt only. It does not prove that the full session never sent these packets, nor that the Client rejected raw2117. There is no raw2117 TX evidence in this excerpt, so the Client receive/parser/UI path is not yet the next justified target.
+
+### Current handler gate readback
+
+The active R188607 branch of `CompetitionEventHandle.Handle_PartyUserInfo` currently:
+1. Re-resolves membership against active `useCompetitionEvent` and clears PartyType/SubPartyType to zero if no matching persisted membership exists.
+2. Builds the active-event PartyUserInfo rows and logs `R188607 Type47 gate writer queued ... partyType=... subPartyType=...`.
+3. Queues PartyUserInfo first.
+4. Queues RoomKindPlayerNum and SeasonChannelSchedule only inside `if (partyType > 0)`.
+
+Therefore, the next live discriminator is the same-session sequence:
+- Does RX raw957 occur when entering/opening the EventChannel?
+- Does `R188607 Type47 gate writer queued` occur, and what are `partyType` and `subPartyType`?
+- Does `R188607 SeasonChannelSchedule TX submitted` follow?
+
+Interpretation:
+- No raw957: the PartyUserInfo/Schedule path was not triggered in the captured interval; capture the actual EventChannel open/click interval before changing Server ACKs.
+- raw957 + partyType=0: current code intentionally sends only PartyUserInfo; the positive-membership gate is the immediate blocker to PlayerCount/Schedule. Investigate the active EventType-34 membership source/configuration, not the RoomKinds allowlist.
+- raw957 + partyType>0 but no TX trace: inspect SendAsync execution/disconnect/exception and verify the rebuilt AgentServer binary is the one running.
+- TX trace present (expected logical=2125/raw=2117/map=true): only then proceed to capture the wire payload/Client receive and trace the Client parser/UI consumer. The trace proves Tcp.Write submission, not remote receipt.
+
+No source, DB, opcode, RoomKind allowlist, schedule row ID, or Client resource was changed in response to this excerpt. Existing complete runtime RoomKinds row (392,393,394,395,396,397,398,399,400,402; row id=1) remains unchanged. Do not guess a replacement row ID or further modify the allowlist.
