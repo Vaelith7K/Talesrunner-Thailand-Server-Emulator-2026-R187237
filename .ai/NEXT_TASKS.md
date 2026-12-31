@@ -1801,3 +1801,10 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 - No live MariaDB row result is available. Historical uploaded SQL files were stored-procedure/source dumps, not tblserversettinginfo SELECT output. Exact key was absent in those files.
 - Next operator step: run `database/diagnostics/G01_ClientScheduleOpen_Test_ReadOnly.sql` in Navicat Premium and supply the result; then compare it with the `R188607_CLIENT_SCHEDULE_OVERRIDE` startup log after AgentServer restart. Do not modify the row or set nonzero before an isolated cross-consumer test.
 
+
+
+### Node acceptance execution boundary — 2026-12-31
+
+- Node is installed in the analysis container, but GitHub connector source files are not mounted there. Attempt to pull the exact branch raw file into the container was blocked because the browser could not open the GitHub raw/blob page; no source files were manually reconstructed for execution.
+- The new raw193 ServerSetting acceptance script has passed V8 syntax compilation and GitHub readback assertions, but its body was not executed. The manual GitHub Actions workflow was not triggered.
+- Record this as syntax/readback verification only. Next reliable execution is a manual workflow_dispatch after authorization or running the committed test in a checkout of this exact branch.
