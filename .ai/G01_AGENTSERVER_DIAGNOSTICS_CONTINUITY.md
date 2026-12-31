@@ -70,7 +70,7 @@ New runtime source: user-uploaded `diagnostics-20261231(2).log`, latest connecti
 - `LobbyHandle.Handle_SetGameOption()` large-payload branch previously emitted `new PackedEmptyAck(803, last, 0, writeLast:false)`, based on the old R187237 wire contract.
 - `ClientConnection.SendAsync(NetPacket)` applies `Profile.Tx.Resolve(logicalOpcode,...)`, so logical 803 became raw 1549 exactly as the capture records.
 
-This is a proven protocol mismatch in the response to the actual GameOptionSet request. It is the strongest concrete lead for the immediately following Client peer close; the old log does not prove the exact native Client failure reason.
+This is a proven protocol mismatch in the response to the actual GameOptionSet request. User clarification (2026-12-31): the user manually closed Connect after this capture. Therefore the `PeerClosed` line is an expected user-initiated close, not a failure symptom. Do not use it as evidence that the ACK caused a disconnect, or as evidence about why the Event page is blank. The capture establishes the RX/TX order and the opcode mismatch only; it establishes no causal relationship between the ACK and connection closure or Event UI behavior.
 
 ### Source correction
 Commit `93d1d12e638f2d8869faf0093041301aeef53751`:
@@ -88,4 +88,4 @@ Acceptance:
 Detailed report: `reports/R188607/G01_GameOptionSet_ACK_Raw738_Logical52_Correction_2026-12-31.md`.
 
 ### Next action
-Build/deploy AgentServer from the latest branch HEAD and reproduce the large GameOptionSet request. The new diagnostics should show `TX_SUBMITTED logical=52 raw=738 map=True payloadBytes=2 frameBytes=12`. Verify whether the Client remains connected and whether Event Channel traffic proceeds. If it still closes, use the latest timestamped `recentPackets` sequence. No DB change or Client rebuild is needed.
+Build/deploy AgentServer from the latest branch HEAD and reproduce the large GameOptionSet request. The new diagnostics should show `TX_SUBMITTED logical=52 raw=738 map=True payloadBytes=2 frameBytes=12`. While the session is active, verify the GameOptionSet response and the Event Channel / 2025 Atelier UI behavior. Treat `PeerClosed` as neutral when it follows the user's intentional manual close. If the expected ACK is absent or the UI remains broken, use the latest timestamped `recentPackets` sequence to continue tracing. No DB change or Client rebuild is needed.
