@@ -1,3 +1,31 @@
+# CURRENT G01 FRONTIER — TypeID47 explicitly loads Atelier root and dedicated children (2027-01-01)
+
+**Supersedes the prior assumption that the stale parent SubDlgRouteJ/N strings are the likely active child paths.** R188607 TypeID47 code has explicit native GUI load calls for the Atelier root, SelectMode and Sylinder. The stale 2024 Nightmare paths in Research remain a static inconsistency, but are not yet proven to control the traced TypeID47 path.
+
+Client artifact verified: `trgame_unpacked(1).exe`, size 50,590,720, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+
+**Root path/load:**
+- `0x14016BB50` stores `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui` (VA `0x141CD99D8`) at object `+0x1C8`; it sets PartyType bounds 147 and 150 at `+0x1EC/+0x1EE`.
+- `0x14016CCC0` enters `0x140D3F510`.
+- `0x140D3F510` reads the current Client setting word at manager `+0x9788`; strict interval 147 < value < 150 must pass (PartyType 148/149). It passes the stored root path to `0x1413E1CA0` (`CTRUserInterface::loadGUI`) and saves the returned root pointer at `+0x30`. Null result exits the UI-control binding path.
+- Client loader diagnostics include `CTRUserInterface::loadGUI failed! %s`, `no controls.`, and `not a dialog.`. Their existence is static; no live log message was provided.
+
+**Direct child loads:**
+- SelectMode: `0x14016BEB0` passes `gui3/2025_Atelier/Lobby/2025_Atelier_SelectModeDlg.gui` (VA `0x141CD9AB8`), `Atelier_roominfo.txt`, and `Atelier_mapDropList.data` into controller ctor `0x140D4DA10`, stored at Type47 owner `+0x60`. Controller method `0x140D4DE80` calls `0x1413E1CA0` with its own `+0x18` path; root binder finds control `SelectMode` and invokes the controller at vtable `+0x80`.
+- Sylinder: initializer `0x14016CF45–0x14016CF8C` builds `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby_SylinderDlg.gui` (VA `0x141CD9908`) and passes it to `0x1400C46F0`; that routine also calls `0x1413E1CA0`. Its returned UI pointer is stored at Type47 owner `+0x248`; the root binder looks up control `Sylinder` and attaches the child behavior.
+
+**Reassessment:** Research parent resource `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` still embeds 2024 Nightmare paths for SubDlgRouteJ/N, but the Client has independent direct Atelier child paths. The generic framework may still consult the embedded fields in parallel; that edge is not proven. Do not edit/repack the parent GUI on the basis of those stale strings alone.
+
+**Package boundary:** exact EXE is present and hash-verified. Library `GameLauncher.zip` was inspected: it is a Launcher VS project/source plus demo video, with no `gui3` resources or Client resource pack. Installed package identity remains unavailable.
+
+**Runtime status unchanged:** user diagnostics already show `useCompetitionEvent=34` ClientVisible, PartyType148/EventType34, Schedule RoomKinds392–400/402 and PlayerCount Min1/Max8 for all ten. No raw207 in the 64-event capture. Seven Atelier `tblMapInfo` rows remain missing; do not Ready/start/GoalIn.
+
+**Next exact discriminator:** get Client-side loader outcome during a fresh login + TypeID47 selection for root, SelectMode and Sylinder separately. Search/capture the exact diagnostics above. Establish installed GUI package identity. Only if a specific direct load fails should its installed path/resource bytes be corrected. After SelectMode is visible, capture one Join_1 raw207. No Server/DB change is supported yet.
+
+Detailed report: `reports/R188607/G01_Atelier_TypeID47_Root_GUI_Load_and_Direct_Child_Controllers_2027-01-01.md`.
+
+---
+
 # CURRENT G01 FRONTIER — Atelier Lobby root and generic Event chooser are separate (2027-01-01)
 
 **Important correction for the current symptom:** the user's Lobby Event page is genuinely the 2025 Atelier Lobby root after TypeID47 selection. Do not conflate that root with the generic Event Channel chooser that opens first.
