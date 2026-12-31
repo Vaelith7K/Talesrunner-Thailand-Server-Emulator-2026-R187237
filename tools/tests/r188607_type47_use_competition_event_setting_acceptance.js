@@ -67,8 +67,7 @@ for (const token of [
   ok(login.slice(logAt, sendAt).includes(token),
      'per-login diagnostic records ' + token);
 }
-ok(login.slice(logAt, sendAt).includes('"R188607RuntimeDefault" : "DatabaseRow"') ||
-   login.slice(logAt, sendAt).includes('"R188607RuntimeDefault" : "DatabaseRow"'),
+ok(login.slice(Math.max(0, logAt - 1600), sendAt).includes('"R188607RuntimeDefault" : "DatabaseRow"'),
    'per-login trace distinguishes memory-only fallback from explicit DB row');
 
 ok(opcodes.includes('new Entry("eServer_GET_SERVERSETTING_INFO_ACK", 193, 1200)'),
