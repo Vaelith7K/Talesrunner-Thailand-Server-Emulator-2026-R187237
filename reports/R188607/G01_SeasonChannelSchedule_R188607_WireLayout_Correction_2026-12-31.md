@@ -444,3 +444,29 @@ GitHub readback assertions passed 9/9 for ID-first order, shared row layout, Ate
 2. Verify the Client receives/parses the 93-byte Schedule ACK and whether the Atelier stage buttons appear.
 3. If still absent, trace the writer that attaches the `+0x30` listener pointer and identify the concrete vtable `+0xC0` method reached by wrapper `0x141636910`; then follow its state update to the selector controls.
 4. Do not change the complete RoomKinds list, PartyType gate, or row ID based on current evidence. No DB changes are implicated by this correction.
+
+
+## 15. Bounded search for the EventChannel-list listener attachment writer
+
+A further static pass was made against the same R188607 binary after identifying wrapper `0x141636910` and its parser-object `+0x30` listener check.
+
+### Confirmed object lifecycle
+
+- CTRLobbyUI constructor/init callsite `0x14123BB47` creates the parser/list object through `0x141058AB0` and stores it at CTRLobbyUI+0x2D00 / global `0x142B40AD0`.
+- Parser/list constructor instruction `0x141058B64` explicitly stores zero to object `+0x30`.
+- CTRLobbyUI teardown path `0x14123BCFF` also explicitly clears the parser/list object's `+0x30` field before destroying the object.
+- Raw2117 callback wrapper `0x141636910` checks this field for null and only invokes the listener virtual method at `+0xC0` when non-null.
+
+### Bounded negative search
+
+- Enumerated 212 direct callsites of root getter `0x14123C030` in the complete disassembly and inspected nearby candidate pointer stores to `+0x30`.
+- One superficially similar store at `0x1415DEDF3` was rejected: its base is the object loaded from CTRLobbyUI+`0x2D38`, not the parser/list object at CTRLobbyUI+`0x2D00`. The function reads/writes that separate +2D38 object; it is not evidence of the raw2117 listener attachment.
+- In the directly identified parser/list-object lifecycle, the explicit +0x30 stores found so far are its constructor-null and teardown-null writes. No confirmed non-null writer/registration has been identified.
+
+This is a bounded static-search result, **not proof that the pointer is always null**. An indirect/helper/alias-based assignment or an attachment in a path outside the searched call windows has not been excluded. Do not implement a guessed listener hookup and do not claim that the listener is permanently absent.
+
+### Next exact target
+
+Resolve the code that supplies the non-null receiver to parser/list object +0x30, if any; then identify the concrete implementation reached by wrapper `0x141636910` at listener vtable slot `+0xC0`. Correlate its state update with the EventChannel selector and TypeID47 builder. Keep the network raw2117 parser separate from EventChannelListInfo resource parsing.
+
+No Client binary patch, Server code, DB, RoomKinds, PartyType, schedule row ID or resource was changed for this search. A Release build and post-ID-first live test are still required.
