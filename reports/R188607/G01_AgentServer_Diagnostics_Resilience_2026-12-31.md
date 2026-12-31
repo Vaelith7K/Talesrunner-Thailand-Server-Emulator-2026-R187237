@@ -160,3 +160,67 @@ The latest branch files were fetched back from GitHub and checked against 23 tar
 - the existing manual workflow contains both updated diagnostics acceptance scripts.
 
 Result: **23/23 targeted source assertions passed** against the exact GitHub branch content. This is a source read-back check; it is not execution of the repository Node scripts, a Windows C# Release build, a GitHub Actions run, or a post-patch Client runtime test.
+
+
+## Live packet capture — 2027-01-01 01:29–01:30 local
+
+Source: user-uploaded `diagnostics-20270101.log`. Connection `4495418a-000001`, session `1714094386`, userNum 1.
+
+### Session and diagnostics status
+
+- `AGENTSERVER_START` confirms Profile R188607.
+- `TYPE47_SETTING_LOGIN`: `useCompetitionEvent=34`, `ClientVisible`, source `DatabaseRow`, `fdOnlyServerSetting=False`, 690 client-visible settings.
+- `SERVERSETTING_TX_SUBMITTED`: logical1200 → raw193, mapping applied, payload 23,787 bytes.
+- The connection-close snapshot contains exactly 64 packet-history entries (33 RX, 31 TX), from 01:30:41.801 through 01:30:59.040. This confirms the expanded ring was in the deployed build.
+- The daily file contains the new `EVENT_CHANNEL_ACK_TX_SUBMITTED` traces, confirming durable ACK-payload capture is active.
+- No `TX_EXCEPTION` or `TCP_COMMAND_FAILED` event appears in this file. Absence is not proof of network delivery; `TX_SUBMITTED` remains Akka command-submission evidence only.
+
+### Competition Event request/response sequence
+
+The retained packet-history tail shows this Event-page request sequence:
+
+- 01:30:55.942 RX raw957 / logical65 — `COMPETITION_EVENT_PARTY_USER_INFO_REQ`; 01:30:55.950 TX raw327 / logical358 — ACK.
+- 01:30:55.963 TX raw694 / logical1624 — PlayerCount ACK (550 bytes).
+- 01:30:55.966 TX raw2117 / logical2125 — Season Channel Schedule ACK (93 bytes).
+- 01:30:55.968 RX raw1280 / logical598 — `COMPETITION_EVENT_PARTY_INFO_REQ`; 01:30:55.976 TX raw1409 / logical60 — ACK.
+- 01:30:55.977 RX raw1682 / logical301 — `COMPETITION_EVENT_TODAY_GAME_REQ`; 01:30:55.978 TX raw1453 / logical1088 — ACK.
+- Immediately after, ItemCollection raw2169/logical2177 and New Season Pass UserInfo raw1199/logical1805 are also received and answered.
+
+The captured ACK bodies parse consistently with the checked-in serializers:
+
+- PartyUserInfo ACK (39 bytes): status 0; PartyType 148; SubPartyType 0; one row; eventType 34; point 0; accumulated point 0; reward level 0; Season Pass reward level 0; trailing count 0.
+- PartyInfo ACK (22 bytes): one row; PartyType 148; point 0; userDiffPercent 100. The 8-byte point field is correctly interpreted as Int64.
+- TodayGame ACK (61 bytes): the two timestamp values decode to 2027-01-01 00:00:00 through 2027-01-02 00:00:00 in Asia/Bangkok. Its other fields match the current static serializer values (1,1,8,56,0,1,0; byte0; short1; int48; long0).
+
+All three selected ACKs use their expected R188607 raw mappings and were submitted with mapping applied:
+- logical358 → raw327;
+- logical60 → raw1409;
+- logical1088 → raw1453.
+
+### Schedule and PlayerCount contents
+
+- Season Channel Schedule payload (93 bytes) contains one row: start `2026-01-01 00:00:00`, end `2099-12-31 23:59:59`, roomKinds `392,393,394,395,396,397,398,399,400,402`. All ten 2025 Atelier room kinds are present.
+- PlayerCount handler logged cacheCount=45 and Atelier RoomKinds392–400/402 each with Min=1, Max=8. The submitted ACK is 550 bytes, consistent with opcode + count + 45 three-Int32 rows + trailing zero.
+
+### EventChannelRenewal: not observed in this run
+
+There is no `EVENT_CHANNEL_RENEWAL_CAPTURED` record anywhere in the daily file, and none of the seven registered raw request opcodes appear in the 64-entry RX history:
+- 726 → expected ACK2036
+- 799 → expected ACK1007
+- 1070 → expected ACK450
+- 1227 → expected ACK1237
+- 1579 → expected ACK927
+- 1797 → expected ACK748
+- 1811 → expected ACK1277
+
+Because the dedicated durable capture is active in this build, the absence of its event marker means none of these seven requests reached that capture handler during the observed connection. This does not establish whether a button/tab requiring those requests was never clicked or whether the Client did not enter that code path. It does establish that the core PartyUserInfo / PartyInfo / TodayGame sequence ran without any EventChannelRenewal request being captured.
+
+### Separate traffic: Collection Mission burst
+
+The 64-entry history records nine RX raw1647/logical1083 `COLLECTION_MISSION_GET_USER_MISSION_REQ` requests and nine corresponding TX raw127/logical365 ACK submissions in approximately 43 ms (01:30:41.801–01:30:41.844). Source dispatch reads a 4-byte collection-mission type, calls `optional_collectionMission_Load(account, type)`, then sends `CollectionMissionInfo_ACK`. The diagnostic history records sizes/opcodes but not those request-body type values, so the nine types cannot be recovered from this capture. Treat this as a separate Collection Mission burst, not as nine Competition Event requests.
+
+### Exit flow and proof boundary
+
+At 01:30:59.030 the Client sends GameOptionSet raw1423/logical429; AgentServer submits the corrected ACK raw738/logical52 at 01:30:59.038. UDP Statistics Notify raw2301/logical2306 follows at 01:30:59.040, then the connection closes with `PeerClosed` at 01:30:59.052. As previously established, GameOptionSet is sent by the in-client Exit Game flow; this closing sequence is separate from the earlier Event-page request sequence and is not treated as the Event-page failure cause.
+
+The log does not report whether the Event page was visually blank or rendered. It proves the relevant requests reached AgentServer and the listed ACKs were submitted, not that Client parsing or UI rendering succeeded.
