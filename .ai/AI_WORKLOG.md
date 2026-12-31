@@ -14863,3 +14863,13 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - The excerpt has no raw207 and no `TraceR188607Type47ServerSetting`. raw207 absence is expected while Join controls are not visible. The setting trace is login-only and the excerpt starts after login; absence is inconclusive.
 - Next G01 gate is Client-visible `useCompetitionEvent=34` in logical1200/raw193, then Client TypeID47 pre-factory descriptor/root path. Need one fresh-login excerpt with the trace line and raw193 TX. No DB/RoomKind changes until that evidence.
 - Detailed report: `reports/R188607/G01_Atelier_Runtime_1625_Raw2117_Confirmed_Type47_Setting_Still_Unverified_2026-12-31.md`.
+
+
+## 2026-12-31 — Add raw193 ServerSetting TX submission trace
+
+- User's 20:21:01–20:21:09 excerpt contains routine Lobby traffic but no login-time `TraceR188607Type47ServerSetting`, no raw193 line, no raw2117, and no raw207. Because the excerpt may begin after login, this absence is not proof that the packets were never sent.
+- Added an R188607-only diagnostic in `ClientConnection.SendAsync(byte[])` after `Tcp.Write` submission for logical opcode1200. It records resolved raw opcode, mapping flag, payload/frame sizes and exact logical payload hex before translation/encryption.
+- Expected mapping is logical1200 → raw193. The hex lets the next capture prove whether `useCompetitionEvent=34` is actually present in the outgoing raw193 body.
+- Detailed report: `reports/R188607/G01_raw193_ServerSetting_TX_trace_2026-12-31.md`.
+- Commit sequence: source trace `65b7e432551ce80a2bcd99968f390f00b7b85403`; report `40f2b610347d06580ad3cebd09917d15b6dd0dab`.
+- Verification boundary: instrumentation only; no C# build, Actions, DB query or live Client test.
