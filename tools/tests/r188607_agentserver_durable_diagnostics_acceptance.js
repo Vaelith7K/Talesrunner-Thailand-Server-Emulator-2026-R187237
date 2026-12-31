@@ -79,10 +79,12 @@ ok(connection.includes('private void HandleReceived(byte[] data, int frameBytes)
 const historyStart = connection.indexOf('private void TrackR188607Packet(');
 const historyEnd = connection.indexOf('private string GetR188607PacketHistory()', historyStart);
 const historyBody = connection.slice(historyStart, historyEnd);
-ok(historyBody.includes('payloadBytes={5}') &&
+ok(historyBody.includes('payloadBytes={6}') &&
    !historyBody.includes('payloadHex') &&
    !historyBody.includes('BitConverter.ToString'),
    'packet history stores opcode/size/state metadata, not packet payload bytes');
+ok(historyBody.includes('{0:HH:mm:ss.fff}') && historyBody.includes('DateTime.Now'),
+   'packet history timestamps each RX/TX metadata entry for sequence correlation');
 ok(connection.includes('logicalOpcode == (ushort)Opcodes.eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_ACK'),
    'PlayerCount ACK is included in durable NetPacket TX tracing');
 ok(connection.includes('opcode == (ushort)Opcodes.eServer_GET_SERVERSETTING_INFO_ACK'),
