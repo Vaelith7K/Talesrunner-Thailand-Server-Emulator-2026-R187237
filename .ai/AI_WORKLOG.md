@@ -7357,3 +7357,19 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - Updated continuity and next-task frontier to require a fresh runtime `logicalPayloadHex` capture before further changes.
 - No DB, RoomKinds, PartyType, schedule row id/date, Client resource or binary changed. PartyInfo/TodayGame ACK dependency on stage visibility remains unproven.
 - Next: operator rebuild/restart of AgentServer source at this branch and one EventChannel open. If payload bytes match ID-first but stages remain hidden, continue exact Client-side investigation at parser/list `+0x30` writer and receiver virtual `+0xC0`; need matching R188607 EXE or complete IDA/Ghidra export for new addresses.
+
+
+## 2026-12-31 — G01 TypeID47 pre-factory useCompetitionEvent gate
+
+- User confirmed the ten Atelier stage buttons remain hidden after the ID-first SeasonChannelSchedule serializer retest.
+- Verified exact R188607 Client EXE in Library at `/mnt/data/r188607/trgame_unpacked(1).exe`, size 50,590,720, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Read disassembly for predicate `0x141058C50`: TypeID47 (EDX=0x2F) looks up exact key `useCompetitionEvent` in CNetClientManager+0x93C8, calls CRT `atoi` at `0x1410591A5), and compares EAX/EBX to 0x22 (34) at `0x141059287`). The custom descriptor loader `0x1410620D0` calls this before factory `0x141059330`; AL=0 skips the TypeID47 record.
+- Read current Server source. `ServerSettingHolder.LoadServerSettingInfo()` reads DB, then for R188607 invokes `EnsureClientVisibleRuntimeDefaultSetting("useCompetitionEvent","34")`, then builds cached raw193. The helper adds a memory-only Client-visible row only if the key is entirely absent; if any explicit DB row exists it preserves that row and does not repair visibility/value. BuildClientSettingPacket filters `!OnlyServerSetting`.
+- `LoginTrafficManager.LoginProcess` already logs `TraceR188607Type47ServerSetting` before `Client.SendAsync(new NP_Byte(DBInit.GameServerSetting))`, including effective state/source/value/fdOnlyServerSetting/wire count/logical1200/raw193/packet bytes. No inspected uploaded log contained this exact marker, so deployed runtime state remains unverified.
+- Added read-only SQL `database/diagnostics/G01_Type47_useCompetitionEvent_ClientVisibility_ReadOnly.sql` (no DML).
+- Added static acceptance `tools/tests/r188607_type47_use_competition_event_setting_acceptance.js`; added it to the manual workflow `.github/workflows/r187237-room-compat-build.yml`.
+- V8 harness executed acceptance against exact GitHub-readback files: **PASS 19/19**. Not native Node from checkout, GitHub Actions, C# Release build, DB query, or live Client test.
+- Added detailed report `reports/R188607/G01_TypeID47_useCompetitionEvent_raw193_gate_2026-12-31.md`.
+- Key inference: Server `activeEventType=34` does not prove Client `useCompetitionEvent=34) is in raw193. Explicit ServerOnly or Client-visible wrong-value rows can suppress TypeID47 before factory. Do not assume this is the user's actual DB state.
+- Next: capture one fresh login `TraceR188607Type47ServerSetting` line. Correlate with read-only SQL if ServerOnly/wrong. If source says ClientVisible value34, verify raw193 TX/RX and Client +0x93D0 map complete before following the selector root/resource/descriptor gates.
+- Raw2117 receiver +0x30/C0 is a separate schedule/reward-status UI path (controls Win/Lose/Alarm/RewardBtn), not proven to materialize Join_1..Join_10; numbered stage actions use QuickJoin raw207. Keep the two flows separate.
