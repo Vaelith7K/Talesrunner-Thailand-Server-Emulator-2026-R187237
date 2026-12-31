@@ -2475,3 +2475,14 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 - **Still open:** Client receipt/rendering of raw2117 and the Atelier SelectMode Join control path. Only after raw207 arrives should the Server room-creation branch be diagnosed with the exact RoomKind/MapNum.
 - Detailed report updated: `reports/R188607/G01_Atelier_QuickJoin_and_RoomKind_Server_Blocker_2026-12-31.md`.
 - No C# source, DB row, Client binary/resource, schedule setting or room metadata was changed by this test. TX payload submission is proven; Client receive/render remains unproven.
+
+
+# CURRENT G01 FRONTIER — 2026-12-31 (16:25 runtime: exact raw2117 payload verified; TypeID47 setting trace still missing)
+
+- User supplied a 16:25:54 runtime line from connection `a354054c-000001`: logical2125/raw2117/map=true, payloadBytes93/frameBytes103, exact logical payload hex begins `4D-08-01-00-00-00-01-00-00-00-13-00`. This definitively confirms rowCount=1, rowId=1, then Start string, End string, RoomKinds string. The serializer is correct in the running AgentServer. Do not rework raw2117 field order or its row/date values.
+- Decoded row: Start `2026-01-01 00:00:00`; End `2099-12-31 23:59:59`; RoomKinds `392,393,394,395,396,397,398,399,400,402`. TX submitted means Server queued/wrote the logical packet through TX mapping; it does not prove Client receive/render.
+- The supplied excerpt contains no `TraceR188607Type47ServerSetting` line. The diagnostic is emitted during login before cached logical1200/raw193 GameServerSetting packet submission, not when opening EventChannel. This excerpt starts at 16:25:49 and shows an already logged-in session; absence here does not prove the trace never occurred. Need one full login-start excerpt from the same fresh login.
+- New strongest unverified prerequisite for hidden TypeID47/Atelier child: Client predicate at `0x141058C50` requires `atoi(useCompetitionEvent)==34` from Client settings tree +0x93C8 before factory `0x141059330`. Server source fallback adds Client-visible 34 only if no explicit DB key exists. Explicit ServerOnly or wrong-valued DB row suppresses fallback.
+- Existing 16:25 logs confirm PartyUserInfo and raw2117 schedule path; raw1280 PartyInfo and raw1682 TodayGame are subsequent separate requests. No raw207 QuickJoin appears, consistent with there being no Join button to click.
+- Next: capture fresh login from process start through `TraceR188607Type47ServerSetting` and raw193 TX mapping, then EventChannel open. If trace is ServerOnly or value not 34, inspect the read-only SQL diagnostic and correct only after exact DB row is known. If ClientVisible value 34, trace raw193 delivery/map-complete and TypeID47 descriptor root/GUI route. Do not touch RoomKind rows, PlayerCount, PartyType, raw2117, row id or dates.
+- Detailed report: `reports/R188607/G01_Atelier_Runtime_1625_Raw2117_Confirmed_Type47_Setting_Still_Unverified_2026-12-31.md`.
