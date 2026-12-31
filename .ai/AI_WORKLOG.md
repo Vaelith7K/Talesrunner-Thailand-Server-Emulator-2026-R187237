@@ -7074,3 +7074,37 @@ Trace the actual renderer/input path that consumes the `CGUIControl` flags bit0x
 - No resource value, runtime Client setting, Server code, DB value or event activation flag was modified. No live Client config inspection, Node execution, Release build, AgentServer restart or Client boundary test was performed.
 
 **Next exact targets:** identify the setting-map population path for singleton +0x93C8; determine which configuration source can assign ClientScheduleOpen_Test; classify the owner of helper 0x14030D180/0x14030E290; map the eight 0x14038AD00 callers before considering any global override. Keep this within G01 and do not use the override speculatively.
+
+
+### G01 — ClientScheduleOpen_Test Server-setting source completed — 2026-12-31
+
+**Client receive path now confirmed**
+- R188607 raw193 = `eServer_GET_SERVERSETTING_INFO_ACK`, logical1200. Dispatcher case VA `0x1406CBC90` clears and rebuilds the shared map.
+- RTTI identifies the dispatcher method's secondary `CNetClientManager` base with offset +8. Parser access at secondary `this+0x93C0` is exactly complete-object `CNetClientManager+0x93C8`, the map previously identified by Collection schedule consumers.
+- raw193 body is Int32 row count, then key and value length-prefixed strings per row. Pair builder `0x1403D7E30` copies first string as key and second as value; insert helper `0x140180610` adds to the map. Post-load byte at complete object +0x93D8 is set and callback vtable slot +0x2B0 runs.
+- R188607 raw1201 = `eServer_GET_SERVERSETTING_INFO_CHANGED_ACK`, logical2021. It uses the same map: type1/type2 upsert key/value; type3 finds and deletes key. Client handler VA `0x1406CC02E`; map helpers `0x140518070`, `0x14002B0D0`, `0x140180F80`, `0x140787110`.
+
+**AgentServer delivery path**
+- `ServerSettingHolder.LoadServerSettingInfo` reads `fdKey, fdValue, fdOnlyServerSetting` from `tblserversettinginfo`.
+- `BuildClientSettingPacket` filters out `OnlyServerSetting=true`, writes logical1200 + count + key/value string pairs, and caches `DBInit.GameServerSetting`.
+- Login sends this cache with `NP_Byte`; ordinary `ClientConnection.SendAsync` applies profile TX translation, turning logical1200 into R188607 raw193.
+- A DB row for `ClientScheduleOpen_Test` must have `fdOnlyServerSetting=0` to reach the Client. Missing or ServerOnly means Client map has no key; native getter fallback is 0.
+- The only R188607 memory-only default currently added by the holder is `useCompetitionEvent=34`; it is unrelated. No automatic default for `ClientScheduleOpen_Test`.
+- Server setting manager edits SQL directly; it does not refresh local `ServerSettingHolder`, rebuild `DBInit.GameServerSetting`, or send `ServerSettingChange`. The main `Reload tblServerSettingInfo` button sends reload messages to LB and RoomServer, not the AgentServer local cache. Restart/reinitialize AgentServer to reload a Navicat edit before the next raw193 login packet.
+- Added R188607-only startup log `R188607_CLIENT_SCHEDULE_OVERRIDE` with Missing/ServerOnly/ClientVisible, exact value, OnlyServer flag and raw193 inclusion. No key is seeded or changed.
+- Existing `ServerSettingChange` serializer emits one type1 row for raw1201; its use by the setting manager has not been observed.
+
+**Files / test**
+- New acceptance test: `tools/tests/r188607_atelier_schedule_setting_raw193_delivery_acceptance.js`.
+- Added to manual workflow `.github/workflows/r187237-room-compat-build.yml`.
+- Detailed source trace and read-only SQL query: `reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md` §19–20.
+- Read-only Navicat query:
+```sql
+SELECT fdKey, fdValue, fdOnlyServerSetting, fdDesc
+FROM tblserversettinginfo
+WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
+```
+
+**Verification:** current source readback assertions passed **22/22** across holder, serializer, login sender, NP_Byte, TX resolver, mapping, admin edit/cache boundary, acceptance test and manual workflow. This is not running the Node file or workflow. No current DB row/value was queried, no DB write, no AgentServer Release build/restart, no raw193/raw1201 capture, and no live Client test.
+
+**Next exact action:** obtain the read-only Navicat row result above; compare it to the new startup log after AgentServer restart. Do not set the value nonzero before deliberately testing its impact on all five shared ClientScheduleOpen_Test consumers.
