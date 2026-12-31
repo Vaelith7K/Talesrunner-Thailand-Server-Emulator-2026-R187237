@@ -95,3 +95,22 @@ Detailed report: `reports/R188607/G01_GameOptionSet_ACK_Raw738_Logical52_Correct
 1. Event-page investigation: build/deploy AgentServer from latest branch HEAD, log in with R188607, open Event Channel / 2025 Atelier, and capture the RX/TX sequence while the page is being opened and displayed. The relevant evidence is the request/response traffic before the user presses Exit Game; do not use the exit-time GameOptionSet ACK as the Event-page trigger.
 2. GameOptionSet ACK verification: only after observing/capturing the Event page, use the Client's in-game Exit Game command. The diagnostics should show `TX_SUBMITTED logical=52 raw=738 map=True payloadBytes=2 frameBytes=12`. User-initiated Exit Game and manual Connect close are expected lifecycle actions, not failures.
 3. Send the full diagnostic file and state whether the Event page was blank or displayed. Do not mutate DB or rebuild Client for this test.
+
+
+## Latest R188607 Event-page capture — 2026-12-31 23:31–23:32
+
+Uploaded file: `diagnostics-20261231(3).log`; connection `a49ce5b0-000001`, session `-1641873116`.
+
+- TypeID47 remains `useCompetitionEvent=34`, ClientVisible / DatabaseRow; ServerSetting logical1200 → raw193 submitted.
+- Retained packet tail begins 23:32:34.797 and contains:
+  - ROOM_LIST_REQ raw1015/logical1513 → ROOM_LIST_ACK raw991/logical436.
+  - COMPETITION_EVENT_PARTY_USER_INFO_REQ raw957/logical65 → ACK raw327/logical358, followed by PlayerCount ACK raw694/logical1624 and Schedule ACK raw2117/logical2125.
+  - COMPETITION_EVENT_PARTY_INFO_REQ raw1280/logical598 → ACK raw1409/logical60.
+  - COMPETITION_EVENT_TODAY_GAME_REQ raw1682/logical301 → ACK raw1453/logical1088.
+  - ItemCollection raw2169/logical2177 and NewSeasonPass UserInfo raw1199/logical1805 → raw1330/logical1723.
+- The 64? No: this capture still used the previous 24-entry history. The first retained event is 23:32:34.797, so earlier requests in the same login may have been evicted.
+- Exit-time GameOptionSet at 23:32:47.410 now receives the expected corrected ACK raw738/logical52 at 23:32:47.425. This verifies the deployed source selected the new R188607 ACK mapping. It is not a packet that opens the Event page.
+- The retained tail does not include the seven EventChannelRenewal raw requests (726,799,1070,1227,1579,1797,1811); this is not proof they were absent because the packet ring is capped at 24. Their capture handler still intentionally emits no ACK pending payload-contract proof, and its previous Serilog warning was not written to the dedicated daily diagnostics file.
+- Event page visual outcome is not represented in this log; do not claim it rendered or remained blank based on packet submissions.
+
+Next source-only diagnostics update: raise ring limit to 64; write bounded EventChannelRenewal request samples to `EVENT_CHANNEL_RENEWAL_CAPTURED`; persist payload hex for selected Competition Event ACKs (logical358,60,1088) as `EVENT_CHANNEL_ACK_TX_SUBMITTED`. Do not send speculative EventChannelRenewal ACKs or mutate DB. After the next Release build/deploy, capture while opening Event Channel / 2025 Atelier, then Exit Game, and send the daily log plus the visual result.
