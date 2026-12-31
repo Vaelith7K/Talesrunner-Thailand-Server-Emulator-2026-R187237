@@ -11,6 +11,7 @@ using AgentServer.Network.Connections;
 using AgentServer.Packet.Send;
 using AgentServer.Structuring;
 using AgentServer.Structuring.Item;
+using AgentServer.Structuring.Opcode;
 using AgentServer.Structuring.User;
 using Akka.Actor;
 using LocalCommons.Network;
@@ -784,8 +785,14 @@ namespace AgentServer.Packet
 					currentAccount.PackedOptionDumpUtc = DateTime.UtcNow;
 					Log.Information("GAME_OPTION_SET saved userNum={UserNum} macroBytes={MacroBytes} optionBytes={OptionBytes} extraBytes={ExtraBytes} flags={Flag1},{Flag2}",
 						currentAccount.UserNum, payload.Macros.Length, payload.Options.Length, payload.Extra.Length, payload.Flag1, payload.Flag2);
-					// R187237 wire 803 is eServer_GAME_OPTION_SET_ACK (CSV); 1816 is ANNIVERSARY_RECEIVE_REWARD_REQ.
-					Client.SendAsync(new PackedEmptyAck(803, last, 0, writeLast: false));
+					// R187237 uses wire/logical 803 for this ACK. R188607 has a distinct
+					// native GameOptionSet ACK: raw 738 -> logical 52. Reuse the logical
+					// opcode here so ClientConnection applies the selected profile's TX map.
+					ushort ackOpcode = string.Equals(
+						Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
+						? (ushort)Opcodes.eServer_GAME_OPTION_SET_ACK
+						: (ushort)803;
+					Client.SendAsync(new PackedEmptyAck(ackOpcode, last, 0, writeLast: false));
 				}
 				catch (Exception ex)
 				{
