@@ -85,9 +85,9 @@ Commit: `585faf69ef6d3cf971b0165fe891ada9ceb27a82`.
 - Each entry also carries login, in-game, room ID, and user number state.
 - A lock protects the queue because send paths may execute on asynchronous continuations.
 - `TCP_CONNECTION_CLOSED` writes the account state and the recent packet history; `TCP_COMMAND_FAILED` includes the same history.
-- The history stores metadata only and is bounded to 24 entries. It does not add payload dumps or per-packet disk writes; the existing selected-ACK hex trace remains unchanged.
+- The history stores metadata only and is bounded to 24 entries. Each record contains a local millisecond timestamp for RX/TX order correlation. It does not add payload dumps or per-packet disk writes; the existing selected-ACK hex trace remains unchanged.
 
-Acceptance source updates: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877` and `e562889a45da4487287bd31e0ead090147f1bff0` add checks for the queue bound, RX and all four TX routes, the original RX TCP-frame length, explicit `TX_SUBMITTED` semantics, and the close/failure snapshots.
+Acceptance source updates: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877`, `e562889a45da4487287bd31e0ead090147f1bff0`, `55eab1801e9e9c17b4e37e9bb9b4b1728db6c03d`, and `ffb2171566071d0185484938295afe0b7340906c` add checks for the queue bound, RX and all four TX routes, the original RX TCP-frame length, explicit `TX_SUBMITTED` semantics, the raw-send opcode local variable, the close/failure snapshots, and per-entry timestamps.
 
 ### Validation boundary
 - GitHub source updates succeeded and each text replacement was guarded by a unique anchor.
@@ -104,3 +104,10 @@ On the next reproduction, inspect `TCP_CONNECTION_CLOSED`'s `recentPackets=[...]
 - If the history is empty, the close occurred before any packet was processed on that connection; then the investigation moves to connection/login lifecycle rather than Atelier ACK serialization.
 
 Source semantics refinement: commit `9a330f31e464406b5748c077f948ff2d54730b02` passes the original TCP frame length (`num2`) from the frame parser into the RX record and renames all four TX history paths to `TX_SUBMITTED`, avoiding any implication of peer receipt. Follow-up source commit `2e7142737501d74f37a7c88962bd5347706be64e` declares the raw NetPacket opcode from its local payload before recording it; acceptance commit `55eab1801e9e9c17b4e37e9bb9b4b1728db6c03d` guards that declaration and frame plumbing. These are source/test changes only; no runtime capture has been produced from them yet.
+
+### Analysis of repeated ACK submissions in the prior capture
+A focused Library search of `diagnostics-20261231(1).log` found exactly five submissions of each of these logical ACKs in each session:
+- Schedule ACK: logical 2125 / raw 2117.
+- PlayerCount ACK: logical 1624 / raw 694.
+
+Only one `PLAYERCOUNT_REQUEST_HANDLED` marker appears per session (20:49:20.105 and 20:55:23.109). This is not sufficient to label the other ACKs duplicates: source review found five non-identical writer call paths for PlayerCount/Schedule responses outside the dedicated PlayerCount handler — two mutually exclusive `Handle_PartyJoin` branches, the R188607 branch in `Handle_PartyUserInfo` (with a distinct legacy branch), and `SendAlreadyJoinedAtLogin`; the dedicated Schedule request handler is another schedule-only path. Several of these functions intentionally send both ACK types together. The exact source of each submission remains unknown because the old diagnostic did not retain the RX sequence. The new timestamped history will show which request opcodes preceded each response and prevent conflating separate request flows with a retry loop.
