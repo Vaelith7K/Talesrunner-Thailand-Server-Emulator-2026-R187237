@@ -1945,3 +1945,11 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 **No actions:** no DB SELECT on user's live DB, no DB mutation, no settings.ini read, no Node process run, no GitHub Actions run, no Release build, no AgentServer restart, no current R188607 raw193 capture or live Client test.
 
 **Next exact operator evidence:** after restarting the configured R188607 AgentServer, inspect the existing `R188607_CLIENT_SCHEDULE_OVERRIDE` startup log and verify TX/broad mapping flags; then capture raw193 and decode count/key/value strings. Only this will establish the current runtime value. Do not turn the global test override on as a workaround.
+
+
+## G01 — raw2117 receiver next discriminator (2026-12-31)
+1. Resolve concrete vtable/type of parser/list object `0x142B40AD0 + 0x30` receiver.
+2. Find non-null writer/registration for parser/list `+0x30` (constructor initializes null; teardown clears it; bounded direct-store scan is not proof of permanent null).
+3. Resolve receiver virtual slot `+0xC0` implementation and trace its state writes to selector/TypeID47 controls.
+4. Do not conflate slots `+0x160` TeamPointAck, `+0x168` RankAck, `+0xD8` keyed-tree update with Schedule handler; no Server/DB edits based on this map.
+5. Exact R188607 EXE/disassembly must be accessible to continue native analysis; otherwise stop at the documented proof boundary rather than infer addresses.
