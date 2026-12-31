@@ -403,6 +403,16 @@ namespace AgentServer.Network.Connections
 					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
 					byte[] array = EncryptPacket(packet, true);
 					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
+					if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
+						&& opcode == (ushort)Opcodes.eServer_GET_SERVERSETTING_INFO_ACK)
+					{
+						bool mappingApplied;
+						ushort rawOpcode = Profile.Tx.Resolve(opcode, out mappingApplied);
+						Log.Information(
+							"R188607 ServerSetting TX submitted connection={ConnectionId} userNum={UserNum} logical={Logical} raw={Raw} map={Map} payloadBytes={PayloadBytes} frameBytes={FrameBytes} logicalPayloadHex={LogicalPayloadHex}",
+							ConnectionId, CurrentAccount.UserNum, opcode, rawOpcode, mappingApplied,
+							packet.Length, array.Length, BitConverter.ToString(packet));
+					}
 					if (CurrentAccount.GuildNum > 0)
 					{
 						Log.Information("R187237 GuildMatch ROOM_SOCKET_WRITE_SUBMITTED user={0} connection={1} packetKind=outer opcode={2} bytes={3}",
