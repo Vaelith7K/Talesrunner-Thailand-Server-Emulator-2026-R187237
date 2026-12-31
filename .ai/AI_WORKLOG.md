@@ -7198,3 +7198,18 @@ This entry supersedes the preceding statement that the committed schedule accept
 - GitHub readback confirmed the final branch HEAD at the time of the check: `e81feba12982b1ff25155778df648685cf363841`.
 - GitHub combined commit status returned no status records and the commit's push-event workflow-run query returned no runs. No CI/build success is claimed.
 - Next: execute AgentServer Release build and the live raw381/UI boundary matrix. Keep DB, event flags, raw350, raw2117 and raw317 untouched unless a separate proven dependency requires a change.
+
+
+## 2026-12-31 — User correction: Atelier ScheduleInfo is recurring hourly, not daily 04:00
+
+- User clarified that the event opens every hour. 04:00 ~ 04:59 was an example of the 04:00–05:00 hour, not the only daily interval.
+- Required UI behavior: for each hour H, show HH:00 ~ HH:59 while H:00:00.000 <= now <= H:59:00.000; after the inclusive end, show --:-- until the next hour begins.
+- Corrected LoginTrafficManager.SendR188607ScheduleInfo: derives hour start from the current local hour and moves bounds forward by one hour when scheduleNow > scheduleEnd. Log segments are CurrentHour / NextHour.
+- Corrected R188607ScheduleInfoActor: checks every hour's minute 59, refreshes once per hour after :59:00.000, and sends next-hour bounds to logged-in R188607 clients.
+- Updated tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js with current-hour, exact inclusive endpoint, next-millisecond closed remainder and midnight rollover cases.
+- Updated hourly timing detail in the two NextGameInfo reports, clarified the Collection resource report's separation from raw381, and refreshed .ai/AI_CONTINUITY.md / .ai/NEXT_TASKS.md.
+- Source commits: sender 9cb92cbc299ba77ce893fdaf8dcc80a0b7c4c62a; actor 119508832f81130d38256a1cb3b39a71fe721232; acceptance test 28c2c6143b7b2c176793e3206564acd8f8a9f261. Documentation commits follow in GitHub history.
+- No DB, resource, Client binary or serializer change. No C# Release build, deployed-service restart, raw381 packet capture or live Client test has yet been observed.
+
+### Next validation
+Execute the committed acceptance test against a checkout of this branch, build AgentServer Release, and test an active hour (e.g. 11:00–11:59), the closed remainder after 11:59:00, next-hour reopening at 12:00, and the midnight rollover. Confirm the refresh log appears once per hour.
