@@ -7272,3 +7272,17 @@ Execute the committed acceptance test against a checkout of this branch, build A
 
 ### Next validation
 Rebuild AgentServer Release, restart and open Event Channel. Confirm raw2116/raw2117 and the new SeasonChannelSchedule row logs. If source=ServerSetting, ensure the log reports autoAddedAtelierKinds=true and containsAtelierRoomKinds=True. If source=Logs/Agent/season_schedule.txt, inspect the override. Verify stage buttons visually, then plan the DB RoomKind/PlayerCount fix separately from MapInfo safety.
+
+
+## 2026-12-31 — Runtime full Atelier RoomKinds confirmed; R188607 ACK ordering changed
+
+- User's 12:09:29 log: raw957 PartyUserInfo request; SeasonChannelSchedule is built from source=ServerSetting with row id=1 and exact RoomKinds392,393,394,395,396,397,398,399,400,402; containsAtelierRoomKinds=true; autoAddedAtelierKinds=false. This proves active ServerSetting already carried all ten IDs, so allowlist absence is not the current explanation for hidden stages.
+- The shown request excerpt contains no RX raw2116. Current Server proactively creates raw2117 from Handle_PartyUserInfo.
+- Source showed R188607 Handle_PartyUserInfo queued PlayerCount and SeasonChannelSchedule before PartyUserInfo, unlike successful/already-member PartyJoin flows. Changed only the R188607 response order to PartyUserInfo → PlayerCount → SeasonChannelSchedule. PartyType0 still gets no JoinOK; legacy code unchanged.
+- ClientConnection.SendAsync now emits a narrow R188607-only trace after Tcp.Write submission for logical SeasonChannelSchedule ACK, including resolved raw opcode (expected 2117), mapping status, payload and frame sizes.
+- Updated acceptance JS to guard ordering and TX-submission trace. Commit hashes: handler 163c2850c10193256c698dd1f550f25d77a82fab; ClientConnection trace 962f62761541ff3927c86aedca8e92066c0fd548; acceptance 941863c7e20ef9beae375985318b3dc6b6c47a14.
+- User log separately records logout `usp_HuMongPickBoard_GiveItem` expected 4 arguments, received 1; noted but parked outside G01 stage visibility.
+- No Release build or post-order-change Client test observed.
+
+### Next
+Read back latest files, run source assertions, rebuild AgentServer Release, restart, and verify the raw2117 TX submitted log and stage visibility. If still absent, trace actual raw2117 Client receive/callback/UI path and row ID semantics; no more allowlist edits or guessed ID changes.
