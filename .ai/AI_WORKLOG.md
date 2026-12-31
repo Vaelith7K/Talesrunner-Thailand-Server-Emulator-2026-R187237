@@ -7297,3 +7297,13 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - Next same-session test must capture: (1) raw957; (2) Type47 gate writer queued with partyType/subPartyType; (3) logical2125/raw2117 TX submitted. Branch by evidence: no raw957 → inspect EventChannel open/click dispatch; partyType=0 → investigate active EventType-34 membership; partyType>0/no TX → inspect running build and SendAsync; TX present → proceed to raw2117 wire/Client receive/parser/UI.
 - No source, DB, opcode, RoomKind allowlist, row ID, or Client resource was changed for this excerpt. Existing RoomKinds392,393,394,395,396,397,398,399,400,402 and row id=1 remain untouched.
 - Detailed report: `reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md` §12.
+
+
+## 2026-12-31 — G01 12:27:35 live EventChannel trace: Schedule ACK reaches Tcp.Write
+
+- User's new log gives a complete same-connection chain on connection 3d951507-000001, session -1735589613: raw957 PartyUserInfo request → R188607 Type47 gate writer partyType148/subPartyType0 → active EventType34 ServerSetting row id1 with all ten Atelier RoomKinds → R188607 SeasonChannelSchedule TX submitted logical2125/raw2117/map=true/payloadBytes93/frameBytes103.
+- This proves the PartyUserInfo trigger, positive membership gate and server TCP write submission on this connection. It does not prove remote Client receipt/decryption/parser acceptance.
+- No raw2116 request appears; raw2117 was sent proactively from Handle_PartyUserInfo.
+- Client then issues raw1280/logical598 PartyInfo request and raw1682/logical301 TodayGame request. Source dispatch maps raw1280 to Handle_GetPartyPointInfo → usp_competitionEvent_partyInfo → PartyInfo ACK serializer; raw1682 to Handle_TodayGameInfo → static TodayGame ACK serializer. Their ACK queue/Client acceptance is not established by this capture and their dependency on stage visibility is unknown.
+- Updated §13 in reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md; refreshed AI_CONTINUITY / NEXT_TASKS.
+- Next: user-visible check whether the stage buttons appeared. If absent, trace Client raw2117 receive/parser/consumer and correlate row id1 + RoomKinds to controls; keep separate from existing EventChannelListInfo/TypeID47 GUI resource research. Do not alter RoomKinds, PartyType or row ID. No Server/DB/client source changed; no Release build/native acceptance test claimed.
