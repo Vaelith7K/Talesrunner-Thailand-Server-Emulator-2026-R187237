@@ -540,3 +540,12 @@ Interpret only what the query returns:
 The AgentServer caches `DBInit.GameServerSetting` once during `Form1.Init` through `ServerSettingHolder.LoadServerSettingInfo()`. Editing the DB row through Navicat or the ServerSettingManager grid does not rebuild this process-local list/cache in the inspected path. The main button named `Reload tblServerSettingInfo` sends Code8 reload messages to LoadBalance and RoomServer; it does not invoke the local AgentServer holder loader. After an intentional row change, restart/reinitialize AgentServer before expecting the next login's raw193 to reflect it.
 
 No actual DB row/value was queried or modified in this session. No AgentServer Release build, process restart, raw193 capture or Client test was performed.
+
+
+### 20.1 Current branch verification manifest
+
+- Test blob: `tools/tests/r188607_atelier_schedule_setting_raw193_delivery_acceptance.js` — `3f4cfbd44af51a3b7fe6c730e12c973e536990e8`.
+- Workflow blob: `.github/workflows/r187237-room-compat-build.yml` — `03a61909b18b648b1cfd3b6017d9667a4402a31f`.
+- Diagnostic source blob: `AgentServer/AgentServer.Holders/ServerSettingHolder.cs` — `0e022b081786106fedf4dd20c94af9a8d372fd8b`.
+- Current-branch GitHub readback assertions passed **22/22** for the Server setting delivery boundary; the acceptance JavaScript source also passed V8 compile-only syntax validation.
+- The Node test itself was **not executed**; the manual GitHub Actions workflow was **not triggered**.
