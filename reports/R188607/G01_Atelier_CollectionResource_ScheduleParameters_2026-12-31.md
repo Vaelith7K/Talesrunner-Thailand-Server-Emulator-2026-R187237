@@ -60,9 +60,7 @@ The old unknowns listed in this section are therefore resolved to the extent des
 
 These resource date windows are **not** the daily/closing values displayed by the separate Lobby `ScheduleInfo` control.
 
-The native ScheduleInfo updater at VA `0x140170140` reads the two QWORD bounds from the Client singleton at offsets `+0x9708/+0x9710`. Those are supplied by the raw381 `COMPETITION_EVENT_NEXT_GAMEINFO_ACK` parser. Its Server daily/closing values are currently:
-- Daily: 04:00:00.000–04:59:59.999.
-- Closing: 04:59:00.000–05:00:00.000.
+The native ScheduleInfo updater at VA 0x140170140 reads the two QWORD bounds from the Client singleton at offsets +0x9708/+0x9710. Those are supplied by the raw381 COMPETITION_EVENT_NEXT_GAMEINFO_ACK parser. The authoritative Server display schedule is recurring hourly: for each hour H, bounds are H:00:00.000–H:59:00.000 inclusive; immediately after that endpoint, next-hour bounds are supplied so the Client displays --:-- during the closed remainder until H+1:00. The former fixed 04:00 daily assumption was incorrect and has been superseded.
 
 The CollectionType175 and CollectionType187 resource dates are separate per-panel date parameters. No evidence currently shows these resource strings are copied into singleton +0x9708/+0x9710 or control the Lobby ScheduleInfo text.
 
