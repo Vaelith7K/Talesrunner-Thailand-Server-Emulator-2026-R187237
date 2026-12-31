@@ -35,8 +35,8 @@ Appended capture, same physical log file — 2026-12-31 20:54–20:55 (local tim
 
 The old capture only stated that the peer reset the socket; it did not preserve the packets immediately preceding the close. To distinguish a Client-side parser/exit after a particular ACK from an unrelated peer disconnect, AgentServer now keeps a bounded, in-memory packet metadata history per R188607 connection.
 
-Source commit: initial ring instrumentation `585faf69ef6d3cf971b0165fe891ada9ceb27a82`; semantic/frame-length refinement `9a330f31e464406b5748c077f948ff2d54730b02`.
-Acceptance updates: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877` and `e562889a45da4487287bd31e0ead090147f1bff0`.
+Source commits: initial ring instrumentation `585faf69ef6d3cf971b0165fe891ada9ceb27a82`; semantic/frame-length refinement `9a330f31e464406b5748c077f948ff2d54730b02`; raw-send opcode declaration fix `2e7142737501d74f37a7c88962bd5347706be64e`.
+Acceptance updates: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877`, `e562889a45da4487287bd31e0ead090147f1bff0`, and `55eab1801e9e9c17b4e37e9bb9b4b1728db6c03d`.
 
 - Ring size: last 24 packet events per connection.
 - RX captures raw wire opcode, resolved logical opcode, map result, payload/frame byte counts, and login/in-game/room/userNum state.
@@ -45,6 +45,6 @@ Acceptance updates: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877` and `e562889a45da
 - No new packet payload bytes, credentials, or item contents are added to the packet-history snapshot. The older explicit selected-ACK payload hex traces remain unchanged.
 - Entries are held in memory and written only when a TCP failure/close snapshot is emitted; no per-packet disk write is added.
 
-Validation boundary: source transformations were anchor-checked; all five tracking routes, a 24-entry bound, RX original-frame-length propagation, and both close/failure snapshot fields are present. TX history is labeled `TX_SUBMITTED` to retain the distinction between Akka command submission and socket delivery. The updated Node acceptance script has not yet been run in this environment; no Windows Release build, deployment, or new Client runtime capture has occurred.
+Validation boundary: source transformations were anchor-checked; all five tracking routes, a 24-entry bound, RX original-frame-length propagation, and both close/failure snapshot fields are present. The raw NetPacket path now resolves its opcode locally before recording. TX history is labeled `TX_SUBMITTED` to retain the distinction between Akka command submission and socket delivery. The updated Node acceptance script has not yet been run in this environment; no Windows Release build, deployment, or new Client runtime capture has occurred.
 
 Next test: build AgentServer from the latest branch HEAD, deploy/restart it, enter with R188607, open Event Channel / 2025 Atelier, and supply the appended daily diagnostics file after reproducing the close. The `recentPackets=[...]` field should show the final RX/TX sequence. Do not change DB or Client binaries for this instrumentation-only test.
