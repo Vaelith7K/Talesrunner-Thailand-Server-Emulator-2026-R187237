@@ -241,3 +241,17 @@ The generic factory 0x14002E520 generates the GUIControlID from the created cont
 - The R188607 old 711 reshuffled-count assertion is corrected to 725; the R187237 headless acceptance has updated table census and explicit profile IDs. The isolation test now checks both Room TSV files against the exact profile source dictionaries.
 - TR_CLIENT_MAPS_ROOT enables offline test/replay against an explicit root; production defaults to protocol-maps beside each executable. Map snapshots are cached for process lifetime; restart AgentServer and RoomServer after changing data.
 - Verification is source/map-data parity only. No MSBuild/Release build, deployed output-folder inspection, server startup or live Client test has been run here. G01 Lobby Event remains the active feature work after this protocol infrastructure dependency.
+
+
+## G01 clarification — Atelier root versus generic Event chooser (2027-01-01)
+
+The Client GUI chain has now been separated into three distinct layers:
+- Normal Lobby `EventChannelBtn` → generic `LobbyChannelDlgEvent.gui`.
+- Generic chooser `2025Atelier,45,47` → TypeID47 / `CTRWinterChannel2025Dlg` → Atelier root `2025_Atelier_Lobby.gui`.
+- Atelier root subdialogs `SelectMode` and `Sylinder`.
+
+Latest Research main confirms the chooser's two serialized active `2025Atelier` ImageButton records and the catalogue row. TypeID47 UI initializer `0x14016BEB0` builds the Atelier root prefix and loads `Atelier_roominfo.txt`. The Atelier parent GUI blob contains old 2024 Nightmare child paths, despite dedicated Atelier child files existing.
+
+**Correction to evidence wording:** the chooser ImageButton descriptor and catalogue row are present in Research; the remaining gap is the runtime visible-control registration, duplicate-record selection, selector-row callback and selected-row handoff to TypeID47. Do not describe the chooser row itself as absent. The child-route mismatch is a separate downstream defect and does not prove the Atelier root is blank. EventChannelRenewal is separate from this TypeID47 route.
+
+Detailed synthesis: `reports/R188607/G01_Atelier_Lobby_Event_Layered_Route_Clarification_2027-01-01.md`. No Server/source/DB/Client asset changes or runtime validation were performed in this checkpoint.
