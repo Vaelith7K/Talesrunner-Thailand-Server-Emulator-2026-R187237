@@ -2413,3 +2413,10 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 **No actions:** no DB SELECT on user's live DB, no DB mutation, no settings.ini read, no Node process run, no GitHub Actions run, no Release build, no AgentServer restart, no current R188607 raw193 capture or live Client test.
 
 **Next exact operator evidence:** after restarting the configured R188607 AgentServer, inspect the existing `R188607_CLIENT_SCHEDULE_OVERRIDE` startup log and verify TX/broad mapping flags; then capture raw193 and decode count/key/value strings. Only this will establish the current runtime value. Do not turn the global test override on as a workaround.
+
+
+## G01 raw2117 receiver cross-callback map — 2026-12-31
+- New verified report section: `reports/R188607/R188607_EventChannelListInfo_Native_Parser_Trace.md` §14 (commit `34ef7800f07c0b10decae83801f67d782a6dc7ea`).
+- Same EventChannel receiver subobject at parser/list object `0x142B40AD0 + 0x30` has distinct virtual callback slots: `+0xC0` raw2117 Schedule row vector; `+0x160` TeamPointAck; `+0x168` PointGathering RankAck; `+0xD8` keyed-tree update (business meaning unknown).
+- This cross-reference narrows receiver role but does not identify its concrete vtable, non-null attachment writer, `+0xC0` implementation, or TypeID47/UI update. Do not change Server/DB from this evidence.
+- Next target: identify the receiver vtable and pointer writer for parser/list `+0x30`; maintain boundary between raw2117 network parser and EventChannelListInfo resource parser.
