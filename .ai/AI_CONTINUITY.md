@@ -2501,3 +2501,5 @@ Next: rebuild/restart AgentServer, then capture the complete fresh-login lines:
 Only after raw193 payload visibility is proven should the next pass follow Client receive/parse and the TypeID47 pre-factory gate at `0x1410620D0`. Do not alter RoomKinds, PartyType, row ID, dates or raw2117 based on the current excerpt.
 
 Report: `reports/R188607/G01_raw193_ServerSetting_TX_trace_2026-12-31.md`.
+
+Latest diagnostic improvement (2026-12-31): AgentServer now has R188607DiagnosticLog writing selected protocol TX evidence to log/R188607/diagnostics-yyyyMMdd.log. Captures logical2125 Schedule ACK, logical694 PlayerCount ACK, logical1200 ServerSetting ACK. Both NetPacket and byte[] ServerSetting paths are instrumented. Inspect file after AgentServer rebuild/restart. TX_SUBMITTED proves Akka TCP write submission only, not Client receive/parse. Source/build/runtime not validated locally.
