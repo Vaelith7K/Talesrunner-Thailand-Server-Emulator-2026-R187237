@@ -189,7 +189,7 @@ namespace AgentServer.Network.Connections
 						int num3 = num2 - 9;
 						byte[] array2 = new byte[num3];
 						Buffer.BlockCopy(array, num + 8, array2, 0, num3);
-						clientConnection.HandleReceived(array2);
+						clientConnection.HandleReceived(array2, num2);
 						num += num2;
 					}
 					memoryStream.Close();
@@ -396,7 +396,7 @@ namespace AgentServer.Network.Connections
 						{
 							bool diagnosticMapApplied;
 							ushort diagnosticRawOpcode = Profile.Tx.Resolve(logicalOpcode, out diagnosticMapApplied);
-							TrackR188607Packet("TX", "NetPacket", diagnosticRawOpcode, logicalOpcode,
+							TrackR188607Packet("TX_SUBMITTED", "NetPacket", diagnosticRawOpcode, logicalOpcode,
 								diagnosticMapApplied, payload.Length, framedPacket.Length);
 							if (logicalOpcode == (ushort)Opcodes.eServer_SEASON_CHANNEL_SCHEDULE_ACK ||
 								logicalOpcode == (ushort)Opcodes.eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_ACK)
@@ -456,7 +456,7 @@ namespace AgentServer.Network.Connections
 
 				byte[] framedPacket = EncryptPacket(payload, false);
 				_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(framedPacket)), _self);
-				TrackR188607Packet("TX", "RawNetPacket", opcode, opcode, false,
+				TrackR188607Packet("TX_SUBMITTED", "RawNetPacket", opcode, opcode, false,
 					payload.Length, framedPacket.Length);
 				return true;
 			}
@@ -481,7 +481,7 @@ namespace AgentServer.Network.Connections
 					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
 					byte[] array = EncryptPacket(packet, false);
 					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)), _self);
-					TrackR188607Packet("TX", "RoomInner", opcode, opcode, false,
+					TrackR188607Packet("TX_SUBMITTED", "RoomInner", opcode, opcode, false,
 						packet.Length, array.Length);
 					if (CurrentAccount.GuildNum > 0)
 					{
@@ -514,7 +514,7 @@ namespace AgentServer.Network.Connections
 					{
 						bool diagnosticMapApplied;
 						ushort diagnosticRawOpcode = Profile.Tx.Resolve(opcode, out diagnosticMapApplied);
-						TrackR188607Packet("TX", "ByteArray", diagnosticRawOpcode, opcode,
+						TrackR188607Packet("TX_SUBMITTED", "ByteArray", diagnosticRawOpcode, opcode,
 							diagnosticMapApplied, packet.Length, array.Length);
 						if (opcode == (ushort)Opcodes.eServer_GET_SERVERSETTING_INFO_ACK)
 						{
@@ -735,7 +735,7 @@ namespace AgentServer.Network.Connections
 			}
 		}
 
-		private void HandleReceived(byte[] data)
+		private void HandleReceived(byte[] data, int frameBytes)
 		{
 			if (!ServerStatus.isReady || CurrentAccount == null || CurrentAccount.isDisconnected)
 			{
@@ -756,7 +756,7 @@ namespace AgentServer.Network.Connections
 				bool rxMappingApplied;
 				num = Profile.Rx.Resolve(wire, out rxMappingApplied);
 				ProtocolDump.Rx(wire, num, packetReader.Buffer, CurrentAccount.isLogin, IP, ConnectionId, rxMappingApplied);
-				TrackR188607Packet("RX", "Outer", wire, num, rxMappingApplied, data.Length, data.Length);
+				TrackR188607Packet("RX", "Outer", wire, num, rxMappingApplied, data.Length, frameBytes);
 				GuildMatchProtocolTrace.Rx(wire, num, packetReader.Buffer, ConnectionId);
 				// Diagnostic-only (B-14): 322/1254 are client WIRE numbers (tools/trgame_client_opcodes.tsv
 				// rows 322/1254), so this spam filter stays on the raw basis; the line now prints both
