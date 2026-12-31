@@ -111,3 +111,38 @@ A focused Library search of `diagnostics-20261231(1).log` found exactly five sub
 - PlayerCount ACK: logical 1624 / raw 694.
 
 Only one `PLAYERCOUNT_REQUEST_HANDLED` marker appears per session (20:49:20.105 and 20:55:23.109). This is not sufficient to label the other ACKs duplicates: source review found five non-identical writer call paths for PlayerCount/Schedule responses outside the dedicated PlayerCount handler — two mutually exclusive `Handle_PartyJoin` branches, the R188607 branch in `Handle_PartyUserInfo` (with a distinct legacy branch), and `SendAlreadyJoinedAtLogin`; the dedicated Schedule request handler is another schedule-only path. Several of these functions intentionally send both ACK types together. The exact source of each submission remains unknown because the old diagnostic did not retain the RX sequence. The new timestamped history will show which request opcodes preceded each response and prevent conflating separate request flows with a retry loop.
+
+
+## Follow-up live capture — 2026-12-31 23:31–23:32 (uploaded diagnostics-20261231(3).log)
+
+Connection `a49ce5b0-000001`, session `-1641873116`, userNum 1, Profile R188607. AgentServer startup marker at 23:31:11.332; login marker at 23:32:30.845.
+
+### What the capture establishes
+
+- `useCompetitionEvent=34` remained `ClientVisible`, sourced from `DatabaseRow`; the ServerSetting ACK was submitted as logical1200 → raw193.
+- The close snapshot contains the latest 24 packet metadata entries only. Its retained range begins at 23:32:34.797, so earlier packets from the same login may have been evicted from the ring.
+- Event-related requests in the retained range:
+  - 23:32:42.499 RX raw1015/logical1513 `ROOM_LIST_REQ`; 23:32:42.507 TX raw991/logical436 `ROOM_LIST_ACK`.
+  - 23:32:43.271 RX raw957/logical65 `COMPETITION_EVENT_PARTY_USER_INFO_REQ`; 23:32:43.284 TX raw327/logical358 `COMPETITION_EVENT_PARTY_USER_INFO_ACK`.
+  - The PartyUserInfo path also submitted PlayerCount logical1624/raw694 and Season Channel Schedule logical2125/raw2117 ACKs (payload sizes 550 and 93 bytes respectively).
+  - 23:32:43.299 RX raw1280/logical598 `COMPETITION_EVENT_PARTY_INFO_REQ`; 23:32:43.312 TX raw1409/logical60 `COMPETITION_EVENT_PARTY_INFO_ACK`.
+  - 23:32:43.315 RX raw1682/logical301 `COMPETITION_EVENT_TODAY_GAME_REQ`; 23:32:43.317 TX raw1453/logical1088 `COMPETITION_EVENT_TODAY_GAME_ACK`.
+- Additional retained traffic includes ItemCollection raw2169/logical2177 and New Season Pass UserInfo raw1199/logical1805 → raw1330/logical1723.
+- At 23:32:47.410 the Client sent GameOptionSet raw1423/logical429. AgentServer submitted the corrected ACK raw738/logical52 at 23:32:47.425. This occurs at the Exit Game stage as previously clarified and is not part of the Event-page opening chain.
+- The packet-history close marker follows the GameOptionSet and UDP Statistics Notify. A peer close after the Exit Game flow is not used as evidence that the earlier Event page failed.
+
+### What remains unknown
+
+- The uploaded file does not state whether the Event page visually displayed or remained blank.
+- The retained 24-packet tail contains the three main Competition Event requests above, but it does not show any of the seven EventChannelRenewal requests. Because the tail begins at 23:32:34.797, their absence from this retained tail does not prove those requests were not sent earlier.
+- Source review shows the R188607 EventChannelRenewal route intercepts raw requests 726, 799, 1070, 1227, 1579, 1797, and 1811, with associated ACK raw IDs 2036, 1007, 450, 1237, 927, 748, and 1277. The current handler deliberately consumes those requests without sending ACKs while their payload contracts are pending. Its prior `Log.Warning` goes to the Serilog sink, not the dedicated durable R188607 diagnostics file, so the uploaded daily log could not prove whether these requests reached that handler.
+- `TX_SUBMITTED` proves a write was handed to the Akka TCP actor; it does not prove Client receipt, parse, or UI rendering. The new capture gives no native Client parse/render confirmation.
+
+### Diagnostic improvement committed next
+
+- Increase the per-connection packet history from 24 to 64 metadata entries to avoid losing the start of a short lobby/Event Channel interaction.
+- Persist a bounded (up to 256 bytes) decrypted packet sample for each EventChannelRenewal request as `EVENT_CHANNEL_RENEWAL_CAPTURED`, while still sending no speculative ACK and performing no DB mutation.
+- Persist the payload hex for the three selected Competition Event ACKs (`PARTY_USER_INFO_ACK`, `PARTY_INFO_ACK`, `TODAY_GAME_ACK`) as `EVENT_CHANNEL_ACK_TX_SUBMITTED`, so a later capture can inspect the exact ACK bodies rather than only their lengths.
+- Existing PlayerCount and Schedule ACK payload traces remain in place.
+
+Validation: the source/test updates are covered by the existing manual workflow checks `r188607_agentserver_durable_diagnostics_acceptance.js` and `r188607_event_channel_capture_acceptance.js`. These are source-level checks only; no Windows C# Release build or post-instrumentation runtime test has been performed.
