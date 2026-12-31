@@ -97,3 +97,34 @@ Interpretation:
 Do not copy the 381–386 values into Atelier rows without a reversible, controlled test and explicit confirmation of the expected fields. The Client `atelier_roominfo.txt` defines MapNum/RoomKind/RoomMode/TeamMode and item-mode fields; it does not define the Server's GameMode/Channel/PlayMode or Min/Max player counts.
 
 No Server source, Client binary/resource, DB row, RoomKind value or schedule value was changed in this investigation. No build, Actions run or live raw207 test is claimed.
+
+
+## 7. Live runtime confirmation — ID-first raw2117 payload captured (2026-12-31, 16:25:54)
+
+The user's rebuilt AgentServer log now includes the diagnostic payload hex for the exact Schedule ACK:
+
+```text
+R188607 SeasonChannelSchedule TX submitted connection=a354054c-000001 userNum=1 logical=2125 raw=2117 map=true payloadBytes=93 frameBytes=103
+logicalPayloadHex=4D-08-01-00-00-00-01-00-00-00-13-00-32-30-32-36-2D-30-31-2D-30-31-20-30-30-3A-30-30-3A-30-30-13-00-32-30-39-39-2D-31-32-2D-33-31-20-32-33-3A-35-39-3A-35-39-27-00-33-39-32-2C-33-39-33-2C-33-39-34-2C-33-39-35-2C-33-39-36-2C-33-39-37-2C-33-39-38-2C-33-39-39-2C-34-30-30-2C-34-30-32
+```
+
+Decoded layout:
+- Logical opcode: `0x084D` = 2125.
+- Row count: Int32 = 1.
+- Row ID: Int32 = 1, immediately after row count.
+- Start length: UInt16 = 19; Start = `2026-01-01 00:00:00`.
+- End length: UInt16 = 19; End = `2099-12-31 23:59:59`.
+- RoomKinds length: UInt16 = 39; RoomKinds = `392,393,394,395,396,397,398,399,400,402`.
+- The field sizes total 93 payload bytes, matching the Server diagnostic. The outer mapped wire opcode is raw2117 and `map=true`.
+
+**Runtime conclusion:** the ID-first correction is now confirmed in the actual rebuilt AgentServer logical payload, not merely from source inspection. The serializer, row ID, Start/End and Atelier RoomKinds list should not be changed again on the basis of the prior field-order concern.
+
+Other same-session EventChannel traffic:
+- RX raw957 / logical65 `COMPETITION_EVENT_PARTY_USER_INFO_REQ`; Server queued `Handle_PartyUserInfo_REQ` with status=0, partyType=148, subPartyType=0.
+- RX raw1280 / logical598 `COMPETITION_EVENT_PARTY_INFO_REQ`.
+- RX raw1682 / logical301 `COMPETITION_EVENT_TODAY_GAME_REQ`.
+- The log also records the one-row EventType34 SeasonChannelSchedule configuration containing all ten RoomKinds.
+
+**Not observed in the supplied excerpt:** RX raw207 / logical QuickJoin. Thus there is still no live evidence that a Join control emitted a room-entry request. The raw207/RoomKind auto-create blocker remains conditional on such a request reaching AgentServer; do not insert guessed `essenroomkindid`, PlayerCount or MapInfo rows merely because the schedule ACK is now correct.
+
+**Next boundary:** keep the Schedule serializer fixed. Diagnose the remaining UI/control path until an actual Join action is emitted; only then correlate raw207 RoomKind/MapNum with `Invalid RoomKind ID` or successful room creation. If raw207 does arrive in a later complete capture, preserve its complete body and same-session Server result. No Server source handler, DB data, schedule row, Client binary or resource was changed by this runtime test. This log confirms AgentServer TX payload construction and submission; it does not independently prove Client-side receive/parse or visible rendering.
