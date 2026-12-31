@@ -31,13 +31,21 @@ namespace AgentServer.Packet.Send
 			{
 				kinds = "381,382,383,384,385,386,310,311,312,313,314,369,370,371,372,373,374";
 			}
+			int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
+			bool addR188607AtelierKinds = useR188607WireLayout && activeEventType == 34;
+			if (addR188607AtelierKinds)
+			{
+				// The R188607 Client resource atelier_roominfo.txt defines these exact
+				// ten Join buttons. Append them to the ServerSetting-backed default list
+				// without changing legacy profiles or rewriting a local schedule override.
+				kinds = AppendRoomKinds(kinds, AtelierRoomKinds);
+			}
 			string start = FormatPeriod("CompetitionEventPeriod_StartDateTime", "2026-01-01 00:00:00");
 			string end = FormatPeriod("CompetitionEventPeriod_EndDateTime", "2099-12-31 23:59:59");
-			// The Animal Village map buttons stay hidden and the meaning of the entry id
-			// is still unknown, so allow the whole entry list to come from a file while
-			// that is being traced. One line per entry: id|start|end|roomKinds.
-			// Delete the file to fall back to the single default entry.
+			// One line per optional override entry: id|start|end|roomKinds.
+			// Override row IDs and their purpose remain an independent operator-owned contract.
 			List<ScheduleEntry> entries = LoadOverride();
+			string scheduleSource = entries == null ? "ServerSetting" : "Logs/Agent/season_schedule.txt";
 			if (entries == null)
 			{
 				entries = new List<ScheduleEntry>
@@ -65,9 +73,76 @@ namespace AgentServer.Packet.Send
 					ns.WriteAnsiFixed_intSize(entry.Kinds);
 				}
 			}
-			Log.Information("SeasonChannelSchedule entries={Count} first={First}",
-				entries.Count, entries.Count > 0 ? entries[0].Id : -1);
+			Log.Information(
+				"SeasonChannelSchedule profileLayout={ProfileLayout} activeEventType={EventType} source={Source} entries={Count} first={First} autoAddedAtelierKinds={AutoAdded}",
+				useR188607WireLayout ? "R188607" : "Legacy",
+				activeEventType,
+				scheduleSource,
+				entries.Count,
+				entries.Count > 0 ? entries[0].Id : -1,
+				addR188607AtelierKinds && entries != null && scheduleSource == "ServerSetting");
+			foreach (ScheduleEntry entry in entries)
+			{
+				Log.Information(
+					"SeasonChannelSchedule row id={Id} start={Start} end={End} roomKinds={RoomKinds} containsAtelierRoomKinds={ContainsAtelier}",
+					entry.Id, entry.Start, entry.End, entry.Kinds, ContainsAllAtelierRoomKinds(entry.Kinds));
+			}
 			_ = last;
+		}
+
+		private const string AtelierRoomKinds = "392,393,394,395,396,397,398,399,400,402";
+
+		private static string AppendRoomKinds(string current, string additional)
+		{
+			List<string> values = new List<string>();
+			HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+			if (!string.IsNullOrWhiteSpace(current))
+			{
+				foreach (string token in current.Split(','))
+				{
+					string value = token.Trim();
+					if (value.Length > 0 && seen.Add(value))
+					{
+						values.Add(value);
+					}
+				}
+			}
+			if (!string.IsNullOrWhiteSpace(additional))
+			{
+				foreach (string token in additional.Split(','))
+				{
+					string value = token.Trim();
+					if (value.Length > 0 && seen.Add(value))
+					{
+						values.Add(value);
+					}
+				}
+			}
+			return string.Join(",", values);
+		}
+
+		private static bool ContainsAllAtelierRoomKinds(string kinds)
+		{
+			HashSet<string> values = new HashSet<string>(StringComparer.Ordinal);
+			if (!string.IsNullOrWhiteSpace(kinds))
+			{
+				foreach (string token in kinds.Split(','))
+				{
+					string value = token.Trim();
+					if (value.Length > 0)
+					{
+						values.Add(value);
+					}
+				}
+			}
+			foreach (string token in AtelierRoomKinds.Split(','))
+			{
+				if (!values.Contains(token))
+				{
+					return false;
+				}
+			}
+			return true;
 		}
 
 		private sealed class ScheduleEntry
