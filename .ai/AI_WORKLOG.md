@@ -7185,3 +7185,16 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 1. Read back changed source/test/report/continuity files from the working branch and verify no contradictory Closing bounds remain in the active instructions.
 2. Run the AgentServer Release build through the available project workflow/checkout.
 3. Test raw381 and visible ScheduleInfo at 03:59:59.999, 04:00:00.000, 04:58:59.999, exactly 04:59:00.000, 04:59:00.001, 04:59:59.999 and 05:00:00.000. Confirm one refresh for existing connected clients after 04:59:00 and next-day bounds on login during the closed interval.
+
+
+### A1-9 ScheduleInfo correction — V8 acceptance harness result (2026-12-31)
+
+This entry supersedes the preceding statement that the committed schedule acceptance script body had not been executed.
+
+- Re-fetched the exact current-branch versions of all source files read by `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js`.
+- Executed the committed JavaScript test body in a V8 in-memory harness. A virtual `fs.readFileSync` returned the exact GitHub-readback source strings for the test's repository paths; no source was reconstructed or edited for the harness.
+- Result: **PASS — 38/38 assertions**. Checks include raw381 body order/no status prefix, wire widths/endianness, 43-byte internal payload, exact 04:59:00 inclusive end, strict next-day rollover, absence of a separate Closing interval, R188607 profile isolation, once-per-date closed-window refresh, startup actor ordering and raw381/logical546 mapping.
+- This is V8 harness execution with virtual files, **not** a native Node process launched from a repository checkout. It is not a C# compile/build, GitHub Actions run, AgentServer restart or live Client test.
+- GitHub readback confirmed the final branch HEAD at the time of the check: `e81feba12982b1ff25155778df648685cf363841`.
+- GitHub combined commit status returned no status records and the commit's push-event workflow-run query returned no runs. No CI/build success is claimed.
+- Next: execute AgentServer Release build and the live raw381/UI boundary matrix. Keep DB, event flags, raw350, raw2117 and raw317 untouched unless a separate proven dependency requires a change.
