@@ -163,3 +163,57 @@ Before formatting, this updater reads two 64-bit values from the object returned
 
 ### Next trace target
 Trace writers/initialization for the singleton object's fields `+0x9708` and `+0x9710`, and continue the callback reached by raw2117 parser `0x1407B3180` (event-listener vtable offset `+0x2F18`, current slot target wrapper `0x141636910`). Correlate the callback with those two values before changing schedule time configuration or the raw350 ACK.
+
+
+## 10. Follow-up: Atelier stage list / RoomKind allowlist gap (2026-12-31)
+
+The hourly ScheduleInfo label is now visibly correct in the user's Client test. The remaining symptom is that the Atelier stages/maps are still not displayed. Keep this separate from the raw381 time display.
+
+### Why raw2117 is the next stage-list candidate
+
+- The Client's raw2117 parser at VA 0x1407B3180 reads each schedule row as three strings (Start, End, RoomKinds), then an Int32 row ID.
+- The Server's `SEASON_CHANNEL_SCHEDULE_ACK` serializer obtains the third string from `ServerSettingHolder.ServerSettings.competitionEventUsingRoomKind`, unless the local override `Logs/Agent/season_schedule.txt` is present.
+- The older allowlist supplied from the user's DB snapshot did not include Atelier RoomKinds 392–400/402. The code fallback also omitted those ten IDs.
+- The R188607 Client's `atelier_roominfo.txt` defines the ten stage buttons with exactly these RoomKinds: 392,393,394,395,396,397,398,399,400,402.
+- Thus the raw2117 RoomKinds string is a concrete stage-visibility candidate. This is not the same packet as raw381 ScheduleInfo, and no raw350 change is implicated.
+
+### R188607-only compatibility change committed
+
+File: `AgentServer/AgentServer.Packet.Send/SEASON_CHANNEL_SCHEDULE_ACK.cs`.
+
+- Only when the packet is using the R188607 wire layout **and** active EventType is 34, the ServerSetting-backed RoomKind list is extended with the ten Client-resource RoomKinds.
+- Existing comma-separated values and ordering are preserved; missing Atelier IDs are appended; duplicates are removed.
+- Other Client profiles and other active EventTypes are unchanged.
+- If `Logs/Agent/season_schedule.txt` provides rows, it retains precedence. We do not rewrite or silently append to those operator-owned rows because the meaning of their per-row IDs and row semantics is not proven.
+- Added diagnostics log the source (ServerSetting vs override) and each actual outgoing row's Start, End, RoomKinds string, and whether it contains all ten Atelier RoomKinds.
+
+### Acceptance coverage
+
+- Updated `tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js` for exact ten-ID crosswalk, R188607 + EventType34 gate, append/deduplicate behavior, override precedence and outgoing row diagnostics.
+- Added the test to the manual workflow `.github/workflows/r187237-room-compat-build.yml`.
+- Renamed the raw381 workflow step to describe its now-recurring hourly behavior.
+- No GitHub Actions run has been dispatched. The workflow is configured for manual `workflow_dispatch`; no execution result is claimed here.
+
+### Important separate blocker: stage visibility vs stage playability
+
+The list extension only addresses the Client's advertised RoomKind list. It does **not** create Server room metadata.
+
+The previous user-returned Navicat snapshot still has:
+- no `essenroomkindid` rows for 392–400/402 (AgentServer loads RoomKindInfo only through `usp_getRoomKindID`);
+- no enabled `EssenCompetitionEvent_PlayerCount` rows for 392–400/402;
+- no `tblMapInfo` rows for Atelier maps 5314, 5315, 80301, 80302, 5316, 5317, 5318.
+
+Therefore a visible stage button may still fail when clicked or when the Server attempts to create an empty room. Do not infer or seed GameMode, Channel, PlayMode, Min/Max/Use or MapInfo rule values from Client fdRoomMode, MapOption or Summer control rows.
+
+### Next live verification
+
+After AgentServer Release rebuild and restart:
+1. Open the Atelier/Event Channel to trigger raw2116 → raw2117.
+2. Inspect logs:
+   - `SeasonChannelSchedule profileLayout=R188607 activeEventType=34 source=ServerSetting ... autoAddedAtelierKinds=true`
+   - row log `roomKinds=...` and `containsAtelierRoomKinds=True`.
+3. If source is `Logs/Agent/season_schedule.txt`, inspect that exact deployed override file and its row strings; do not delete/edit it blindly.
+4. Verify whether the ten Atelier stage buttons now display. If they do, keep the separate room-creation DB blocker open and test a stage click only after a guarded RoomKind/PlayerCount data plan is proven.
+5. If there is no raw2117 receive/send log, determine whether the Client sent raw2116 at all before changing more server data.
+
+No DB, event settings, local override file, RoomKindInfo, PlayerCount or MapInfo rows were changed by this patch.
