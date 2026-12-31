@@ -234,3 +234,15 @@ New exact Client proof, same SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d
 5. The EventChannelBtn handler has a state gate `[this+0xF40] == 9` (semantic meaning unknown); otherwise it clears competing Lobby overlays, activates selector wrapper mode 2 and calls child selector builder `0x1410620D0` with mode 1.
 
 Proof boundary: class-level resource lookup, callback implementation and generic listener ABI are confirmed. The specific insertion of the CTRLobbyUI instance into this button's listener vector remains unproven, as does installed-package duplicate selection and live click dispatch. This is separate from the `Event_` prefix suffix route and from GoToPark_169. Static acceptance expanded to 59 passing assertions.
+
+
+## 12. Network Schedule ACK callback is routed into the CTRLobbyUI EventChannel-list object (2026-12-31)
+
+A fresh disassembly of the exact R188607 executable (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) establishes a concrete bridge from the raw2117 receive parser to an EventChannel-owned listener:
+
+- Network parser `0x1407B3180` builds the Schedule row vector and calls the event-listener object at `CNetClientManager+0x6618`, vtable slot `+0x2F18` (`0x1407B3315`).
+- Callback wrapper `0x141636910` obtains the `CTRLobbyUI` singleton via `0x14123C030`, loads the parser/list object from `CTRLobbyUI+0x2D00` (global `0x142B40AD0`), obtains its attached listener at object `+0x30`, and if non-null forwards the row vector to that listener's vtable slot `+0xC0`.
+- The parser/list object is constructed by `0x141058AB0` during `CTRLobbyUI` initialization at `0x14123BB47`; its `+0x30` listener field starts null. The writer that attaches the concrete listener and the target implementation at `+0xC0` remain unresolved.
+- This is a real network-parser → EventChannel listener bridge, not merely a name/resource correlation. It still does not prove that the listener directly populates TypeID47 or the visible Atelier button controls.
+
+The parser wire-order correction is recorded in [G01 SeasonChannelSchedule report §14](G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md). The previous wire-order conclusion in that report is superseded: raw2117 reads Int32 rowId first, then Start, End and RoomKinds strings; the ID is stored later at in-memory row offset +0x60.
