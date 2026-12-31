@@ -319,9 +319,25 @@ namespace AgentServer.Network.Connections
 		{
 			try
 			{
-				if (packet != null && !CurrentAccount.isDisconnected && packet.ToArray().Length >= 2)
+				if (packet != null && !CurrentAccount.isDisconnected)
 				{
-					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(packet.ToArray()))));
+					byte[] payload = packet.ToArray();
+					if (payload.Length >= 2)
+					{
+						ushort logicalOpcode = (ushort)(payload[0] | (payload[1] << 8));
+						byte[] framedPacket = EncryptPacket(payload);
+						_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(framedPacket)));
+						if (string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
+							&& logicalOpcode == (ushort)Opcodes.eServer_SEASON_CHANNEL_SCHEDULE_ACK)
+						{
+							bool mappingApplied;
+							ushort rawOpcode = Profile.Tx.Resolve(logicalOpcode, out mappingApplied);
+							Log.Information(
+								"R188607 SeasonChannelSchedule TX submitted connection={ConnectionId} userNum={UserNum} logical={Logical} raw={Raw} map={Map} payloadBytes={PayloadBytes} frameBytes={FrameBytes}",
+								ConnectionId, CurrentAccount.UserNum, logicalOpcode, rawOpcode,
+								mappingApplied, payload.Length, framedPacket.Length);
+						}
+					}
 				}
 			}
 			catch (Exception ex)
