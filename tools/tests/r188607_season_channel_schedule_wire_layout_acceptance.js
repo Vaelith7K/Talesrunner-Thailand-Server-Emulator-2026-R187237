@@ -72,6 +72,10 @@ ok(sendStart >= 0 && sendEnd > sendStart &&
    sendMethod.indexOf('_connection.Tell(') < sendMethod.indexOf('R188607 SeasonChannelSchedule TX submitted'),
    'ClientConnection logs the R188607 logical ACK, resolved raw opcode and TCP write submission after queueing');
 
+ok(sendMethod.includes('logicalPayloadHex={LogicalPayloadHex}') &&
+   sendMethod.includes('BitConverter.ToString(payload)'),
+   'raw2117 TX trace includes the exact pre-encryption logical payload bytes for live wire-layout verification');
+
 
 
 ok(opcodes.includes('new Entry("eServer_SEASON_CHANNEL_SCHEDULE_REQ", 2116, 2124)') &&
