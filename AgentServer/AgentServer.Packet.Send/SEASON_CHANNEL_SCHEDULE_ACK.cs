@@ -33,6 +33,7 @@ namespace AgentServer.Packet.Send
 			}
 			int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
 			bool addR188607AtelierKinds = useR188607WireLayout && activeEventType == 34;
+			bool autoAddedAtelierKinds = addR188607AtelierKinds && !ContainsAllAtelierRoomKinds(kinds);
 			if (addR188607AtelierKinds)
 			{
 				// The R188607 Client resource atelier_roominfo.txt defines these exact
@@ -80,7 +81,7 @@ namespace AgentServer.Packet.Send
 				scheduleSource,
 				entries.Count,
 				entries.Count > 0 ? entries[0].Id : -1,
-				addR188607AtelierKinds && entries != null && scheduleSource == "ServerSetting");
+				autoAddedAtelierKinds && scheduleSource == "ServerSetting");
 			foreach (ScheduleEntry entry in entries)
 			{
 				Log.Information(
