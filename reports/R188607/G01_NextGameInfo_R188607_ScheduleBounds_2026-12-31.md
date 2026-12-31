@@ -149,7 +149,7 @@ Verified from source and Client evidence:
 - The corresponding acceptance script was updated.
 
 Not verified in this session:
-- Local Node execution of the acceptance script.
+- Native Node-process execution in a checkout of the repository (the committed script did pass 38/38 in the V8 in-memory source harness).
 - AgentServer Release compilation.
 - Manual GitHub Actions workflow execution.
 - AgentServer restart, deployed Windows timezone or clock synchronization.
