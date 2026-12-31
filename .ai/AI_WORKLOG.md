@@ -14875,3 +14875,50 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - Verification boundary: instrumentation only; no C# build, Actions, DB query or live Client test.
 
 Add R188607 AgentServer durable diagnostics: separate daily file under log/R188607, targeted TX capture for schedule/playercount/server-setting ACKs in both NetPacket and byte[] send paths. Submitted-to-Akka only; no runtime/build validation yet.
+
+
+## 2027-01-01 — Atelier GUI child-route mismatch and PlayerCount runtime closure
+
+### Research evidence
+
+Research repository: `Vaelith7K/TalesRunner-R188607-Server-Research`, branch `main`, revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+
+- `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` (blob `5282d6ebec169a4de6b76452642d3c81837b2216`) statically routes `SelectMode` through `SubDlgRouteJ` to the 2024 Nightmare SelectMode resource, not the existing Atelier-specific dialog.
+- Correct Atelier SelectMode asset `gui3/2025_atelier/lobby/2025_atelier_selectmodedlg.gui` (blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`) has internal dialog `2025_Atelier_SelectModeDlg` and Join_1..Join_10.
+- The referenced Nightmare SelectMode asset (blob `e753f98f9fe5a4f1c8c0e88cbe96a884b562ab99`) has internal dialog `2021_EmotionIsland_SelectModeDlg`, Join_1..Join_9 and Ghost controls.
+- The same Atelier parent routes `Sylinder` through `SubDlgRouteN` to the 2024 Nightmare Sylinder asset. The Atelier-specific child (blob `11a812345b23471a2e1f31dc38959a283b0ac932`) instead defines `2025_Atelier_Lobby_SylinderDlg` and controls TierImg/TierName/MyAtelierBtn; the referenced Nightmare child (blob `78d0867e7c3b1492b8a81325bb0159a7675cb177`) defines `2023_Blossom_Lobby_SylinderDlg` with SeasonPassBtn/GaugeImg.
+- These are static parent/child resource route mismatches. They do not prove which exact resource bytes are installed/loaded by the user's current Client, and no Client pack edit/repack was performed.
+
+### Client-side Atelier resource conditions read
+
+- `atelier_roominfo.txt` maps Join_1..10 to RoomKinds 392,393,394,395,396,397,398,399,400,402 and MapNums 5314,5315,80301,80302,5316,5317,5314,5314,5314,5318. Every row is TeamMode0 (Single), ItemMode3 (NotCheck), and RoomMode=RoomKind.
+- `atelier_roomentryinfo.txt` has only Join_2 distance >=0.
+- `atelier_mapdroplist.data` uses RandomInfoBtn with RotationMap=true and RotationMapRoomKind=[398,399,400].
+- `eventchannelgameroomui.data` entry8 has TeamIndex1=148 and SingleTeamCountRoomKind 392–400, omitting 402 from that count-widget subset.
+
+### New runtime correction from user-provided diagnostics-20270101.log
+
+Connection `4495418a-000001`, session `1714094386`, Profile R188607:
+
+- useCompetitionEvent=34 remained ClientVisible from DatabaseRow.
+- PartyUserInfo ACK reports PartyType148 and one EventType34 row.
+- Season Channel Schedule ACK includes all ten Atelier RoomKinds.
+- `PLAYERCOUNT_REQUEST_HANDLED` at 01:30:41.243 reports cacheCount=45, with RoomKinds392–400/402 each Min1/Max8.
+- PlayerCount ACK logical1624/raw694 has payloadBytes=550. Exact decode: opcode UInt16=1624, row count Int32=45, then 45 Int32 triples (RoomKindID,Min,Max), then trailing Int32=0. The ten target rows are all present as (1,8).
+- The 64-packet history contains no RX raw207 / logical QuickJoin. The QuickJoin Handler therefore was not reached in this capture; no Server raw207 rejection or RoomServer creation failure was observed.
+- The user's prior guarded DB Apply/readback inserted RoomKindInfo candidates for 392–400/402 as GameMode54/Channel61/PlayMode3. These are historical-family candidate values, not direct recovered production configuration. The Jan 1 daily log does not independently enumerate the RoomKindInfo runtime cache tuples.
+- All seven Atelier tblMapInfo rows remain absent in prior user-supplied Navicat results; do not Ready/start/GoalIn.
+
+### Conclusion / next frontier
+
+PlayerCount is no longer missing from the AgentServer cache or the PlayerCount ACK in this runtime test. Do not repeat its Apply test or modify the values based on this capture.
+
+The next action is to validate/correct the installed Client package's Atelier parent GUI child routes. Expected child resources are the Atelier-specific SelectMode and Sylinder files. Static Research mismatch is strongly implicated but must be checked against the installed resource package before claiming a runtime fix.
+
+After the correct SelectMode dialog is visible, test Join_1 only and capture raw207 body (RoomKind392, Map5314, three option bytes, final MaxUser), then correlate AgentServer and RoomServer creation/entry. Do not change Schedule/PartyType/ACK or PlayerCount for this symptom. Keep races/GoalIn blocked by missing MapInfo.
+
+Detailed reports:
+- `reports/R188607/G01_Atelier_Client_GUI_Route_Check_2027-01-01.md`
+- `reports/R188607/G01_Atelier_PlayerCount_UI_Eligibility_Parameters_2026-12-31.md`
+
+Documentation checkpoint first commit: `c4e4be20474ff6a2ff27f5c80a948a8f1081e7fe`.
