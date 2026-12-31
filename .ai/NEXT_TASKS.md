@@ -2090,3 +2090,5 @@ A new R188607-only diagnostic logs the raw193 TX submission from `ClientConnecti
 If Server state/value/visibility is wrong, inspect the read-only DB diagnostic before changing the exact row. If raw193 payload is correct, continue Client receive/parse +0x93D0 map-complete and TypeID47 pre-factory gate `0x1410620D0`. Do not change DB, RoomKinds, PartyType, schedule ID/date or raw2117 yet.
 
 Report: `reports/R188607/G01_raw193_ServerSetting_TX_trace_2026-12-31.md`.
+
+[ ] Rebuild/restart AgentServer with durable R188607 diagnostics; inspect log/R188607/diagnostics-yyyyMMdd.log for logical1200 ServerSetting, logical2125 Schedule ACK, and logical694 PlayerCount ACK. Record row count from ACK payload and compare mapping/raw opcode. Then continue TypeID47 useCompetitionEvent=34 gate / GUI construction path; do not treat PlayerCount ACK as proven cause of missing Join buttons.
