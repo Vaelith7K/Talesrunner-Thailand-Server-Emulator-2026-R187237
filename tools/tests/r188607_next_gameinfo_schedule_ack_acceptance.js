@@ -128,7 +128,7 @@ assertHourlyBounds(new Date(2026, 11, 31, 11, 59, 59, 999),
   '2026-12-31 12:00:00.000', '2026-12-31 12:59:00.000',
   'the final closed remainder of HH:59 retains next-hour bounds');
 assertHourlyBounds(new Date(2026, 11, 31, 23, 59, 0, 1),
-  '2027-1-1 0:00:00.000', '2027-1-1 0:59:00.000',
+  '2027-1-1 00:00:00.000', '2027-1-1 00:59:00.000',
   'hourly rollover correctly crosses midnight');
 
 const senderStart = login.indexOf('public static void SendR188607ScheduleInfo');
