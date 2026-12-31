@@ -1,32 +1,32 @@
-## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (A1-9 ScheduleInfo closed-period correction)
+## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (Atelier ScheduleInfo recurring hourly correction)
 
-**User requirement:** active Atelier ScheduleInfo is `04:00 ~ 04:59`; during the closed period `04:59–05:00`, show `--:--`. Do not display a separate `04:59 ~ 05:00` interval. This supersedes older NextGameInfo/Closing notes below.
+**User requirement:** Atelier opens every hour. 04:00 ~ 04:59 was an example of the 04:00 hour, not a daily-only window. At each hour H, display HH:00 ~ HH:59 through :59:00.000 inclusive. Immediately after that endpoint, display --:-- until H+1:00.
 
 ### Client-proven timing behavior
-- R188607 raw381 / logical546 is the direct `NextGameInfo` schedule packet.
-- Client parser `0x140762200` stores Int64 start/end in manager +0x9708/+0x9710.
-- Native ScheduleInfo updater `0x140170140` treats start and end as inclusive and displays the formatted hours while `now >= start && now <= end`. It returns to `--:--` only after `now > end`.
-- Therefore daily bounds are 04:00:00.000–04:59:00.000 inclusive. At exactly 04:59:00.000, `04:00 ~ 04:59` remains valid; at 04:59:00.001 and later, the closed-state placeholder must display.
+- R188607 raw381 / logical546 is the direct NextGameInfo schedule packet.
+- Client parser 0x140762200 stores Int64 start/end in manager +0x9708/+0x9710.
+- Native ScheduleInfo updater 0x140170140 treats start and end as inclusive. It displays the formatted hours while start <= now <= end, then returns to --:-- only when now > end.
 
 ### Source correction committed
-- `LoginTrafficManager.SendR188607ScheduleInfo` now creates one daily bound pair only: 04:00 today–04:59 today. If current time is strictly greater than 04:59:00.000, it sends tomorrow's pair (`NextDaily`), which places the Client before the next start and restores `--:--`.
-- `R188607ScheduleInfoActor` runs once per second and waits until strictly after the 04:59:00 boundary. It then refreshes logged-in R188607 clients once per local date using the same sender; the actor no longer sends a second 04:59–05:00 range.
-- The raw381 serializer layout remains unchanged: three leading Int32 values, then Int64 start/end and parser-aligned empty ancillary fields. The legacy one-argument constructor is unchanged.
-- Acceptance test updated for the strict boundary and absence of a Closing interval.
-- Detailed reports: `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md` and `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
+- LoginTrafficManager.SendR188607ScheduleInfo now derives the current hour start from scheduleNow.Date.AddHours(scheduleNow.Hour), ending 59 minutes later.
+- If scheduleNow > scheduleEnd, it advances both bounds one hour and logs NextHour; this keeps the display blank during the closed remainder before the next hour.
+- R188607ScheduleInfoActor checks every hour's minute 59, waits until strictly after the inclusive endpoint, and refreshes logged-in R188607 clients once per hour using the next-hour bounds.
+- Raw381 serializer layout, legacy constructor and raw381/logical546 mapping are unchanged.
+- Updated acceptance: tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js, including hourly and midnight rollover cases.
+- Detailed reports: reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md (historical filename retained, contents corrected) and reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md.
 
 ### Do not mix protocol paths
 - raw1463 → logical1811 / raw350 OfficialCompetitionOpenTime is a legacy channel-info path, not established as the ScheduleInfo source.
 - raw2117 Season Channel Schedule is a separate Start/End/RoomKinds/ID list.
 - raw317 SmartChannel Schedule is separate.
-- No DB activation row, schedule setting, event resource or other packet serializer was modified.
+- No DB activation row, event setting, resource schedule value or other packet serializer was modified.
 
 ### Next immediate validation
-1. GitHub readback and V8 in-memory execution of the committed acceptance script are complete (38/38 assertions pass); retain the distinction from native Node/CI execution.
+1. Run current branch Acceptance JS and verify the updated expected checks.
 2. Run AgentServer Release build.
-3. Verify raw381 and UI at 03:59:59.999, 04:00:00.000, 04:58:59.999, 04:59:00.000, 04:59:00.001, 04:59:59.999 and 05:00:00.000. Confirm an already logged-in Client receives one post-boundary refresh and a Client logging in during the closed period receives tomorrow's bounds.
-4. Do not mark build/client verified until the actual outputs are observed.
-
+3. Verify raw381 and visible UI at an ordinary active hour, exact :59:00.000, immediately after :59:00.000, next hour :00, and 23:59→00:00 rollover.
+4. Confirm an already-connected Client receives one refresh per hour and a Client logging in during the closed remainder receives next-hour bounds.
+5. Do not mark build/client verified until actual outputs are observed.
 ---
 
 ## LATEST AUTHORITATIVE G01 UPDATE — 2026-12-31 (PlayerCount controlled test prepared)
