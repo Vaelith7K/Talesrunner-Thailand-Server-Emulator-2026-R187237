@@ -1,13 +1,17 @@
-# CURRENT G01 FRONTIER — 2026-12-31 (Post-ID-first retest: raw2117 payload bytes now traced)
+# CURRENT G01 FRONTIER — 2026-12-31 (TypeID47 useCompetitionEvent raw193 gate)
 
-- User retested after the ID-first Schedule serializer correction: the ten Atelier stage buttons still do not appear.
-- Important boundary: the earlier 12:27 payloadBytes=93 trace cannot discriminate field order because moving the Int32 row ID does not change total payload size. It also predates the current payload-hex instrumentation.
-- Commit 0617cef6407481059cbec3ab723bf89e71f07059 adds R188607-only `logicalPayloadHex` to the Schedule TX-submitted trace. It is the original logical payload before TX opcode rewrite/encryption; expected prefix for one row id1 is `4D-08-01-00-00-00-01-00-00-00-13-00` (logical2125, count1, id1, Start length19).
-- Commit 774732ec34b07be5b6f1840b32e2443d225aaa57 adds acceptance for this trace. V8 harness executed exact GitHub-readback test/source inputs: PASS 23/23. Not native Node, C# build, GitHub Actions or live test.
-- Detailed result: `reports/R188607/G01_Atelier_Post_IDFirst_Hidden_Stage_Payload_Trace_2026-12-31.md`.
-- Next: rebuild/restart AgentServer from the updated branch and preserve the complete new `R188607 SeasonChannelSchedule TX submitted ... logicalPayloadHex=...` line. Decode actual first fields and string lengths.
-- If the prefix/order is correct and stages remain hidden, do not modify RoomKinds, PartyType, row id, dates or DB. Continue at Client parser/list `+0x30` attachment writer and receiver virtual `+0xC0`; exact-address continuation requires the R188607 EXE or complete IDA/Ghidra export in the active workspace.
-- G01 only.
+- User confirms the ten Atelier stages remain hidden after the ID-first Schedule serializer change.
+- New decisive Client gate: TypeID47 predicate `0x141058C50) finds `useCompetitionEvent` in CNetClientManager+0x93C8, calls CRT `atoi`, and requires 34 at `0x141059287`. If false, descriptor loader `0x1410620D0` skips TypeID47 before factory `0x141059330`.
+- Server source has an R188607 memory-only Client-visible fallback `useCompetitionEvent=34`, but only when no explicit DB row exists. Any explicit row suppresses fallback. Existing `fdOnlyServerSetting=1` means raw193 omits the key; Client-visible wrong value also fails the gate. A Client-visible value parsing to 34 should pass this gate.
+- The previous `activeEventType=34` Server log does NOT prove Client visibility; it is read from the same in-memory setting list and may come from the memory-only fallback or an explicit row.
+- Existing login diagnostic `TraceR188607Type47ServerSetting` logs effective state/source/value/fdOnlyServerSetting/client setting count/logical1200→raw193/packet bytes before cached packet send. No supplied user log contains this marker yet.
+- Added read-only SQL `database/diagnostics/G01_Type47_useCompetitionEvent_ClientVisibility_ReadOnly.sql`.
+- Added `tools/tests/r188607_type47_use_competition_event_setting_acceptance.js` and workflow step. V8 harness against GitHub-readback sources: PASS 19/19. Not native Node/Actions/C# build/live test.
+- Detailed report: `reports/R188607/G01_TypeID47_useCompetitionEvent_raw193_gate_2026-12-31.md`.
+- **Next:** collect one current login line `TraceR188607Type47ServerSetting ...`. If ServerOnly/wrong value, review the SQL result; do not mutate yet. If ClientVisible and value=34, verify raw193 reaches Client and +0x93D0 map-complete is set before the selector descriptor loader; then investigate selector-root resource/descriptor gates.
+- The raw2117 `logicalPayloadHex` trace remains committed as secondary evidence. The raw2117 +0x30/C0 callback is separate schedule/reward-status flow, not proven to create Join_1..Join_10.
+- Stage controls `Join_1`...`Join_10` in `2025_atelier_selectmodedlg.gui` use QuickJoin raw207. Keep that UI route distinct from PartyJoin raw220 and raw2117 Schedule.
+- Do not change RoomKinds, PartyType, Schedule row ID, DB or Client resources by guess. G01 only.
 
 # AI Continuity — R188607
 
