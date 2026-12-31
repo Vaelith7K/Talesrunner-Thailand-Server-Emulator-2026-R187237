@@ -1,3 +1,14 @@
+# CURRENT G01 FRONTIER — 2026-12-31 (Post-ID-first retest: raw2117 payload bytes now traced)
+
+- User retested after the ID-first Schedule serializer correction: the ten Atelier stage buttons still do not appear.
+- Important boundary: the earlier 12:27 payloadBytes=93 trace cannot discriminate field order because moving the Int32 row ID does not change total payload size. It also predates the current payload-hex instrumentation.
+- Commit 0617cef6407481059cbec3ab723bf89e71f07059 adds R188607-only `logicalPayloadHex` to the Schedule TX-submitted trace. It is the original logical payload before TX opcode rewrite/encryption; expected prefix for one row id1 is `4D-08-01-00-00-00-01-00-00-00-13-00` (logical2125, count1, id1, Start length19).
+- Commit 774732ec34b07be5b6f1840b32e2443d225aaa57 adds acceptance for this trace. V8 harness executed exact GitHub-readback test/source inputs: PASS 23/23. Not native Node, C# build, GitHub Actions or live test.
+- Detailed result: `reports/R188607/G01_Atelier_Post_IDFirst_Hidden_Stage_Payload_Trace_2026-12-31.md`.
+- Next: rebuild/restart AgentServer from the updated branch and preserve the complete new `R188607 SeasonChannelSchedule TX submitted ... logicalPayloadHex=...` line. Decode actual first fields and string lengths.
+- If the prefix/order is correct and stages remain hidden, do not modify RoomKinds, PartyType, row id, dates or DB. Continue at Client parser/list `+0x30` attachment writer and receiver virtual `+0xC0`; exact-address continuation requires the R188607 EXE or complete IDA/Ghidra export in the active workspace.
+- G01 only.
+
 # AI Continuity — R188607
 
 ## CURRENT G01 FRONTIER — 2026-12-31 (Raw2117 ID-first correction; listener attachment unresolved)
