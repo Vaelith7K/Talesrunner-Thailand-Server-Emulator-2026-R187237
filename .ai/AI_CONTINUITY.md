@@ -20,7 +20,7 @@ G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` dis
 - Changed files: `AgentServer/AgentServer.Holders/LoginTrafficManager.cs`, `AgentServer/AgentServer.Holders/LoginTrafficActor.cs`, `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js`.
 - Updated parameter/protocol reports: `G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md` and `G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`.
 - raw1463/raw350, raw2117 Season Channel Schedule, raw317 SmartChannel Schedule and DB event activation remain separate; untouched.
-- Verification pending: Node test execution, AgentServer Release build, service restart, raw381 capture, deployed timezone check and live Client boundary matrix. No DB/settings/resources changed.
+- The committed JS acceptance script was executed with exact GitHub readback sources in a V8 in-memory virtual-filesystem harness: 38/38 assertions passed. Native Node-process execution, AgentServer Release build, service restart, raw381 capture, deployed timezone check and live Client boundary matrix remain pending. No DB/settings/resources changed.
 - Next: finish GitHub readback and current task reports, then obtain Release build and controlled live checks at 03:59:59.999, 04:00, 04:58:59.999, 04:59:00.000, 04:59:00.001, 04:59:59.999 and 05:00. Keep G01 only.
 
 
