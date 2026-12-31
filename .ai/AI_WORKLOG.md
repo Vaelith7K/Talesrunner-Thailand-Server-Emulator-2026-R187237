@@ -7120,3 +7120,18 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 - Detailed report §19–20: `reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`.
 - Next operator evidence is the read-only Navicat query result for `ClientScheduleOpen_Test`; no current DB value has been observed. Restart AgentServer after any intentional row/visibility edit so the local cached raw193 packet is rebuilt. Do not set a nonzero value until side effects across all five Client consumers are tested.
 
+
+
+### Historical SQL Library audit — no current ClientScheduleOpen_Test row evidence — 2026-12-31
+
+- Inspected Library files `ผลsql.txt` (1,190,644 bytes / 34,391 lines), `ข้อความที่วาง (2).txt` (117,504 bytes / 3,377 lines), and `ข้อความที่วาง (1)(8).txt` (15,384 bytes / 426 lines).
+- These are stored-procedure/source dumps containing procedure references to `tblServerSettingInfo`; exact search for `ClientScheduleOpen_Test` returned 0 matches in all three. They are not settings-table SELECT result snapshots.
+- Also inspected `ข้อความที่วาง (1)(4).txt` (findstr source-path output) and `ข้อความที่วาง (1)(20261230-172344).txt` (competition-event procedures); neither is a settings-row result.
+- No uploaded historical artifact establishes the current MariaDB row's existence, `fdValue`, or `fdOnlyServerSetting`. Do not infer from stored-procedure code.
+- Detail added to §21 of `reports/R188607/G01_Atelier_CollectionResource_ScheduleParameters_2026-12-31.md`.
+- The one authoritative next check remains the read-only Navicat query from §20:
+```sql
+SELECT fdKey, fdValue, fdOnlyServerSetting, fdDesc
+FROM tblserversettinginfo
+WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
+```
