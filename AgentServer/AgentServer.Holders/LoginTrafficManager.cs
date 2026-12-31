@@ -50,8 +50,8 @@ namespace AgentServer.Holders
 
 			// ScheduleInfo updates must not depend on the optional login-queue feature.
 			IActorRef scheduleInfoActor = ServerStatus.MainActorSystem.ActorOf(
-				Props.Create(() => new R188607ScheduleInfoActor()), "R188607ScheduleInfo");
-			ServerStatus.QuartzActor.Tell(new CreateJob(scheduleInfoActor, "R188607ScheduleInfoDailyClose", TriggerBuilder.Create().WithSimpleSchedule(delegate(SimpleScheduleBuilder x)
+				Props.Create(() => new R188607ScheduleInfoActor()), "R188607ScheduleInfoClosedRefresh");
+			ServerStatus.QuartzActor.Tell(new CreateJob(scheduleInfoActor, "R188607ScheduleInfoClosedWindowRefresh", TriggerBuilder.Create().WithSimpleSchedule(delegate(SimpleScheduleBuilder x)
 			{
 				x.WithIntervalInSeconds(1).RepeatForever();
 			}).Build()));
@@ -241,9 +241,9 @@ namespace AgentServer.Holders
 		}
 
 		/// <summary>
-		/// Sends the time window consumed by the R188607 Atelier ScheduleInfo renderer.
-		/// The normal daily window is 04:00-04:59:59.999. During 04:59 the
-		/// Client displays the separate closing window 04:59-05:00.
+		/// Sends the daily bounds consumed by the R188607 Atelier ScheduleInfo renderer.
+		/// The Client treats the end timestamp as inclusive: 04:00 through 04:59:00
+		/// displays 04:00 ~ 04:59; after that, next-day bounds restore --:--.
 		/// </summary>
 		public static void SendR188607ScheduleInfo(ClientConnection Client, byte last)
 		{
@@ -254,25 +254,18 @@ namespace AgentServer.Holders
 			}
 
 			DateTime scheduleNow = GameDate.NowGregorian();
-			DateTime scheduleStart;
-			DateTime scheduleEnd;
-			string segment;
-			if (scheduleNow.Hour == 4 && scheduleNow.Minute == 59)
+			DateTime scheduleStart = scheduleNow.Date.AddHours(4);
+			DateTime scheduleEnd = scheduleStart.AddMinutes(59);
+			string segment = "Daily";
+
+			// The Client's ScheduleInfo end comparison is inclusive. At exactly
+			// 04:59:00 it still formats 04:00 ~ 04:59; immediately afterwards,
+			// move the bounds to tomorrow so the closed period displays --:--.
+			if (scheduleNow > scheduleEnd)
 			{
-				scheduleStart = scheduleNow.Date.AddHours(4).AddMinutes(59);
-				scheduleEnd = scheduleNow.Date.AddHours(5);
-				segment = "Closing";
-			}
-			else
-			{
-				scheduleStart = scheduleNow.Date.AddHours(4);
-				scheduleEnd = scheduleStart.AddMinutes(59).AddSeconds(59).AddMilliseconds(999);
-				if (scheduleNow >= scheduleEnd)
-				{
-					scheduleStart = scheduleStart.AddDays(1);
-					scheduleEnd = scheduleEnd.AddDays(1);
-				}
-				segment = "Daily";
+				scheduleStart = scheduleStart.AddDays(1);
+				scheduleEnd = scheduleEnd.AddDays(1);
+				segment = "NextDaily";
 			}
 
 			Client.SendAsync(new CompetitionEvent_NextGameInfo(last, scheduleStart, scheduleEnd));
