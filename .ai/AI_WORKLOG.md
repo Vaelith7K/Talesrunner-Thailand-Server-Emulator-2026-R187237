@@ -7399,3 +7399,30 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - Created report reports/R188607/G01_Atelier_QuickJoin_and_RoomKind_Server_Blocker_2026-12-31.md, commit 6f9a896d0a66e02ff0bd50f7e49cdd08bedadfa6.
 - No C# source, DB row, Client resource or binary changed. No build, Actions or live raw207 click trace observed.
 - Next: capture one visible Join click and correlate raw207 with either Invalid RoomKind ID or RoomServer forwarding. Do not clone 381–386 metadata or PlayerCount caps without a reversible controlled test.
+
+
+## 2026-12-31 — Live R188607 Atelier raw2117 ID-first payload confirmed
+
+### User runtime evidence
+- Rebuilt AgentServer log at 16:25:54, connection `a354054c-000001`, shows `R188607 SeasonChannelSchedule TX submitted`, logical=2125, raw=2117, map=true, payloadBytes=93, frameBytes=103 and the new `logicalPayloadHex`.
+- Hex decodes exactly as: logical opcode 2125 (`4D-08`); Int32 rowCount=1; Int32 rowId=1; UInt16 Start length=19 + `2026-01-01 00:00:00`; UInt16 End length=19 + `2099-12-31 23:59:59`; UInt16 RoomKinds length=39 + `392,393,394,395,396,397,398,399,400,402`.
+- This is the Client-proven ID-first order. The 93-byte payload length matches the decoded fields. The concern that the Server serialized strings before the row ID is closed; do not rework this serializer without new contrary evidence.
+- Same session also received raw957/logical65 PartyUserInfo; queued the Type47 gate writer with status=0, partyType=148, subPartyType=0; then raw1280/logical598 PartyInfo and raw1682/logical301 TodayGame.
+- No RX raw207 appears in the supplied excerpt. QuickJoin has not been demonstrated by this capture.
+
+### Interpretation / boundary
+- Confirmed: runtime AgentServer logical payload construction/submission, correct ID-first fields, TX broad mapping enabled for raw2117, EventType34 schedule row and all ten Atelier RoomKinds.
+- Not independently confirmed: Client raw2117 receive/parse, visible rendering, Join control click binding, or raw207 room entry.
+- The known no-RoomKindInfo / no-enabled-PlayerCount rows remain conditional blockers after raw207, not a reason to seed guessed rows now.
+- No C# source, DB rows, Client binary/resources, schedule data or room metadata changed during this test.
+
+### Repository updates
+- Runtime evidence appended to `reports/R188607/G01_Atelier_QuickJoin_and_RoomKind_Server_Blocker_2026-12-31.md`.
+- Current frontier appended to `.ai/AI_CONTINUITY.md`.
+- Report commit: `6851c2831d3c6f0ec0ae6a447f4a7f6f37f86f05`.
+- Continuity commit: `d68d142373a73df5b4728a04268f4c206a2aaa52`.
+
+### Next
+- Keep raw2117 ID-first serializer fixed.
+- Resolve why the R188607 Atelier SelectMode stage controls are not producing a raw207 request. Do not spend more time on empty-room creation until a raw207 packet with RoomKind/MapNum is actually captured.
+- Once raw207 exists, correlate exact request fields with `Invalid RoomKind ID` / room creation / RoomServer result.
