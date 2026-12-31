@@ -1,3 +1,20 @@
+## CURRENT NEXT G01 ACTION — 2026-12-31 raw2117 ID-first correction and listener attachment boundary
+
+Exact R188607 Client parser 0x1407B3180 reads each Schedule row as Int32 rowId first, then Start, End and RoomKinds strings. The Server serializer is committed to this ID-first layout for all profiles; R188607/EventType34 still gates only the ten Atelier RoomKind append and diagnostics. Do not touch RoomKinds or row ID.
+
+The parser callback chain is confirmed: parser → CNetClientManager+0x6618 slot +0x2F18 → wrapper 0x141636910 → CTRLobbyUI+0x2D00 parser/list object → attached listener +0x30 → listener virtual +0xC0.
+
+A bounded scan of 212 CTRLobbyUI root-getter callsites found no confirmed non-null +0x30 attachment writer. Constructor 0x141058AB0 writes +0x30=null at 0x141058B64; cleanup 0x14123BC10 clears it at 0x14123BCFF. Similar store 0x1415DEDF3 belongs to different CTRLobbyUI+0x2D38 object and is a false positive. This does not prove the pointer is always null; indirect/alias/helper registration remains open.
+
+**Next actions:**
+1. Build AgentServer Release and restart.
+2. Re-enter EventChannel with corrected ID-first Schedule ACK and verify whether the ten Atelier stages appear.
+3. If still absent, trace the exact +0x30 listener registration/writer and concrete listener vtable +0xC0 implementation, then follow its state update to selector/TypeID47 UI.
+4. Do not guess an attachment, alter PartyType/RoomKinds/row id, or change DB.
+
+Detailed reports: G01 SeasonChannelSchedule §§14–15 and EventChannelListInfo §13.
+---
+
 ## CURRENT NEXT G01 ACTION — 2026-12-31 raw2117 ID-first correction
 
 The exact R188607 Client parser at 0x1407B3180 (binary SHA256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4) reads each Schedule row as:
