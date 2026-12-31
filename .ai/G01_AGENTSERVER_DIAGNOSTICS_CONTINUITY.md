@@ -121,3 +121,22 @@ Next source-only diagnostics update: raise ring limit to 64; write bounded Event
 Fetched the latest branch files back from GitHub and ran 23 targeted source assertions: all 23 passed. Checks cover the 64-entry per-connection history, durable payload trace for PARTY_USER_INFO / PARTY_INFO / TODAY_GAME ACKs, all four captured-`_self` TCP sender paths, seven EventChannelRenewal request/expected-ACK pairs, 256-byte capped durable request evidence with no speculative ACK, R188607-only GameOptionSet ACK52/raw738 behavior, and presence of both scripts in the manual workflow.
 
 Boundary: this is source read-back validation, not execution of repository Node tests, a Windows C# Release build, a GitHub Actions run, or post-patch Client runtime verification. Next: build/deploy AgentServer from this branch; capture while opening Event Channel / 2025 Atelier, then Exit Game. Inspect `EVENT_CHANNEL_RENEWAL_CAPTURED`, `EVENT_CHANNEL_ACK_TX_SUBMITTED`, and the 64-packet close snapshot. Do not change DB or rebuild Client.
+
+
+## Live capture — 2027-01-01 01:29–01:30
+
+Uploaded `diagnostics-20270101.log`; connection `4495418a-000001`, session `1714094386`, userNum 1.
+
+- Profile R188607 started; TypeID47 `useCompetitionEvent=34` remained ClientVisible from DatabaseRow; ServerSetting logical1200/raw193 submitted.
+- This deployed build contains the 64-entry ring: close snapshot has exactly 64 packet events (33 RX, 31 TX), from 01:30:41.801 through 01:30:59.040.
+- Competition Event requests in the retained page-opening sequence: PartyUserInfo raw957/logical65 → ACK raw327/logical358; PartyInfo raw1280/logical598 → ACK raw1409/logical60; TodayGame raw1682/logical301 → ACK raw1453/logical1088. PlayerCount raw694/logical1624 and Season Channel Schedule raw2117/logical2125 ACKs were submitted in the same burst.
+- Payload parsing: PartyUserInfo ACK reports PartyType148/SubParty0, one eventType34 row, zero points/reward levels. PartyInfo ACK reports one PartyType148 row, Int64 point0, userDiffPercent100. TodayGame timestamps cover 2027-01-01 00:00 to 2027-01-02 00:00 Asia/Bangkok.
+- Season Channel Schedule body contains 2026-01-01 through 2099-12-31 and all ten Atelier RoomKinds392–400/402. PlayerCount cacheCount=45; each of the ten Atelier kinds is Min1/Max8.
+- No `EVENT_CHANNEL_RENEWAL_CAPTURED` log entry exists and none of raw726,799,1070,1227,1579,1797,1811 appear in the retained RX tail. The durable capture is active in this deployed build, so those seven requests did not reach its handler during this connection. Do not fabricate their ACKs.
+- Nine raw1647/logical1083 Collection Mission requests are received with nine raw127/logical365 ACK submissions within about 43ms. These are a separate Collection Mission handler that reads a four-byte type; the current packet metadata ring does not preserve the type argument.
+- At 01:30:59.030 GameOptionSet raw1423/logical429 is followed by corrected ACK raw738/logical52 at .038 and UDP Statistics Notify at .040, then PeerClosed at .052. Keep this exit-time sequence separate from the earlier Event-page request chain.
+- There is still no UI outcome in the log. ACK submission is not proof of Client parse/render.
+
+Detailed capture and serializer parsing: `reports/R188607/G01_AgentServer_Diagnostics_Resilience_2026-12-31.md`.
+
+Next discriminator: obtain the visible Event-page result for this same run. If still blank, focus next on Client handling/rendering or missing data associated with the three observed ACK bodies, not on EventChannelRenewal requests that never occurred in this session. If a specific Event Channel button/tab is clicked and still no response, the new durable EventChannelRenewal capture will record its raw request and bounded body.
