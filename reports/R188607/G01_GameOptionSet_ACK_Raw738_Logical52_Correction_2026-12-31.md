@@ -15,9 +15,9 @@ Relevant connection: 51bd688b-000001, userNum 1, session 437191136, Profile R188
 - 22:17:11.700 — RX raw 1423 → logical 429, payloadBytes 678, frameBytes 687.
 - 22:17:11.710 — TX submitted raw 1549 / logical 803, payloadBytes 2, frameBytes 12.
 - 22:17:11.712 — RX raw 2301 → logical 2306, payloadBytes 51.
-- 22:17:11.715 — TCP_CONNECTION_CLOSED with Akka.IO.Tcp+PeerClosed, userNum=1, login=True, inGame=False, room=0.
+- 22:17:11.715 — TCP_CONNECTION_CLOSED with Akka.IO.Tcp+PeerClosed, userNum=1, login=True, inGame=False, room=0. User clarification (2026-12-31): this Connect was manually closed by the user; this line is not a server/client failure symptom.
 
-The uploaded capture's last connection-close line includes the timestamped 24-packet history. It shows the GameOptionSet request immediately followed by the two-byte/12-byte-frame TX submission using 1549/803, and then the Client's UDP statistics notification and peer close.
+The uploaded capture's last connection-close line includes the timestamped 24-packet history. It shows the GameOptionSet request immediately followed by the two-byte/12-byte-frame TX submission using 1549/803, and then the Client's UDP statistics notification. The subsequent PeerClosed is explained by the user's clarification that they manually closed Connect; do not treat it as a failure or as evidence that the ACK caused a disconnect.
 
 ## Source crosswalk
 
@@ -75,7 +75,7 @@ The test was executed in a V8 harness with mocked, read-only file reads backed b
 ## Proof boundary
 
 - The raw/logical mismatch and faulty source callsite are directly established by the uploaded runtime trace, the R188607 native opcode manifest, the server enum, and the handler source.
-- The timing strongly associates the incorrect ACK with the immediate Client close; the old capture alone does not prove the exact native Client failure mechanism.
+- The incorrect ACK is proven independently by the raw/logical opcode tables and the handler callsite. The user manually closed Connect, so the PeerClosed event is not evidence of a failure and no causal link between the ACK and connection closure can be inferred. The capture does not establish whether this mismatch caused the blank Event UI.
 - The corrected branch source and 13-check source acceptance are in GitHub.
 - No Windows Release build, deployment, or post-fix Client runtime test has yet been performed.
 - No database or Client binary changes were made.
@@ -86,4 +86,4 @@ Build/deploy AgentServer from the latest branch HEAD and reproduce the same larg
 
 TX_SUBMITTED ... logical=52 raw=738 map=True payloadBytes=2 frameBytes=12
 
-Then observe whether the Client stays connected and whether subsequent Event Channel traffic continues. If it still closes, use the timestamped recentPackets=[...] history to identify the next final RX/TX pair. No DB change or Client rebuild is required for this test.
+While the session is active, verify whether the GameOptionSet response is processed and whether subsequent Event Channel / 2025 Atelier UI behavior changes. A later PeerClosed is neutral when it follows the user's intentional manual close. If the expected ACK is not submitted or the UI remains blank, use the timestamped recentPackets=[...] history to identify the next relevant RX/TX pair. No DB change or Client rebuild is required for this test.
