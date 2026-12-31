@@ -7307,3 +7307,20 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - Client then issues raw1280/logical598 PartyInfo request and raw1682/logical301 TodayGame request. Source dispatch maps raw1280 to Handle_GetPartyPointInfo → usp_competitionEvent_partyInfo → PartyInfo ACK serializer; raw1682 to Handle_TodayGameInfo → static TodayGame ACK serializer. Their ACK queue/Client acceptance is not established by this capture and their dependency on stage visibility is unknown.
 - Updated §13 in reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md; refreshed AI_CONTINUITY / NEXT_TASKS.
 - Next: user-visible check whether the stage buttons appeared. If absent, trace Client raw2117 receive/parser/consumer and correlate row id1 + RoomKinds to controls; keep separate from existing EventChannelListInfo/TypeID47 GUI resource research. Do not alter RoomKinds, PartyType or row ID. No Server/DB/client source changed; no Release build/native acceptance test claimed.
+
+
+## 2026-12-31 — G01 raw2117 parser byte-order correction and callback bridge
+
+- Re-materialized the Library Client binary trgame_unpacked(1).exe, size 50,590,720 bytes, SHA256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; exact target R188607 binary.
+- Direct disassembly of parser 0x1407B3180 shows packet count Int32, then for each row an Int32 read at 0x1407B3258–0x1407B3265 BEFORE three string helper calls at 0x1407B326A, 0x1407B3276, 0x1407B3282. The ID is buffered locally and only later stored at in-memory record +0x60; strings occupy +0/+0x20/+0x40; stride0x68. Prior interpretation mistakenly inferred wire order from memory field placement and is withdrawn.
+- Verified helper 0x1402DF230: takes packet reader in RCX, output in RDX and byte length in R8; bounds-checks, copies bytes and advances the reader cursor. This confirms the pre-string 4-byte field is a real wire Int32.
+- Authoritative wire order: count Int32; each row = rowId Int32, Start UInt16-length string, End UInt16-length string, RoomKinds UInt16-length string.
+- Live 12:27:35 TX payloadBytes=93 agrees with the expected byte size for opcode2 + count4 + rowId4 + strings21+21+41 =93.
+- Corrected AgentServer/AgentServer.Packet.Send/SEASON_CHANNEL_SCHEDULE_ACK.cs to write ID first then the three strings for every profile; the existing profile bool still gates only R188607/EventType34 Atelier RoomKinds extension and associated logs. Existing allowlist/override unchanged.
+- Updated tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js to enforce the client-proven ID-first shared row order.
+- GitHub commits: serializer f68f978fae102e145ebcc6a7979c3c0013c212c3; acceptance 59fc1b12bde04ae3236dda5b17aedee68cb7ede3.
+- Readback source assertions passed 9/9 for row order, shared layout, R188607/EventType34-only append, RoomKind list, override precedence, PartyInfo→PlayerCount→Schedule ordering, and post-Tcp.Write trace. Test file not executed as Node process; no Release build, Actions run or live Client test yet.
+- Traced Client callback after row parsing: 0x1407B3180 calls CNetClientManager+0x6618 slot +0x2F18 (0x1407B3315). Registered wrapper 0x141636910 gets CTRLobbyUI via 0x14123C030, loads parser/list object at CTRLobbyUI+0x2D00 / global 0x142B40AD0, reads attached listener pointer +0x30, then calls listener vtable slot +0xC0 with the schedule row vector and byte argument when non-null.
+- CTRLobbyUI initializer constructs parser/list object via 0x141058AB0 at 0x14123BB47; constructor initializes listener field +0x30 to null. Writer that attaches the listener and target body at +0xC0 remain open; do not claim visible controls are now proven.
+- Detailed reports: G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md §14; R188607_EventChannelListInfo_Native_Parser_Trace.md §12.
+- Next: Release build, live test; if stages remain absent, continue from +0x30 listener attachment and +0xC0 consumer. No RoomKinds/PartyType/rowId or DB changes.
