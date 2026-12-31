@@ -1,15 +1,17 @@
 # AI Continuity — R188607
 
 
-## CURRENT G01 FRONTIER — 2026-12-31 (Atelier stages still hidden; raw2117 RoomKind allowlist)
+## CURRENT G01 FRONTIER — 2026-12-31 (Atelier stage still absent; raw2117 order/TX proof)
 
-- User confirmed the recurring hourly raw381 ScheduleInfo now displays correctly. Do not revisit raw381 unless new contrary evidence appears.
-- Remaining symptom: Atelier stage/map buttons are still not displayed. Strong next candidate is raw2117 SEASON_CHANNEL_SCHEDULE_ACK: its R188607 Client parser reads Start, End, RoomKinds, then row ID. The Server's RoomKinds string was an older allowlist that omitted Atelier RoomKinds 392–400/402.
-- Committed R188607-only fix in AgentServer/AgentServer.Packet.Send/SEASON_CHANNEL_SCHEDULE_ACK.cs: when useR188607WireLayout && activeEventType==34, append exact Client-resource IDs 392,393,394,395,396,397,398,399,400,402 to the ServerSetting-backed default list, preserve existing order and deduplicate. Legacy profiles and other event types unchanged.
-- An explicit Logs/Agent/season_schedule.txt override retains precedence and is not modified. New log lines show source and exact outgoing row RoomKinds plus containsAtelierRoomKinds; if source is the override, inspect it rather than delete/rewrite blindly.
-- Added assertions in tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js and added it to the manual GitHub workflow. No workflow run or AgentServer Release build has occurred yet.
-- Separate playability blocker remains: previous Navicat snapshot has no essenroomkindid 392–400/402, no PlayerCount rows 392–400/402, and no tblMapInfo entries for Atelier maps. The allowlist can make stages visible but cannot make rooms create/play; never guess GameMode/Channel/PlayMode/Min/Max or MapInfo rules.
-- Next: rebuild AgentServer Release, restart, open Event Channel; confirm raw2117 is sent and logs show source=ServerSetting/autoAddedAtelierKinds=true/containsAtelierRoomKinds=True. Verify stage buttons. If source is season_schedule.txt, inspect the deployed override first. Keep G01 only.
+- User confirms hourly raw381 ScheduleInfo display is correct. Current remaining symptom: Atelier stage/map buttons still do not display.
+- User's 12:09:29 runtime log proves active raw2117 row is already complete: profileLayout=R188607, activeEventType=34, source=ServerSetting, entries=1, id=1, RoomKinds=392,393,394,395,396,397,398,399,400,402, containsAtelierRoomKinds=true. autoAddedAtelierKinds=false means active ServerSetting already had the IDs; do not keep treating allowlist omission as the current cause.
+- The log is emitted from SEASON_CHANNEL_SCHEDULE_ACK construction inside Handle_PartyUserInfo. User's shown excerpt has RX raw957 PartyUserInfo request and no incoming raw2116; current Server proactively sends raw2117 from that path.
+- Found R188607 ACK queue order inconsistency: Handle_PartyUserInfo previously sent PlayerCount, then SeasonChannelSchedule, then PartyUserInfo. PartyJoin success/already-member paths send PartyUserInfo first. Fixed R188607 path to send PartyUserInfo, then PlayerCount, then SeasonChannelSchedule. PartyType0 still gets only PartyUserInfo and never JoinOK. Legacy branch unchanged.
+- Added targeted ClientConnection.SendAsync trace after Tcp.Write submission for logical eServer_SEASON_CHANNEL_SCHEDULE_ACK, expected mapping logical2125→raw2117. The line is `R188607 SeasonChannelSchedule TX submitted ...`; it proves queue submission after rebuild, not remote receive or Client parse.
+- Updated tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js for PartyInfo→PlayerCount→Schedule ordering and targeted TX trace; manual workflow already includes the test.
+- Commit sequence: handler order 163c2850c10193256c698dd1f550f25d77a82fab; TX submission log 962f62761541ff3927c86aedca8e92066c0fd548; acceptance update 941863c7e20ef9beae375985318b3dc6b6c47a14. Detailed report §11 records the evidence.
+- User's logout log also revealed a separate `usp_HuMongPickBoard_GiveItem` argument mismatch (expects4, received1) after LOG_OUT_REQ; not a stage visibility cause and outside this active task.
+- Next: finish GitHub readback/source assertions, then rebuild AgentServer Release and test Event Channel. Confirm new logical2125/raw2117 TX submission line and whether UI stages appear. If not, stop altering allowlist and prove raw2117 receive/callback/UI consumer and schedule ID semantics. Do not guess ID. Keep G01 only.
 
 
 > Compact resume pointer. Read this file first; load only the active workstream's report. GitHub is the project memory/archive.
