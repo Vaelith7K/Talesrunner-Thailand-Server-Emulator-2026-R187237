@@ -51,3 +51,41 @@ Next test: build AgentServer from the latest branch HEAD, deploy/restart it, ent
 
 ### What the older capture establishes about repeated ACKs
 The Library capture `diagnostics-20261231(1).log` contains five `logical=2125 raw=2117` schedule ACK submissions and five `logical=1624 raw=694` PlayerCount ACK submissions in each of the two sessions. It contains only one `PLAYERCOUNT_REQUEST_HANDLED` record per session, at 20:49:20.105 and 20:55:23.109 respectively. Source review of `CompetitionEventHandle.cs` confirms these ACK types can be sent from several independent paths: the two mutually exclusive PartyJoin branches, the R188607 PartyUserInfo branch (plus a separate legacy branch), the already-joined login path, and the dedicated PlayerCount/Schedule request handlers. Thus ACK counts alone do not prove a retry loop or one malformed response; the new timestamped RX history is needed to attribute each response to its triggering request.
+
+## Confirmed R188607 GameOptionSet ACK opcode mismatch and correction — 2026-12-31
+
+New runtime source: user-uploaded `diagnostics-20261231(2).log`, latest connection `51bd688b-000001`, session `437191136`.
+
+### Runtime sequence
+- 22:17:11.700 RX raw 1423 -> logical 429, payloadBytes=678, frameBytes=687.
+- 22:17:11.710 TX submitted raw 1549 / logical 803, payloadBytes=2, frameBytes=12.
+- 22:17:11.712 RX raw 2301 -> logical 2306, payloadBytes=51.
+- 22:17:11.715 TCP_CONNECTION_CLOSED with `Akka.IO.Tcp+PeerClosed`.
+
+### Exact source mismatch
+- R188607 opcode table: raw 1423 / logical 429 = `eServer_GAME_OPTION_SET_REQ`.
+- R188607 opcode table: raw 738 / logical 52 = `eServer_GAME_OPTION_SET_ACK`.
+- R188607 opcode table: raw 1549 / logical 803 = `eServer_WEDDING_DIVORCE_REQ`.
+- `Opcodes.cs`: logical 52 is `eServer_GAME_OPTION_SET_ACK`; logical 803 is `eServer_WEDDING_DIVORCE_REQ`.
+- `LobbyHandle.Handle_SetGameOption()` large-payload branch previously emitted `new PackedEmptyAck(803, last, 0, writeLast:false)`, based on the old R187237 wire contract.
+- `ClientConnection.SendAsync(NetPacket)` applies `Profile.Tx.Resolve(logicalOpcode,...)`, so logical 803 became raw 1549 exactly as the capture records.
+
+This is a proven protocol mismatch in the response to the actual GameOptionSet request. It is the strongest concrete lead for the immediately following Client peer close; the old log does not prove the exact native Client failure reason.
+
+### Source correction
+Commit `93d1d12e638f2d8869faf0093041301aeef53751`:
+- R188607 uses `(ushort)Opcodes.eServer_GAME_OPTION_SET_ACK` (logical 52 -> raw 738).
+- Other profiles retain legacy 803.
+- Existing PackedEmptyAck payload shape is unchanged.
+- No DB or Client binary change.
+
+Acceptance:
+- Test file `tools/tests/r188607_game_option_set_ack_contract.js`.
+- Test commit `b6f45a164acc2c89d5fdf18745e1ccb4c276eec7`.
+- Manual workflow integration commit `614923bc0ff2f675ba2737145d1f12eb0cd61d59`.
+- V8 harness using mocked, read-only GitHub source reads: 13/13 checks passed. This is source-level acceptance only, not a C# build or runtime test.
+
+Detailed report: `reports/R188607/G01_GameOptionSet_ACK_Raw738_Logical52_Correction_2026-12-31.md`.
+
+### Next action
+Build/deploy AgentServer from the latest branch HEAD and reproduce the large GameOptionSet request. The new diagnostics should show `TX_SUBMITTED logical=52 raw=738 map=True payloadBytes=2 frameBytes=12`. Verify whether the Client remains connected and whether Event Channel traffic proceeds. If it still closes, use the latest timestamped `recentPackets` sequence. No DB change or Client rebuild is needed.
