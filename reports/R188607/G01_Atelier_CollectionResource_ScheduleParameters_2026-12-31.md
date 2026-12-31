@@ -549,3 +549,28 @@ No actual DB row/value was queried or modified in this session. No AgentServer R
 - Diagnostic source blob: `AgentServer/AgentServer.Holders/ServerSettingHolder.cs` — `0e022b081786106fedf4dd20c94af9a8d372fd8b`.
 - Current-branch GitHub readback assertions passed **22/22** for the Server setting delivery boundary; the acceptance JavaScript source also passed V8 compile-only syntax validation.
 - The Node test itself was **not executed**; the manual GitHub Actions workflow was **not triggered**.
+
+
+## 21. Historical Library SQL/text evidence check — no current settings row observed
+
+To avoid repeating a query that may already exist in user-provided files, three relevant Library files were inspected:
+
+1. `ผลsql.txt` (file id `file_000000002cf89211bac744869930e9fe`, 1,190,644 bytes, 34,391 lines):
+   - Begins with stored-procedure definitions such as `usp_alchemist_checkCanMix`.
+   - `tblServerSettingInfo` references are inside procedure bodies that read event/settings values.
+   - Exact search for `ClientScheduleOpen_Test` returned zero matches.
+   - It is a stored-procedure/source dump, not a `SELECT fdKey, fdValue, fdOnlyServerSetting` result for the settings table.
+
+2. `ข้อความที่วาง (2).txt` (file id `file_000000004d809211a579b0bf139c630d`, 117,504 bytes, 3,377 lines):
+   - Begins with stored-procedure definitions such as `usp_alchemist_getCardRateKindMapInfo` and `usp_AssaultModeGetRewardInfo`.
+   - It contains multiple references to `tblServerSettingInfo` in stored-procedure code, but is not a row-result export.
+   - Exact search for `ClientScheduleOpen_Test` returned zero matches.
+
+3. `ข้อความที่วาง (1)(8).txt` (file id `file_000000004e109211be5d83c842e47782`, 15,384 bytes, 426 lines):
+   - Contains selected stored-procedure definitions such as `usp_competitionEvent_addPoint` and `usp_competitionEvent_partyInfo`.
+   - Exact search for `ClientScheduleOpen_Test` returned zero matches.
+   - It is not a `tblserversettinginfo` row snapshot.
+
+A further file `ข้อความที่วาง (1)(4).txt` (72,599 bytes, 566 lines) is a `findstr` output showing source-code references to database connection setup; it is not a database query result. A file `ข้อความที่วาง (1)(20261230-172344).txt` (10,316 bytes, 305 lines) contains competition-event stored-procedure definitions, not a settings-table row export.
+
+**Conclusion:** none of these historical Library artifacts establishes whether `ClientScheduleOpen_Test` currently exists in the user's MariaDB, its `fdValue`, or its `fdOnlyServerSetting`. Do not infer the live row state from the procedures that happen to query `tblServerSettingInfo`. The read-only Navicat query in §20.5 remains the shortest authoritative check.
