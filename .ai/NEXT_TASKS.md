@@ -1,3 +1,24 @@
+## CURRENT NEXT G01 ACTION — 2026-12-31 raw2117 ID-first correction
+
+The exact R188607 Client parser at 0x1407B3180 (binary SHA256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4) reads each Schedule row as:
+1. Int32 rowId first;
+2. Start string;
+3. End string;
+4. RoomKinds string.
+
+It then stores the strings at in-memory offsets +0/+0x20/+0x40 and the buffered rowId at +0x60 (stride0x68). The previous strings-first interpretation was incorrect.
+
+**Committed correction:** SEASON_CHANNEL_SCHEDULE_ACK.cs now writes ID → Start → End → RoomKinds for all profiles. R188607/EventType34 still exclusively controls the ten-ID Atelier RoomKind append; ServerSetting/override precedence unchanged. Acceptance test now enforces the actual Client wire order.
+
+**Next actions:**
+- Build AgentServer Release and restart.
+- Re-enter EventChannel and verify the ten Atelier stages display with the corrected ID-first ACK.
+- If still absent, follow parser callback: 0x1407B3180 → CNetClientManager vtable +0x2F18 → wrapper 0x141636910 → CTRLobbyUI+0x2D00 parser object → attached listener +0x30 → listener vtable +0xC0. Trace the +0x30 writer and final UI consumer.
+- Do not alter RoomKinds, PartyType or row id. No DB mutation is needed for this protocol-order correction.
+
+Detailed report: reports/R188607/G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md §14. The earlier 12:27 ACK send trace still proves Tcp.Write submission only; it does not prove Client parse/render.
+---
+
 ## CURRENT NEXT G01 ACTION — 2026-12-31 12:27 proof (Server Schedule TX confirmed)
 
 The 12:27:35 trace on connection 3d951507-000001 proves:
