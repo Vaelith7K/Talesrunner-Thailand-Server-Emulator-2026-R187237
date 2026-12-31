@@ -7154,3 +7154,34 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 - Node is installed in the analysis container, but GitHub connector source files are not mounted there. Attempt to pull the exact branch raw file into the container was blocked because the browser could not open the GitHub raw/blob page; no source files were manually reconstructed for execution.
 - The new raw193 ServerSetting acceptance script has passed V8 syntax compilation and GitHub readback assertions, but its body was not executed. The manual GitHub Actions workflow was not triggered.
 - Record this as syntax/readback verification only. Next reliable execution is a manual workflow_dispatch after authorization or running the committed test in a checkout of this exact branch.
+
+
+## 2026-12-31 — A1-9 correction: Atelier ScheduleInfo closed period returns to placeholder
+
+### User's authoritative display requirement
+- User clarified the intended display: active period is `04:00 ~ 04:59`; during the closed interval `04:59–05:00`, the control must return to `--:--`.
+- This supersedes the immediately preceding implementation that created a separate `04:59–05:00` Closing bounds interval and would have displayed `04:59 ~ 05:00`. Do not restore that behavior.
+
+### Evidence retained
+- R188607 raw381 / logical546 is `eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK`; Client direct parser `0x140762200` stores Int64 start/end at manager +0x9708/+0x9710.
+- Native Atelier ScheduleInfo updater `0x140170140` formats `04:00 ~ 04:59` when `now >= start && now <= end`; after end it shows `--:--` when `now > end`.
+- Thus the exact daily bounds are 04:00:00.000 through 04:59:00.000 inclusive. At exactly 04:59:00.000 the last active minute label is still visible; at the first instant greater than it (e.g. 04:59:00.001), the closed-period display is `--:--`.
+- Raw1463/legacy logical1811 + raw350 ACK, raw2117 Season Channel Schedule, and raw317 SmartChannel Schedule remain separate packet paths. No changes were made to those serializers or the DB activation flags.
+
+### Source changes committed on working branch
+- `AgentServer/AgentServer.Holders/LoginTrafficManager.cs`: R188607-only sender now sets daily bounds 04:00:00.000–04:59:00.000. It uses strict `scheduleNow > scheduleEnd` to send next-day bounds as `segment=NextDaily`; no separate Closing range remains.
+- `AgentServer/AgentServer.Holders/LoginTrafficActor.cs`: one-second Quartz actor waits until strictly after the inclusive 04:59:00.000 boundary, then refreshes logged-in R188607 clients once per local date using next-day bounds. Job name is `R188607ScheduleInfoClosedWindowRefresh`. This returns the Client control to `--:--`.
+- `tools/tests/r188607_next_gameinfo_schedule_ack_acceptance.js`: source assertions updated for 04:59:00 inclusive end, strict rollover, absence of a Closing interval, and post-boundary refresh.
+- Detailed reports updated:
+  - `reports/R188607/G01_Atelier_ScheduleInfo_Daily_Closing_Parameters_2026-12-31.md`
+  - `reports/R188607/G01_NextGameInfo_R188607_ScheduleBounds_2026-12-31.md`
+
+### Verification boundary
+- GitHub source updates were committed and are being read back from the current branch.
+- The acceptance script body has not been executed; no Node test run, AgentServer Release build, manual Actions workflow run, service restart, raw381 capture or live Client boundary test is claimed.
+- No database rows/settings/resources or event activation flags were modified.
+
+### Next exact validation
+1. Read back changed source/test/report/continuity files from the working branch and verify no contradictory Closing bounds remain in the active instructions.
+2. Run the AgentServer Release build through the available project workflow/checkout.
+3. Test raw381 and visible ScheduleInfo at 03:59:59.999, 04:00:00.000, 04:58:59.999, exactly 04:59:00.000, 04:59:00.001, 04:59:59.999 and 05:00:00.000. Confirm one refresh for existing connected clients after 04:59:00 and next-day bounds on login during the closed interval.
