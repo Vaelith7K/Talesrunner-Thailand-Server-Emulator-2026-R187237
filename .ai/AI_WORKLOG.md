@@ -7335,3 +7335,11 @@ Read back latest files, run source assertions, rebuild AgentServer Release, rest
 - Do not turn this into a claim that parser/list +0x30 is permanently null. Indirect/helper/alias assignment and paths outside searched call windows remain possible.
 - Next exact frontier: find any actual +0x30 registration/attachment path and identify the receiver's vtable +0xC0 body/state update into the selector. Run AgentServer Release and post-ID-first live test. No DB, RoomKinds, PartyType, row ID, Server source or Client binary change in this search.
 - Detailed reports: G01_SeasonChannelSchedule_R188607_WireLayout_Correction_2026-12-31.md §15 and R188607_EventChannelListInfo_Native_Parser_Trace.md §13.
+
+
+## 2026-12-31 — G01 EventChannel receiver vtable cross-reference
+- Added §14 to `reports/R188607/R188607_EventChannelListInfo_Native_Parser_Trace.md`.
+- Cross-checked raw2117 wrapper `0x141636910` slot `+0xC0` against PointGathering report §14: same receiver subobject has TeamPointAck slot `+0x160`, RankAck slot `+0x168`, and keyed-tree update slot `+0xD8`.
+- GitHub report commit: `34ef7800f07c0b10decae83801f67d782a6dc7ea`; blob readback `874bd608b14f2f9a0e8d02e4ceedef8c7b93f067` verified.
+- No production code, DB, RoomKinds or schedule fields changed. Build/live client status unchanged: not run in this pass.
+- Next: receiver concrete vtable, +0x30 pointer writer, +0xC0 method body, then correlate actual state writes with TypeID47 selector.
