@@ -2061,3 +2061,17 @@ WHERE LOWER(REPLACE(fdKey, ' ', '')) = 'clientscheduleopen_test';
 3. Resolve receiver virtual slot `+0xC0` implementation and trace its state writes to selector/TypeID47 controls.
 4. Do not conflate slots `+0x160` TeamPointAck, `+0x168` RankAck, `+0xD8` keyed-tree update with Schedule handler; no Server/DB edits based on this map.
 5. Exact R188607 EXE/disassembly must be accessible to continue native analysis; otherwise stop at the documented proof boundary rather than infer addresses.
+
+
+## CURRENT NEXT G01 ACTION — 16:25 payload proves raw2117 ID-first; move to raw193 TypeID47 preflight
+
+The user's 16:25:54 TX line includes exact `logicalPayloadHex`:
+- prefix `4D-08-01-00-00-00-01-00-00-00-13-00` proves logical2125, one row, rowId=1, Start string length 19;
+- decoded strings are Start `2026-01-01 00:00:00`, End `2099-12-31 23:59:59`, RoomKinds `392,393,394,395,396,397,398,399,400,402`.
+- Thus running AgentServer uses the corrected ID-first serializer. Do not edit/rebuild this serializer again absent contrary wire evidence.
+
+The excerpt does not include `TraceR188607Type47ServerSetting`, which is emitted during login before raw193 settings packet send. Since the excerpt begins after the login burst, this absence is inconclusive.
+
+**Next:** obtain one full fresh-login log containing `TraceR188607Type47ServerSetting ... state=... source=... value=... fdOnlyServerSetting=... logicalOpcode=1200 expectedRaw=193 packetBytes=...`. This checks the Client's pre-factory TypeID47 predicate requiring `atoi(useCompetitionEvent)==34` at Client VA `0x141059287`. If ServerOnly/wrong value, inspect read-only SQL and make a verified profile-safe correction. If ClientVisible value34, continue to raw193 RX/map-complete and LobbyChannelDlgEvent root/descriptor loading. Do not change RoomKind/PlayerCount/PartyType/schedule DB values.
+
+No raw207 appears in the provided excerpt; that is expected while no Join button is visible.
