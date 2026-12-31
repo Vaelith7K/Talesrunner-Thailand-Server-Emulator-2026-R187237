@@ -18,13 +18,13 @@ namespace AgentServer.Packet.Send
 		}
 
 		/// <summary>
-		/// R188607 Client reads each schedule row as three length-prefixed strings,
-		/// followed by the Int32 row id. Keep the historical layout for other profiles.
+		/// R188607 Client reads each schedule row as an Int32 row id first,
+		/// followed by three length-prefixed strings. The wire row order is shared by all profiles.
 		/// </summary>
 		public SEASON_CHANNEL_SCHEDULE_ACK(byte last, bool useR188607WireLayout)
 		{
 			ns.WriteOP(Opcodes.eServer_SEASON_CHANNEL_SCHEDULE_ACK);
-			// Legacy layout: count + (i32 id + str + str + str). R188607 has its own Client-proven row order.
+			// Client wire layout: count + (i32 id + str + str + str). Atelier RoomKind extension remains profile-specific.
 			// Wire dates are always Gregorian (2026…). GameDate converts BE→CE if DB/OS gave 2569.
 			string kinds = ServerSettingHolder.ServerSettings.competitionEventUsingRoomKind;
 			if (string.IsNullOrEmpty(kinds))
@@ -57,22 +57,12 @@ namespace AgentServer.Packet.Send
 			ns.Write(entries.Count);
 			foreach (ScheduleEntry entry in entries)
 			{
-				if (useR188607WireLayout)
-				{
-					// R188607 parser 0x1407B3180 reads: Start, End, RoomKinds, Id.
-					ns.WriteAnsiFixed_intSize(entry.Start);
-					ns.WriteAnsiFixed_intSize(entry.End);
-					ns.WriteAnsiFixed_intSize(entry.Kinds);
-					ns.Write(entry.Id);
-				}
-				else
-				{
-					// Preserve the pre-existing layout for legacy Client profiles.
-					ns.Write(entry.Id);
-					ns.WriteAnsiFixed_intSize(entry.Start);
-					ns.WriteAnsiFixed_intSize(entry.End);
-					ns.WriteAnsiFixed_intSize(entry.Kinds);
-				}
+				// Client parser 0x1407B3180 reads the Int32 row ID before its three strings.
+				// This is the original row order and is shared by all Client profiles.
+				ns.Write(entry.Id);
+				ns.WriteAnsiFixed_intSize(entry.Start);
+				ns.WriteAnsiFixed_intSize(entry.End);
+				ns.WriteAnsiFixed_intSize(entry.Kinds);
 			}
 			Log.Information(
 				"SeasonChannelSchedule profileLayout={ProfileLayout} activeEventType={EventType} source={Source} entries={Count} first={First} autoAddedAtelierKinds={AutoAdded}",
