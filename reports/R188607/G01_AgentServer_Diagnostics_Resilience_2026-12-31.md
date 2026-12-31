@@ -146,3 +146,17 @@ Connection `a49ce5b0-000001`, session `-1641873116`, userNum 1, Profile R188607.
 - Existing PlayerCount and Schedule ACK payload traces remain in place.
 
 Validation: the source/test updates are covered by the existing manual workflow checks `r188607_agentserver_durable_diagnostics_acceptance.js` and `r188607_event_channel_capture_acceptance.js`. These are source-level checks only; no Windows C# Release build or post-instrumentation runtime test has been performed.
+
+
+### Read-back validation after the follow-up diagnostics patch
+
+The latest branch files were fetched back from GitHub and checked against 23 targeted source-level assertions:
+- packet-history limit is 64;
+- the three selected Competition Event ACKs have a durable payload-hex trace with connection/session identity;
+- all four TCP write paths still use the constructor-captured actor sender;
+- all seven EventChannelRenewal raw request / expected-ACK pairs remain profile-routed;
+- EventChannelRenewal writes at most 256 decrypted bytes to the durable diagnostics sink, records truncation, and still emits no speculative ACK;
+- GameOptionSet remains profile-specific (R188607 logical52/raw738; other profiles legacy803);
+- the existing manual workflow contains both updated diagnostics acceptance scripts.
+
+Result: **23/23 targeted source assertions passed** against the exact GitHub branch content. This is a source read-back check; it is not execution of the repository Node scripts, a Windows C# Release build, a GitHub Actions run, or a post-patch Client runtime test.
