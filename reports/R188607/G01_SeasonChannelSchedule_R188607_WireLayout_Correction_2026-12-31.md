@@ -362,3 +362,85 @@ Next investigation should move beyond Server PartyType/allowlist:
 3. Only investigate PartyInfo and TodayGame ACK payload semantics if the Client evidence shows those panes/requests are prerequisites for the stage list. TodayGame's static serializer is a known limitation, but no dependency to stage visibility is yet proven.
 
 No source code, DB rows, opcode maps, ServerSetting, schedule row ID or Client resources were modified for this capture. No Release build or native Client acceptance test is claimed.
+
+
+## 14. 2026-12-31 — Authoritative raw2117 byte-order correction and Client callback bridge
+
+This section **supersedes the wire-order assertion in §1 and the previous serializer correction described earlier in this report**. The exact R188607 executable was re-opened and disassembled directly; the previous interpretation had overlooked a four-byte read that occurs before the three string reads.
+
+### Exact Client parser sequence
+
+Binary provenance:
+- File: `trgame_unpacked(1).exe`
+- Size: 50,590,720 bytes
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+
+At parser VA `0x1407B3180`:
+- Count Int32 is read at `0x1407B31BB–0x1407B31C8` using the generic packet-reader helper `0x1402DF230` with size 4.
+- At the start of each row, **row ID Int32 is read first** at `0x1407B3258–0x1407B3265`, again through `0x1402DF230` with size 4.
+- Three subsequent string reads occur at `0x1407B326A`, `0x1407B3276`, and `0x1407B3282`, each through `0x1406BC330`.
+- Those strings are copied into the in-memory record at `+0x00`, `+0x20`, and `+0x40` respectively.
+- The already-read Int32 is then stored into record `+0x60` at `0x1407B32C4–0x1407B32C7`.
+- The next record begins after `0x68` bytes.
+
+Important distinction: the **in-memory record layout** (three strings at +0/+0x20/+0x40 and ID at +0x60) is not the same as the **wire read order**. The parser buffers the leading ID in a local variable, reads the three strings, and only then places the ID at +0x60 in the in-memory record.
+
+The helper `0x1402DF230` receives the packet-reader object in RCX, destination buffer in RDX and byte count in R8. It checks remaining input, copies exactly the requested bytes to the destination and advances the reader cursor. The four-byte call before the string helpers is therefore a real wire read, not a local initialization.
+
+**Correct R188607 wire row contract:**
+```
+Int32 rowCount
+repeat rowCount:
+    Int32 rowId
+    UInt16 startByteLength
+    byte[startByteLength] start
+    UInt16 endByteLength
+    byte[endByteLength] end
+    UInt16 roomKindByteLength
+    byte[roomKindByteLength] roomKinds
+```
+
+### Exact callback path after raw2117 parsing
+
+After constructing the row vector, parser `0x1407B3180`:
+- loads the Client event-listener object from `CNetClientManager+0x6618`;
+- calls its vtable slot `+0x2F18` at `0x1407B3315`, passing the parsed vector.
+
+The registered callback wrapper is `0x141636910`. It:
+1. Calls `0x14123C030` to obtain the `CTRLobbyUI` singleton (global object `0x142B3DDD0`);
+2. reads the EventChannel list/parser pointer at `CTRLobbyUI+0x2D00` (global storage address `0x142B40AD0`);
+3. reads that parser object's attached listener pointer at `+0x30`;
+4. when non-null, invokes the attached listener's vtable slot `+0xC0`, passing the parsed schedule row vector and one byte argument.
+
+The `CTRLobbyUI` initializer calls parser constructor `0x141058AB0` at `0x14123BB47` and stores its result at `0x142B40AD0`. The constructor initializes the listener field `+0x30` to null; the later writer/registration that attaches the receiver is still unresolved. This closes the raw2117 parser → EventChannel-owned listener-wrapper edge, but **does not yet identify the final listener method target or prove that it creates/updates the visible 2025Atelier buttons**.
+
+Keep this raw2117 network parser/callback distinct from the separate `EventChannelListInfo.txt` resource parser's catalogue construction and the TypeID47 GUI factory. They are now shown to be connected through an EventChannel-owned listener bridge, but the listener's concrete consumer remains the next proof boundary.
+
+### Why the 12:27:35 payload length agrees
+
+The live trace reported `payloadBytes=93`. With the current row:
+- opcode: 2 bytes;
+- row count: 4 bytes;
+- row ID: 4 bytes;
+- Start string: 2-byte length + 19 payload bytes;
+- End string: 2-byte length + 19 payload bytes;
+- RoomKinds: 2-byte length + 39 payload bytes.
+
+Total: `2 + 4 + 4 + 21 + 21 + 41 = 93` bytes. This independently agrees with the TX trace's payload length and the Client's ID-first row grammar. It is a size cross-check; the parser disassembly is the evidence for field order.
+
+### Server correction committed
+
+The previous R188607-specific serializer branch incorrectly emitted Start, End, RoomKinds, then ID. It is now corrected to write the row ID first, followed by the three UInt16-length-prefixed strings. All profiles share this same row wire order; the R188607/EventType34-only RoomKind append and profile diagnostics remain unchanged. Legacy behavior remains ID-first as before.
+
+Updated:
+- `AgentServer/AgentServer.Packet.Send/SEASON_CHANNEL_SCHEDULE_ACK.cs`
+- `tools/tests/r188607_season_channel_schedule_wire_layout_acceptance.js`
+
+GitHub readback assertions passed 9/9 for ID-first order, shared row layout, Atelier-only allowlist extension, override precedence, response order and targeted TX trace. This is source/readback validation only: the Node acceptance script has not been run as a process, no Release build or GitHub Actions run has been performed, and no post-correction live Client test has occurred.
+
+### Remaining proof boundary
+
+1. Run AgentServer Release build and repeat the live EventChannel load with this corrected serializer.
+2. Verify the Client receives/parses the 93-byte Schedule ACK and whether the Atelier stage buttons appear.
+3. If still absent, trace the writer that attaches the `+0x30` listener pointer and identify the concrete vtable `+0xC0` method reached by wrapper `0x141636910`; then follow its state update to the selector controls.
+4. Do not change the complete RoomKinds list, PartyType gate, or row ID based on current evidence. No DB changes are implicated by this correction.
