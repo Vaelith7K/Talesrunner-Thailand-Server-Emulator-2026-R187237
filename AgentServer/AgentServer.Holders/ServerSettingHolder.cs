@@ -185,6 +185,20 @@ namespace AgentServer.Holders
 		private static void BuildClientSettingPacket()
 		{
 			List<SettingInfo> wireSettings = ServerSettingList.Where((SettingInfo w) => !w.OnlyServerSetting).ToList();
+			if (string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				SettingInfo scheduleOverride = ServerSettingList.FirstOrDefault(
+					(SettingInfo s) => s.Key.Equals("ClientScheduleOpen_Test", StringComparison.OrdinalIgnoreCase));
+				string scheduleOverrideState = scheduleOverride == null
+					? "Missing"
+					: scheduleOverride.OnlyServerSetting ? "ServerOnly" : "ClientVisible";
+				Log.Information(
+					"R188607_CLIENT_SCHEDULE_OVERRIDE state={State} value={Value} fdOnlyServerSetting={OnlyServerSetting} includedInRaw193={Included}",
+					scheduleOverrideState,
+					scheduleOverride == null ? string.Empty : (scheduleOverride.Value ?? string.Empty),
+					scheduleOverride == null ? "n/a" : scheduleOverride.OnlyServerSetting.ToString(),
+					scheduleOverride != null && !scheduleOverride.OnlyServerSetting);
+			}
 			PacketWriter packetWriter = PacketWriter.CreateInstance(32, LittleEndian: true);
 			packetWriter.WriteOP(Opcodes.eServer_GET_SERVERSETTING_INFO_ACK);
 			packetWriter.Write(wireSettings.Count);
