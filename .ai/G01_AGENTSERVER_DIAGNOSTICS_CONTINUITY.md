@@ -108,7 +108,7 @@ Uploaded file: `diagnostics-20261231(3).log`; connection `a49ce5b0-000001`, sess
   - COMPETITION_EVENT_PARTY_INFO_REQ raw1280/logical598 → ACK raw1409/logical60.
   - COMPETITION_EVENT_TODAY_GAME_REQ raw1682/logical301 → ACK raw1453/logical1088.
   - ItemCollection raw2169/logical2177 and NewSeasonPass UserInfo raw1199/logical1805 → raw1330/logical1723.
-- The 64? No: this capture still used the previous 24-entry history. The first retained event is 23:32:34.797, so earlier requests in the same login may have been evicted.
+- This uploaded capture was produced before the ring was expanded and therefore contains only the previous 24-entry history. The first retained event is 23:32:34.797, so earlier requests in the same login may have been evicted.
 - Exit-time GameOptionSet at 23:32:47.410 now receives the expected corrected ACK raw738/logical52 at 23:32:47.425. This verifies the deployed source selected the new R188607 ACK mapping. It is not a packet that opens the Event page.
 - The retained tail does not include the seven EventChannelRenewal raw requests (726,799,1070,1227,1579,1797,1811); this is not proof they were absent because the packet ring is capped at 24. Their capture handler still intentionally emits no ACK pending payload-contract proof, and its previous Serilog warning was not written to the dedicated daily diagnostics file.
 - Event page visual outcome is not represented in this log; do not claim it rendered or remained blank based on packet submissions.
