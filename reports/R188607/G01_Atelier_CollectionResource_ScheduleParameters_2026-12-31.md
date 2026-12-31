@@ -596,3 +596,11 @@ Latest relevant artifact SHAs:
 - R188607 startup diagnostic source: `0e022b081786106fedf4dd20c94af9a8d372fd8b`.
 
 Readback assertions for the SQL/test/workflow/source/report boundary passed **12/12**. V8 compile-only syntax check passed. This does not mean the Node acceptance script was executed; no GitHub Actions run, DB query, AgentServer restart, raw193 capture or live Client test occurred.
+
+
+## 22.1 Attempted local execution boundary
+
+- Node runtime is available in the analysis container, but the exact branch files are not mounted there.
+- Attempted to retrieve the raw file from the public GitHub branch for a local Node run; the container download path rejected the URL because the browser tool could not open the GitHub raw/blob page. No substitute or hand-recreated source was used.
+- Therefore the committed acceptance script remains **syntax-compiled and source-readback checked only**, not executed. The manual Actions workflow remains untriggered.
+- The next reliable execution route is the repository's manual workflow_dispatch after operator authorization, or run the checked-in Node script in a checkout of this exact branch.
