@@ -36,15 +36,18 @@ Appended capture, same physical log file — 2026-12-31 20:54–20:55 (local tim
 The old capture only stated that the peer reset the socket; it did not preserve the packets immediately preceding the close. To distinguish a Client-side parser/exit after a particular ACK from an unrelated peer disconnect, AgentServer now keeps a bounded, in-memory packet metadata history per R188607 connection.
 
 Source commits: initial ring instrumentation `585faf69ef6d3cf971b0165fe891ada9ceb27a82`; semantic/frame-length refinement `9a330f31e464406b5748c077f948ff2d54730b02`; raw-send opcode declaration fix `2e7142737501d74f37a7c88962bd5347706be64e`.
-Acceptance updates: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877`, `e562889a45da4487287bd31e0ead090147f1bff0`, and `55eab1801e9e9c17b4e37e9bb9b4b1728db6c03d`.
+Acceptance updates: `8e24a0303d44221f32ed2d0c4d7c77bf656d8877`, `e562889a45da4487287bd31e0ead090147f1bff0`, `55eab1801e9e9c17b4e37e9bb9b4b1728db6c03d`, and timestamp assertion `ffb2171566071d0185484938295afe0b7340906c`.
 
 - Ring size: last 24 packet events per connection.
 - RX captures raw wire opcode, resolved logical opcode, map result, payload/frame byte counts, and login/in-game/room/userNum state.
 - `TX_SUBMITTED` captures the same metadata for NetPacket, raw NetPacket, byte-array outer packets, and RoomInner paths. It means only that the write command was handed to the Akka TCP actor, not that socket delivery or Client parsing succeeded.
 - `TCP_CONNECTION_CLOSED` and `TCP_COMMAND_FAILED` now include the bounded packet-history snapshot; the close event also includes userNum/login/inGame/room state.
-- No new packet payload bytes, credentials, or item contents are added to the packet-history snapshot. The older explicit selected-ACK payload hex traces remain unchanged.
+- No new packet payload bytes, credentials, or item contents are added to the packet-history snapshot. Each entry now includes a local millisecond timestamp to compare RX/TX order with surrounding durable events. The older explicit selected-ACK payload hex traces remain unchanged.
 - Entries are held in memory and written only when a TCP failure/close snapshot is emitted; no per-packet disk write is added.
 
 Validation boundary: source transformations were anchor-checked; all five tracking routes, a 24-entry bound, RX original-frame-length propagation, and both close/failure snapshot fields are present. The raw NetPacket path now resolves its opcode locally before recording. TX history is labeled `TX_SUBMITTED` to retain the distinction between Akka command submission and socket delivery. The repository acceptance script executed in a V8 harness with mocked read-only GitHub source reads and passed 42 checks. This is source-level acceptance, not a Windows C# Release build or Client/socket runtime test; no deployment or new runtime capture has occurred.
 
 Next test: build AgentServer from the latest branch HEAD, deploy/restart it, enter with R188607, open Event Channel / 2025 Atelier, and supply the appended daily diagnostics file after reproducing the close. The `recentPackets=[...]` field should show the final RX/TX sequence. Do not change DB or Client binaries for this instrumentation-only test.
+
+### What the older capture establishes about repeated ACKs
+The Library capture `diagnostics-20261231(1).log` contains five `logical=2125 raw=2117` schedule ACK submissions and five `logical=1624 raw=694` PlayerCount ACK submissions in each of the two sessions. It contains only one `PLAYERCOUNT_REQUEST_HANDLED` record per session, at 20:49:20.105 and 20:55:23.109 respectively. Source review of `CompetitionEventHandle.cs` confirms these ACK types can be sent from several independent paths: the two mutually exclusive PartyJoin branches, the R188607 PartyUserInfo branch (plus a separate legacy branch), the already-joined login path, and the dedicated PlayerCount/Schedule request handlers. Thus ACK counts alone do not prove a retry loop or one malformed response; the new timestamped RX history is needed to attribute each response to its triggering request.
