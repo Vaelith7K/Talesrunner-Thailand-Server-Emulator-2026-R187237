@@ -1,3 +1,27 @@
+## CURRENT NEXT G01 ACTION — trace Atelier Lobby root load, not just its child routes (2027-01-01)
+
+**Clarification:** The user's “Lobby Event page” is indeed the 2025 Atelier Lobby root when TypeID47 has been selected. There are distinct preceding and nested GUI layers:
+
+1. Normal Lobby `EventChannelBtn` → generic chooser `LobbyChannelDlgEvent.gui`.
+2. Chooser entry `2025Atelier,45,47` → TypeID47 / `CTRWinterChannel2025Dlg` → Atelier root `2025_Atelier_Lobby.gui`.
+3. Inside that root, `SelectMode` and `Sylinder` are subdialogs.
+
+The Research selector has two active serialized `2025Atelier` ImageButton records and catalogue row `2025Atelier,45,47`. The TypeID47 initializer `0x14016BEB0` builds the Atelier root prefix and loads `Atelier_roominfo.txt`. The parent resource itself embeds old Nightmare child routes for SelectMode and Sylinder, despite dedicated Atelier child files existing.
+
+**Do not overstate the result:** the child-route defect is real in Research, but it does not prove the Atelier root page itself fails to load. Installed Client resource identity and root load outcome remain unverified. EventChannelRenewal is a separate 2022/2023 UI family.
+
+### Next steps
+
+1. Continue from TypeID47 root initializer `0x14016BEB0` → helper `0x140D47BD0`; establish the exact root GUI load result and the generic `SubDlgRouteJ/N` loader path. Preserve the open TypeID47 member `+0x78` writer.
+2. Keep the selector's visible-control registration and `2025Atelier` row-selection handoff as a separate open edge; do not invent a click callback.
+3. Do not edit/repack Client assets until the installed package/resource version is identified. The Research path mismatch may require a reversible Client resource correction only after confirming that same parent resource is loaded.
+4. Do not change Server PlayerCount, Schedule, PartyType, ACK serializers, or EventChannelRenewal handlers for this UI-layer ambiguity. The current diagnostics already show PlayerCount rows loaded and there was no RX raw207.
+5. Once the correct Atelier SelectMode child is actually visible, click Join_1 once and capture raw207 (RoomKind392 / Map5314). Do not diagnose QuickJoin before that request exists. Do not start/Ready/GoalIn while the seven Atelier MapInfo rows remain missing.
+
+Detailed synthesis report: `reports/R188607/G01_Atelier_Lobby_Event_Layered_Route_Clarification_2027-01-01.md`.
+
+---
+
 ## CURRENT NEXT G01 ACTION — validate/fix Atelier SelectMode GUI route before another QuickJoin test (2027-01-01)
 
 **This supersedes the immediate raw207-click task until the map-selection dialog is actually available.**
