@@ -95,7 +95,7 @@ ok(sqlDiagnostic.includes("fdValue") && sqlDiagnostic.includes("fdOnlyServerSett
    sqlDiagnostic.includes("'CLIENT_VISIBLE_IN_RAW193'") &&
    sqlDiagnostic.includes("'SERVER_ONLY_NOT_IN_RAW193'"),
    'operator diagnostic displays value, visibility and raw193 inclusion state');
-ok(!/\\b(INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|TRUNCATE)\\b/i.test(sqlDiagnostic),
+ok(!/^\s*(?:INSERT\s+INTO|UPDATE\s+[A-Za-z_]|DELETE\s+FROM|ALTER\s+(?:TABLE|DATABASE)|DROP\s+(?:TABLE|DATABASE)|TRUNCATE\s+TABLE)\b/im.test(sqlDiagnostic),
    'operator SQL diagnostic contains no data or schema mutation statements');
 
 console.log('PASS: ' + checks.length + ' R188607 ServerSetting raw193/raw1201 assertions.');
