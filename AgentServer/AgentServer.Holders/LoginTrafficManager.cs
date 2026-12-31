@@ -241,9 +241,9 @@ namespace AgentServer.Holders
 		}
 
 		/// <summary>
-		/// Sends the daily bounds consumed by the R188607 Atelier ScheduleInfo renderer.
-		/// The Client treats the end timestamp as inclusive: 04:00 through 04:59:00
-		/// displays 04:00 ~ 04:59; after that, next-day bounds restore --:--.
+		/// Sends the current or next hourly bounds consumed by the R188607 Atelier ScheduleInfo renderer.
+		/// Each hour opens at HH:00 and remains displayed through HH:59:00 inclusive.
+		/// During the final closed remainder of HH:59, next-hour bounds restore --:-- until HH+1:00.
 		/// </summary>
 		public static void SendR188607ScheduleInfo(ClientConnection Client, byte last)
 		{
@@ -254,18 +254,18 @@ namespace AgentServer.Holders
 			}
 
 			DateTime scheduleNow = GameDate.NowGregorian();
-			DateTime scheduleStart = scheduleNow.Date.AddHours(4);
+			DateTime scheduleStart = scheduleNow.Date.AddHours(scheduleNow.Hour);
 			DateTime scheduleEnd = scheduleStart.AddMinutes(59);
-			string segment = "Daily";
+			string segment = "CurrentHour";
 
 			// The Client's ScheduleInfo end comparison is inclusive. At exactly
-			// 04:59:00 it still formats 04:00 ~ 04:59; immediately afterwards,
-			// move the bounds to tomorrow so the closed period displays --:--.
+			// HH:59:00 it still formats HH:00 ~ HH:59; immediately afterwards,
+			// move the bounds to the next hour so the closed remainder displays --:--.
 			if (scheduleNow > scheduleEnd)
 			{
-				scheduleStart = scheduleStart.AddDays(1);
-				scheduleEnd = scheduleEnd.AddDays(1);
-				segment = "NextDaily";
+				scheduleStart = scheduleStart.AddHours(1);
+				scheduleEnd = scheduleEnd.AddHours(1);
+				segment = "NextHour";
 			}
 
 			Client.SendAsync(new CompetitionEvent_NextGameInfo(last, scheduleStart, scheduleEnd));
