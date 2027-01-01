@@ -430,9 +430,10 @@ namespace AgentServer.Packet
 				string rowSummary = string.Join(",",
 					rows.Select(row => string.Format("{0}/{1}:free={2}:plus={3}:start={4}:end={5}",
 						row.Kind, row.Group, row.FreeLvl, row.PlusLvl, row.StartMs, row.EndMs)));
-				Log.Information(
-					"R188607 SeasonPass UserInfo rows loaded connection={ConnectionId} rowCount={RowCount} rows=[{Rows}]",
-					Client.ConnectionId, rows.Count, rowSummary);
+				R188607DiagnosticLog.Write(
+					"SEASONPASS_USERINFO_ROWS",
+					string.Format("connection={0} rowCount={1} rows=[{2}]",
+						Client.ConnectionId, rows.Count, rowSummary));
 			}
 			Client.SendAsync(new NewSeasonPass_UserInfoAck(rows, last));
 		}
