@@ -15029,3 +15029,12 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - Existing Server PartyType148 queued log is not proof of Client raw327 receipt/parser execution. Next discriminator is same-session Client raw327 parser `0x14079CC00` and store `0x14079CC5D`, followed by TypeID47 gate `0x140D3F574`, GUI loader return and readiness `0x140D3FFF0`.
 - Detailed report: `reports/R188607/G01_Atelier_TypeID47_PartyUserInfo_Server_Path_and_Client_Gate_2027-01-01.md`.
 - No Server/DB/Client/resource changes, build, Actions, or live Client test.
+
+
+## 2027-01-01 — Priority correction: Atelier GUI child routes before PartyType rework
+
+- Re-read `ClientConnection.cs`, `R188607OpcodeTable.cs`, and `protocol-maps/R188607/agent_tx_broad.tsv`. Confirmed logical358 `COMPETITION_EVENT_PARTY_USER_INFO_ACK` -> raw327. TX uses the connection's R188607 profile resolver inside `EncryptPacket` before framing; `TX_SUBMITTED` remains a socket-write submission marker, not Client receipt proof.
+- Existing Jan 1 capture/report already establishes PartyType148/SubParty0 in the raw327 ACK, PlayerCount cache45 including Atelier 392–400/402 at Min1/Max8, Schedule includes all ten Atelier RoomKinds, and no raw207 QuickJoin in the 64-entry history.
+- The more upstream concrete blocker is the two static GUI parent-child route mismatches in `gui3/2025_atelier/lobby/2025_atelier_lobby.gui`: SelectMode SubDlgRouteJ points to 2024 Nightmare SelectMode instead of the existing 2025 Atelier SelectMode child; Sylinder SubDlgRouteN points to 2024 Nightmare Sylinder instead of existing 2025 Atelier Sylinder child.
+- Do not repeat PartyType/PlayerCount/Schedule/opcode changes. Next: verify installed resource bytes against research hashes, then test a reversible route correction/repack if matching; after SelectMode appears click Join_1 and capture raw207. Keep RoomKind/MapInfo DB work after raw207.
+- Detailed report: `reports/R188607/G01_Atelier_GUI_Route_vs_PartyType_Gate_Priority_2027-01-01.md`.
