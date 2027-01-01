@@ -80,3 +80,16 @@ Not confirmed:
 4. Keep ResourceManager and server/DB paths unchanged unless these Client gates point back to them.
 
 No Client, GUI resource, Server source, DB, or opcode map was modified. No build, repack, or live Client test was performed.
+
+
+## Additional confirmation: generic GUI factory root-registration path
+
+The generic loader's control materializer at `0x1416DC600` dispatches the Dialog control type to `0x140194C60` (`0x1416DC71A`). The factory:
+- obtains the GUI Manager singleton;
+- looks up an existing control by descriptor ControlID;
+- when no existing control is found, constructs a new Dialog and calls `0x141703A10`;
+- passes the manager's existing-control lookup result as the optional parent argument. On the new-control path that lookup result is null, so registration uses the Manager's root container (the `manager+0x90` path in `0x141703A10`).
+
+The Type47 SelectMode/Sylinder loaders pass a ControlID and resource path string to this generic loader; the RDX argument is the resource-path string object, not a parent Dialog pointer. This supports treating newly created Type47 Parent/child Dialogs as separately registered root controls unless an existing ControlID lookup reuses an object. Their registration/render order can therefore be compared in the same Manager root list when IDs are distinct.
+
+This confirms the generic factory path but does not prove the runtime ControlIDs are distinct or that every loader call created a fresh Dialog. Those remain static/runtime boundaries.
