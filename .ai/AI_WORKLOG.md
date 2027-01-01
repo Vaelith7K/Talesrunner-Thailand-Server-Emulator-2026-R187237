@@ -14996,3 +14996,11 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - **Proof boundary:** parser output and builder record shape match; owner+2D00 is definitively copied to builder+18; exact identity `owner+2D00 == [0x142B40AD0]` and the non-null population route remain unproven. Bulk/indirect copy or helper write cannot be ruled out by the direct-store scan.
 - Detailed report: `reports/R188607/G01_Atelier_EventChannelListInfo_to_TypeID47_Builder_Dataflow_2027-01-01.md`.
 - Next discriminator: at Client runtime breakpoint `0x14123CA78`, compare RCX (owner+2D00 source), RAX (builder), and `[0x142B40AD0]`; then at `0x1410620D0` verify `[RCX+0x18]), and at `0x1410621B0` confirm TypeID47 / `2025Atelier`. No Server/DB/resource or source changes, build, repack, Actions run, or live Client test in this pass.
+
+
+## 2027-01-01 — Confirmed TypeID47 Client settings gate
+
+- Additional exact trace in `0x141058C50`: TypeID47 (`edx=47`) takes the common settings path at `0x141059022`, builds the literal key `useCompetitionEvent` from VA `0x141CD8B38`, looks it up in the Client settings tree `manager+0x93C8), converts the value into EBX, then compares EBX to `0x22` (34) at `0x141059287` and sets true at `0x14105928A`.
+- Therefore `useCompetitionEvent=34` is a proven TypeID47 prerequisite for reaching factory `0x141059330`. The already supplied runtime evidence showing value 34 satisfies this specific condition; don't keep investigating it as a likely root cause.
+- Boundary: this only clears the TypeID47 catalogue/factory predicate. It does not prove runtime row consumption or successful Atelier root/page data loading. Pointer identity from owner+0x2D00 to startup global 0x142B40AD0 remains open.
+- Detailed addendum is in `reports/R188607/G01_Atelier_EventChannelListInfo_to_TypeID47_Builder_Dataflow_2027-01-01.md`.
