@@ -15107,3 +15107,23 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - Therefore PartyType/ACK/opcode mapping/PlayerCount/Schedule are not the next blocker; do not modify them. The following step after gate is Root GUI load at `0x140D3F5AC`, store owner+`0x30`, null check, then readiness via `0x140D3FFF0`.
 - Report: `reports/R188607/G01_Atelier_TypeID47_Strict_PartyType_Window_Proven_2027-01-01.md`.
 - No code/DB/opcode/resource change, build, repack, debugger run or live test.
+
+
+## 2027-01-01 — TypeID47 TR Auction GetAuctionInfo runtime and Client ACK5 contract
+
+- Latest Library runtime `diagnostics-20270101.log`: RX raw2169 -> logical2177 at 01:30:55.979; TX logical2177 at 01:30:55.988; RX raw2170, map=False, payloadBytes=7/frameBytes=16 at 01:30:55.989; later RX raw1199 -> logical1805 and TX logical1723; connection PeerClosed at 01:30:59.052.
+- Client CSV `tools/trgame_client_opcodes_R188607.tsv` names wire2170 `eServer_TR_Auction_PROTOCOL`; wire2162 is `eServer_THANK_OFFERING_PROTOCOL`; raw2169 is ItemCollection.
+- R188607 map deliberately maps raw2162 -> logical2170 Thank Offering and raw2169 -> logical2177 ItemCollection, with no raw2170 shared mapping. `ClientConnection.cs` intercepts profile R188607 raw2170 before the shared logical switch and calls `TRAuctionR188607Handle.HandleProtocol(...)`. The raw2170 `map=False` diagnostic is expected for this dedicated special route, not an unhandled opcode. Never add raw2170 to broad RX mapping; it would collide with Thank Offering logical2170.
+- Client SHA256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`:
+  - Native builder `0x140759B70` is `CNetClientManager::request_GetAuctionInfo`; it initializes outer protocol id `0x087A` (2170) at 0x140759BB7, writes command4 at 0x140759BE6, no request arguments, and sends at 0x140759C03.
+  - TypeID47 init calls this builder at `0x14016D07C`.
+  - TypeID47 first looks up Parent control Sylinder at 0x14016CF2C; absent control / null child branches to 0x14016D074; successful child setup also converges at 0x14016D05F then falls through to 0x14016D074. Common path invokes GetAuctionInfo at 0x14016D07C. Thus raw2170 command4 is emitted during TypeID47 init regardless of whether the Sylinder branch was absent or successful. It does not prove the user clicked Auction or that Sylinder loaded.
+  - Another callsite at 0x140184E6C exists; caller context not fully named.
+  - Nested response dispatcher at 0x1407BCF20, ACK cmd5 branch 0x1407BCF7D: status int32; optional int64 only if status==1 or6; state int32; time int64; passes fields to Client manager vtable slot +0x3340. Field widths/conditional read are proven; semantic meanings are not yet proven.
+- Server `TRAuctionR188607Handle.cs` captures raw2170 and maps request4->expected ACK5 but deliberately sends no ACK; no SendAsync/SendAsyncRaw in adapter. Existing test `r188607_tr_auction_raw_dispatch_acceptance.js` enforces special interception before Thank Offering, raw2162 mapping, and no ACK until contract is validated.
+- Research Client script `script/eventchannelrenewal/auction/eventchannelauction.data` blob `9b83d371e68576dd5a3ae503de37c10928998119`: SelectIndex "2" selects Atelier; GUI paths are 2025 Atelier Auction popup/ready/bidding/end/exit; JoinWaitTime5, BiddingTime10, BreakTime5; guide still points to shared 2022 Dimension Guide. `eventchannelauctionresult.data` blob `2ffae9a24164b94f9e777c7d245575acc72a5b7d` SelectIndex "2" selects Atelier result popup resources.
+- Client presentation config has no live status/optional field/state/deadline; do not confuse separate `essenauctioncommission.txt` with the TR_Auction command5 data model. Missing ACK is a confirmed Auction data path gap, but not proven to blank the whole Atelier page.
+- New DB discovery script (SELECT-only): `database/diagnostics/G01_Atelier_TR_Auction_Data_Model_Discovery_ReadOnly.sql`. It inventories candidate tables/columns/routines/views/triggers/scheduled DB events by Auction/tender/bid/attendance terms.
+- New report: `reports/R188607/G01_Atelier_TR_Auction_GetAuctionInfo_Runtime_and_Client_ACK_Contract_2027-01-01.md`.
+- Next: run every result set of the SQL discovery in Navicat against active DB; inspect Client callback at vtable slot +0x3340; only implement command5 when Client semantics + authoritative DB source agree.
+- No Server behavior, opcode map, DB contents/schema, Client binary/GUI/PKG changed; no build, SQL execution, repack, debugger, or live Client test.
