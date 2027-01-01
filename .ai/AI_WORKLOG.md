@@ -15127,3 +15127,19 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - New report: `reports/R188607/G01_Atelier_TR_Auction_GetAuctionInfo_Runtime_and_Client_ACK_Contract_2027-01-01.md`.
 - Next: run every result set of the SQL discovery in Navicat against active DB; inspect Client callback at vtable slot +0x3340; only implement command5 when Client semantics + authoritative DB source agree.
 - No Server behavior, opcode map, DB contents/schema, Client binary/GUI/PKG changed; no build, SQL execution, repack, debugger, or live Client test.
+
+
+## 2027-01-01 — Season Pass UserInfo ACK row-count and Kind19 inclusion filter
+
+- Runtime packet history in `diagnostics-20270101.log` has two UserInfo responses:
+  - 01:30:41.858 TX raw1330/logical1723/map=True, payloadBytes=100, frameBytes=110.
+  - 01:30:55.991 TX raw1330/logical1723/map=True, payloadBytes=100, frameBytes=110.
+- Server ACK serializer has 10 fixed bytes (2-byte logical opcode + status int32 + count int32) and 30 bytes per row (Kind int32, Group int32, Free/Plus byte, Start/End int64, subCount int32). Therefore the observed 100-byte payload encodes exactly 3 UserInfo rows. Existing packet-history records do not retain each row's body fields, so their Kind IDs are still unknown.
+- Existing `LoadNewSeasonPassRows` SQL includes a row only if `EssenNewSeasonPass.fdUsePeriod=1`, the user has a non-NULL `UserNewSeasonPassPoint.fdPoint` row for the Kind, or Kind is one of legacy fallbacks 12/13/14.
+- Research resource `script/eventchannel/winter2025/atelier_seasonpassdata.data` blob `db3930977a41add0f80788bf43e36a3d42616807` declares Kind19 / Group1. Thus current query includes Atelier Kind19 only when its config is active or this player has a point row; a Kind19 reward-state row alone is not enough.
+- Client parser converts Free/Plus wire bytes to true only when value==1, while Server serializes source `fdFreeSPRewardLvl` / `fdPlusSPRewardLvl` bytes unchanged. Actual deployed column type/values are not known; do not normalize or retain as-is speculatively.
+- Added R188607-only diagnostic log in `CompetitionEventHandle.Handle_NewSeasonPassUserInfo` before the unchanged SendAsync; it reports rowCount and Kind/Group/Free/Plus/StartMs/EndMs for each row, no account identifier or point totals. Wire ACK remains untouched.
+- Updated `tools/tests/r188607_new_season_pass_userinfo_acceptance.js` to assert presence of the diagnostic. The static test has not been executed.
+- Added SELECT-only Navicat script `database/diagnostics/G01_Atelier_NewSeasonPass_UserInfo_ReadOnly.sql`; six result sets cover source schema, Kind12/13/14/19 config, per-user join values, exact current-query row set, explicit Kind19 progress and Kind19 reward-state rows. Default @UserNum=1 is grounded in the latest provided runtime packet history; edit for a different test account. SQL not executed.
+- Detailed report: `reports/R188607/G01_Atelier_SeasonPass_UserInfo_ACK_RowCount_and_Kind19_Filter_2027-01-01.md`.
+- No ACK serialization, inclusion predicate, DB values, opcode map, GUI, or reward-claim behavior changed. No build, DB execution or live Client test.
