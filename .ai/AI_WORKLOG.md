@@ -15096,3 +15096,14 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - New detailed report: `reports/R188607/G01_Atelier_Native_GUI_Load_Pipeline_and_Format_Gates_2027-01-01.md`.
 - Next: capture Root return / owner+0x30 / readiness, SelectMode return/null branch, Sylinder return/storage, and diagnostics in one Client run. If a loader fails, compare exact installed resource/package bytes before any repair. Only after dialogs are ready should Join_1 be clicked and raw207 captured.
 - No Server source, DB/SQL, opcode maps, Client binary/resources/PKG changes, build, repack or live Client test.
+
+
+## 2027-01-01 — TypeID47 PartyType gate proven to accept tested PartyType 148
+
+- Client: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- TypeID47 construction at `0x14016BDB6` writes DWORD `0x00960093` to owner+`0x1EC`; as little-endian WORDs, lower=`0x0093` (147) at +0x1EC and upper=`0x0096` (150) at +0x1EE. It writes `0x22` at +0x1E8 and `0x182` at +0x1F4.
+- Gate at `0x140D3F574` reads PartyType from manager+`0x9788`. At `0x140D3F57E` it compares against lower bound and `jle` at `0x140D3F585` rejects <=147. At `0x140D3F58B` it compares against upper bound and `jge` at `0x140D3F592` rejects >=150. Accepted values are exactly 148 and 149 (strict open interval, not inclusive 147–150).
+- PartyUserInfo parser `0x14079CC00` writes PartyType into manager+`0x9788`; TypeID47 gate reads the same field. The tested server ACK diagnostic recorded PartyType=148/SubPartyType=0, so this value demonstrably satisfies the Client gate.
+- Therefore PartyType/ACK/opcode mapping/PlayerCount/Schedule are not the next blocker; do not modify them. The following step after gate is Root GUI load at `0x140D3F5AC`, store owner+`0x30`, null check, then readiness via `0x140D3FFF0`.
+- Report: `reports/R188607/G01_Atelier_TypeID47_Strict_PartyType_Window_Proven_2027-01-01.md`.
+- No code/DB/opcode/resource change, build, repack, debugger run or live test.
