@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,7 +17,7 @@ namespace AgentServer
 {
 	public class RoomServer : ReceiveActor
 	{
-		public static Dictionary<int, IActorRef> RoomServerList = new Dictionary<int, IActorRef>();
+		public static ConcurrentDictionary<int, IActorRef> RoomServerList = new ConcurrentDictionary<int, IActorRef>();
 
 		private static int ID = 1;
 
@@ -44,7 +45,13 @@ namespace AgentServer
 				Form1.UpdateLableStatic(ServerStatus.MyAgentID);
 				ServerStatus.RoomServerConnected = true;
 				RMID = rsp.ConnectedRoomID;
-				RoomServerList.Add(rsp.ConnectedRoomID, base.Sender);
+				if (RoomServerList.TryGetValue(rsp.ConnectedRoomID, out var previousRoomServer) &&
+					!previousRoomServer.Equals(base.Sender))
+				{
+					Context.Unwatch(previousRoomServer);
+				}
+				Context.Watch(base.Sender);
+				RoomServerList[rsp.ConnectedRoomID] = base.Sender;
 				if (ServerSettingHolder.ServerSettings.useThankOfferingSystem)
 				{
 					ThankOfferingSystem.LoadSchedule();
@@ -53,6 +60,28 @@ namespace AgentServer
 			Receive(delegate(RemoveRoom rsp)
 			{
 				Rooms.RemoveRoom(rsp.RoomID);
+			});
+			Receive<Terminated>(terminated =>
+			{
+				List<int> disconnectedRoomServerIDs = RoomServerList
+					.Where(pair => pair.Value.Equals(terminated.ActorRef))
+					.Select(pair => pair.Key)
+					.ToList();
+				foreach (int roomServerID in disconnectedRoomServerIDs)
+				{
+					if (RoomServerList.TryGetValue(roomServerID, out var current) &&
+						current.Equals(terminated.ActorRef))
+					{
+						RoomServerList.TryRemove(roomServerID, out var _);
+						Rooms.RemoveRoomFromServer(roomServerID);
+					}
+				}
+				ServerStatus.RoomServerConnected = RoomServerList.Count > 0;
+				if (RoomServerList.Count == 0)
+				{
+					ServerStatus.MyAgentID = 0;
+				}
+				Log.Warning("RoomServer actor terminated; connectedRoomServers={0}", RoomServerList.Count);
 			});
 			Receive(delegate(RemoveFarmRoom rsp)
 			{

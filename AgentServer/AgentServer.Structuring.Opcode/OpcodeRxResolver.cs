@@ -5,7 +5,7 @@ namespace AgentServer.Structuring.Opcode
 {
 	/// <summary>
 	/// Task 12-A.4/A.5 — Agent outer eServer RX resolver (boundary RX-01).
-	/// Translates a raw R187237 client wire value to the server's logical enum value
+	/// Translates a raw selected ClientProfileId client wire value to the server's logical enum value
 	/// exactly once, before dispatch. The enum itself is never mutated.
 	///
 	/// Failure policy (confirmed architecture):
@@ -53,15 +53,10 @@ namespace AgentServer.Structuring.Opcode
 					map[raw] = logical;
 				}
 			}
-			// Chain guard: a logical output must not itself be a raw key, otherwise a
-			// second (accidental) resolve would corrupt the value (896->1716->... chain).
-			foreach (KeyValuePair<ushort, ushort> pair in map)
-			{
-				if (map.ContainsKey(pair.Value))
-				{
-					throw new ArgumentException($"RX mapping chain detected: raw {pair.Key} -> logical {pair.Value} is itself a raw key", nameof(approvedPairs));
-				}
-			}
+
+			// Output/input overlaps are safe: Resolve performs exactly one lookup using the
+			// original raw wire value and immediately returns the logical result. It never
+			// recursively resolves that result. Duplicate raw keys remain guarded above.
 			_rawToLogical = map;
 			_identityRawWires = identity;
 		}
@@ -98,18 +93,28 @@ namespace AgentServer.Structuring.Opcode
 		}
 
 		/// <summary>Production resolver built from the gated runtime approval list.</summary>
+		[Obsolete("Pass an explicit ClientProfileId. Implicit profile selection is disabled.")]
 		public static OpcodeRxResolver FromManifest(bool enabled)
 		{
-			return new OpcodeRxResolver(enabled, R187237OpcodeTable.ApprovedRxEntries);
+			throw new InvalidOperationException("ClientProfileId is required for RX mapping selection.");
+		}
+		public static OpcodeRxResolver FromManifest(bool enabled, string profileId)
+		{
+			return new OpcodeRxResolver(enabled, ClientOpcodeMappingCatalog.Get(profileId).ApprovedRxEntries);
 		}
 
 		/// <summary>
 		/// The broadly enabled test resolver: the same single boundary resolve, fed with every manifest
 		/// mapping the guards accept instead of only the authorized pairs.
 		/// </summary>
+		[Obsolete("Pass an explicit ClientProfileId. Implicit profile selection is disabled.")]
 		public static OpcodeRxResolver FromBroadTestManifest(bool enabled)
 		{
-			return new OpcodeRxResolver(enabled, BroadTestMappingSet.RxEntries);
+			throw new InvalidOperationException("ClientProfileId is required for broad RX mapping selection.");
+		}
+		public static OpcodeRxResolver FromBroadTestManifest(bool enabled, string profileId)
+		{
+			return new OpcodeRxResolver(enabled, ClientOpcodeMappingCatalog.Get(profileId).BroadRxEntries);
 		}
 
 		/// <summary>Conservative no-op resolver used when no profile is selected.</summary>

@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public CorunMode_DecreaseBossEnergy_Ack(int boss, int hp, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_CORUN_MODE_DECREASE_BOSS_ENERGY_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_CORUN_MODE_DECREASE_BOSS_ENERGY_ACK);
 			ns.Write(hp);
 			ns.Write(boss);
 			_ = last;

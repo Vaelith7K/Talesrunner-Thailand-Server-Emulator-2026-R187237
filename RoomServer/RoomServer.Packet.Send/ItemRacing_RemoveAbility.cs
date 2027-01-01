@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public ItemRacing_RemoveAbility(Account User, int group, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_INGAME_SPECIAL_ABILITY_REMOVE_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_INGAME_SPECIAL_ABILITY_REMOVE_ACK);
 			ns.Write(group);
 			ns.Write((int)User.RoomPos);
 			ns.Write(0);

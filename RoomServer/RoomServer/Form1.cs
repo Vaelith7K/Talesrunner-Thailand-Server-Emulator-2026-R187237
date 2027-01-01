@@ -294,7 +294,10 @@ namespace RoomServer
 				Log.Error("settings.ini doesn't exist!");
 				return;
 			}
-			Boot();
+			if (!Boot())
+			{
+				return;
+			}
 			Config config = ConfigurationFactory.ParseString("\r\n                                akka { \r\n                                    loglevel = INFO,\r\n                                    actor {\r\n                                        provider = remote\r\n                                    }\r\n                                    remote {\r\n                                        dot-netty.tcp {\r\n                                            port = {RMPORT} \r\n                                            hostname = {RMIP}\r\n                                            public-hostname = {RMIP}\r\n                                        }\r\n                                    }\r\n                                    log-dead-letters-during-shutdown = off,\r\n                                    log-dead-letters = 0,\r\n                                    loggers = [\"Akka.Logger.Serilog.SerilogLogger, Akka.Logger.Serilog\"]\r\n                                }".Replace("{RMIP}", Conf.RMServerIP).Replace("{RMPORT}", Conf.RMLocalPort.ToString()));
 			ServerStatus.MainActorSystem = ActorSystem.Create("Room", config);
 			Log.Information("RoomServer loading game data in background...");
@@ -362,6 +365,15 @@ namespace RoomServer
 				titleLabel.Text = "TR Server : RoomServer";
 				IniData iniData = new FileIniDataParser().ReadFile("settings.ini");
 				Conf.ServerIP = iniData["Server"]["AgentServerIP"].Replace(" ", "");
+				if (iniData["Server"].ContainsKey("ClientProfileId") && !string.IsNullOrWhiteSpace(iniData["Server"]["ClientProfileId"]))
+				{
+					Conf.ClientProfileId = iniData["Server"]["ClientProfileId"].Replace(" ", "");
+				}
+				if (!RoomServer.Structuring.Opcode.RoomOpcodeTranslator.IsSupportedProfile(Conf.ClientProfileId))
+				{
+					throw new InvalidOperationException("ClientProfileId has no complete, isolated Room RX/TX map set: " + Conf.ClientProfileId);
+				}
+				Log.Information("ClientProfileId={0}", Conf.ClientProfileId);
 				Conf.AgentPort = Convert.ToUInt16(iniData["Server"]["AgentServerTCPPort"].Replace(" ", ""));
 				Conf.AgentPort2 = Convert.ToUInt16(iniData["Server"]["AgentServerTCPPort2"].Replace(" ", ""));
 				Conf.RelayPort = Convert.ToUInt16(iniData["Server"]["RelayServerPort"].Replace(" ", ""));

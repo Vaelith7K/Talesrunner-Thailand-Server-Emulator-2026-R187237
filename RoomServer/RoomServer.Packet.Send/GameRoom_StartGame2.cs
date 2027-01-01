@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_StartGame2(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_REQUEST_START_COUNTING_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_REQUEST_START_COUNTING_ACK);
 			_ = last;
 		}
 	}

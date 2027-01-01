@@ -10,7 +10,7 @@ namespace RoomServer.Packet.Send
 	{
 		public SetObjectInfo_Ack(NormalRoom room, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ASSAULT_MODE_SET_OBJECT_INFO_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ASSAULT_MODE_SET_OBJECT_INFO_ACK);
 			ns.Write(room.AnubisObjectBoss.Count);
 			foreach (KeyValuePair<int, ObjectBoss> item in room.AnubisObjectBoss)
 			{

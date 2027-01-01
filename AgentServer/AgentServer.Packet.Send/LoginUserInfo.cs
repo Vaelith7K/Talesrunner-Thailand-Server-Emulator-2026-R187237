@@ -41,10 +41,14 @@ namespace AgentServer.Packet.Send
 			ns.Write(2018008620);
 			ns.Write(0);
 			ns.Write(value: true);
+			// R188607 LOGIN_OK parser reads a UInt16 into CNetClientManager+0x9788
+			// after the variable-length CoupleInfo.MateName block. The two bytes
+			// are the final byte of this zero Int32 and the following zero Byte.
+			// Keep both zero: LOGIN_OK does not carry Account.PartyType.
 			ns.Write(0);
-			// Client LOGIN_OK read #20 is an int64 at body 171. Non-zero opens HackAlarmPopup.
-			// The old byte 1 plus PartyType 0x8C made that value 0x8C00000000000100.
 			ns.Write((byte)0);
+			// The next Client read is an 8-byte HackAlarm guard. These two Int32
+			// zeros keep that guard disabled; do not reuse them for PartyType.
 			ns.Write(0);
 			ns.Write(0);
 			ns.Write(nowMs);

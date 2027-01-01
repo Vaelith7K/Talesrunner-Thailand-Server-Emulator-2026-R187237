@@ -214,6 +214,11 @@ namespace RoomServer.Packet
 					item2.SendAsync(new GetFarmCraftMapData(room.FarmIndex, room.FarmCraftMapCache, last));
 				}
 			}
+			GetCurrentMapFarmCraftItemInfo(room.FarmIndex, -1, out var updatedFarmCraftItems);
+			foreach (Account item2 in room.PlayerList())
+			{
+				item2.SendAsync(new GetCurrentMapFarmCraftItem(updatedFarmCraftItems, last));
+			}
 		}
 
 		public static void Handle_ReloadMapInfo(Account User, PacketReader reader, byte last)

@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_RoomPosTeam(Account User, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_SELECT_TEAM_OK_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_SELECT_TEAM_OK_ACK);
 			ns.Write(User.RoomPos);
 			ns.Write(User.Team);
 			_ = last;

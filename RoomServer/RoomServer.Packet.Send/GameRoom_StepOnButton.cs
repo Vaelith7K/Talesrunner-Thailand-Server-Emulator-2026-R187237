@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_StepOnButton(byte[] unk, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ONE_IN_FOUR_KEY_IN_DOOR_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ONE_IN_FOUR_KEY_IN_DOOR_ACK);
 			ns.Write(unk, 0, 12);
 			_ = last;
 		}

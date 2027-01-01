@@ -9,7 +9,7 @@ namespace RoomServer.Packet.Send
 	{
 		public SetCharacterEnergy_Ack(NormalRoom room, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ASSAULT_MODE_SET_CHARACTER_ENERGY_INFO_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ASSAULT_MODE_SET_CHARACTER_ENERGY_INFO_ACK);
 			ns.Write(room.PlayerList().Count);
 			foreach (Account item in from p in room.PlayerList()
 				orderby p.RoomPos

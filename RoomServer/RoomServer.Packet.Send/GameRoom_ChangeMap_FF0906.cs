@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_ChangeMap_FF0906(int mapid, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_SET_MEDAL);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_SET_MEDAL);
 			ns.Write(mapid);
 			_ = last;
 		}

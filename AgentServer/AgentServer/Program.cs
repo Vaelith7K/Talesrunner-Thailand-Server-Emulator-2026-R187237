@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using AgentServer.Structuring;
+using AgentServer.Network.Connections;
 using Serilog;
 
 namespace AgentServer
@@ -54,6 +55,11 @@ namespace AgentServer
 				DeleteEmptyDirsAndFiles(".\\Logs\\Agent\\");
 				Application.EnableVisualStyles();
 				Application.SetCompatibleTextRenderingDefault(defaultValue: false);
+				if (string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					R188607DiagnosticLog.Write("AGENTSERVER_START",
+						string.Format("profile={0} baseDirectory={1}", Conf.ClientProfileId, AppDomain.CurrentDomain.BaseDirectory));
+				}
 				ServerStatus.form1 = new Form1();
 				Application.Run(ServerStatus.form1);
 			}

@@ -91,42 +91,50 @@ namespace AgentServer.Packet
 					advancedAvatarInfo2.m_costumeAvatarInfo.m_nEFItemArry[n] = reader.ReadLEUInt16();
 				}
 				reader.Offset += dyePad;
-				if (reader.Remaining > 0)
+				// R187237 writes [costumeMode][realChanged][costumeChanged][modeChanged]
+				// immediately after the two 0xB0 avatar blocks. There is no reserved byte
+				// between mode and the three change flags.
+				if (reader.Remaining < 4)
 				{
-					advancedAvatarInfo2.m_bIsUseCostume = reader.ReadBoolean();
+					Log.Warning("SaveCharSetting truncated mode/change flags bytesLeft={0}", reader.Remaining);
+					Client.SendAsync(new MyroomSetCharSettingFail(last));
+					return;
 				}
-				if (reader.Remaining > 0)
+				byte costumeMode = reader.ReadByte();
+				byte realChanged = reader.ReadByte();
+				byte costumeChanged = reader.ReadByte();
+				byte modeChanged = reader.ReadByte();
+				if (costumeMode > 1 || realChanged > 1 || costumeChanged > 1 || modeChanged > 1)
 				{
-					reader.Offset++;
+					Log.Warning("SaveCharSetting invalid mode/change flags mode={0} real={1} costume={2} modeChanged={3}",
+						costumeMode, realChanged, costumeChanged, modeChanged);
+					Client.SendAsync(new MyroomSetCharSettingFail(last));
+					return;
 				}
-				// TRTHOLD: read wire chg flags but ignore — always persist both halves.
-				// Costume mode SP is separate; wire mode still lands in memory via ShallowCopy.
-				if (reader.Remaining > 0)
-				{
-					reader.ReadBoolean();
-				}
-				if (reader.Remaining > 0)
-				{
-					reader.ReadBoolean();
-				}
-				if (reader.Remaining > 0)
-				{
-					reader.ReadBoolean();
-				}
-				bool bChangeRealAvatar = true;
-				bool bChangeCostumeAvatar = true;
-				bool bChangeAvatarMode = false;
+				advancedAvatarInfo2.m_bIsUseCostume = costumeMode != 0;
+				bool bChangeRealAvatar = realChanged != 0;
+				bool bChangeCostumeAvatar = costumeChanged != 0;
+				bool bChangeAvatarMode = modeChanged != 0;
+
 				Dictionary<cpk_type, cpk_type> dictionary = new Dictionary<cpk_type, cpk_type>();
-				ReadCharSettingPartPairs(reader, advancedAvatarInfo2.m_realAvatarInfo, dictionary);
 				Dictionary<cpk_type, cpk_type> dictionary2 = new Dictionary<cpk_type, cpk_type>();
-				ReadCharSettingPartPairs(reader, advancedAvatarInfo2.m_costumeAvatarInfo, dictionary2);
+				if (!ReadCharSettingPartPairs(reader, advancedAvatarInfo2.m_realAvatarInfo, advancedAvatarInfo2.m_costumeAvatarInfo, dictionary, dictionary2))
+				{
+					Log.Warning("SaveCharSetting rejected malformed selected-profile transform/change tail user={0} bytesLeft={1}",
+						currentAccount.UserID, reader.Remaining);
+					Client.SendAsync(new MyroomSetCharSettingFail(last));
+					return;
+				}
 				if (Conf.ProtocolDebug)
 				{
-					Log.Warning("SaveCharSetting RAW user={0} real={1} cos={2} mode={3} pairs={4}/{5}",
+					Log.Warning("SaveCharSetting RAW user={0} real={1} cos={2} mode={3} changed={4}/{5}/{6} pairs={7}/{8}",
 					currentAccount.UserID,
 					DumpWear(advancedAvatarInfo2.m_realAvatarInfo),
 					DumpWear(advancedAvatarInfo2.m_costumeAvatarInfo),
 					advancedAvatarInfo2.m_bIsUseCostume,
+					bChangeRealAvatar,
+					bChangeCostumeAvatar,
+					bChangeAvatarMode,
 					dictionary.Count,
 					dictionary2.Count);
 				}
@@ -145,28 +153,29 @@ namespace AgentServer.Packet
 				}
 				if (ItemHandle.checkInvalidItemDescNum(currentAccount, currentAccount.advancedAvatarInfo.m_realAvatarInfo, ref advancedAvatarInfo.m_realAvatarInfo, ref advancedAvatarInfo2.m_realAvatarInfo, dictionary, ref bWrongData) && ItemHandle.checkInvalidItemDescNum(currentAccount, currentAccount.advancedAvatarInfo.m_costumeAvatarInfo, ref advancedAvatarInfo.m_costumeAvatarInfo, ref advancedAvatarInfo2.m_costumeAvatarInfo, dictionary2, ref bWrongData))
 				{
-					if (MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2, bChangeRealAvatar, bChangeCostumeAvatar, bChangeAvatarMode))
+					bool persistAvatarMode = bChangeAvatarMode
+						|| currentAccount.advancedAvatarInfo.m_bIsUseCostume != advancedAvatarInfo2.m_bIsUseCostume;
+					if (MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,
+						bChangeRealAvatar, bChangeCostumeAvatar, persistAvatarMode))
 					{
-						// Persist costume mode when wire toggled (Thai needs DB; TRTHOLD skipped SP).
-						if (currentAccount.advancedAvatarInfo.m_bIsUseCostume != advancedAvatarInfo2.m_bIsUseCostume)
-						{
-							MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,
-								bChangeRealAvatar: false, bChangeCostumeAvatar: false, bChangeAvatarMode: true);
-						}
 						// Memory: overlay wire; 65535 keeps previous slot (SP + TRTHOLD setAvatarInfoAndSendTCP).
-						MergeWireKeepMaxIntoAccount(currentAccount, advancedAvatarInfo2);
+						MergeWireKeepMaxIntoAccount(currentAccount, advancedAvatarInfo2, bChangeRealAvatar, bChangeCostumeAvatar);
+						currentAccount.mixUserItemAttr();
 						// Dye data is keyed by item, so remap colors to the newly worn real and
 						// costume items before the room update is sent below.
 						currentAccount.RefreshAvatarDyeingFromWear();
 						if (Conf.ProtocolDebug)
 						{
-							Log.Warning("SaveCharSetting OK user={0} realChar={1} realTop={2} cosChar={3} cosTop={4} mode={5} remain={6}",
+							Log.Warning("SaveCharSetting OK user={0} realChar={1} realTop={2} cosChar={3} cosTop={4} mode={5} changed={6}/{7}/{8} remain={9}",
 							currentAccount.UserID,
 							(int)currentAccount.advancedAvatarInfo.m_realAvatarInfo.m_character,
 							(int)currentAccount.advancedAvatarInfo.m_realAvatarInfo.m_topBody,
 							(int)currentAccount.advancedAvatarInfo.m_costumeAvatarInfo.m_character,
 							(int)currentAccount.advancedAvatarInfo.m_costumeAvatarInfo.m_topBody,
 							currentAccount.advancedAvatarInfo.m_bIsUseCostume,
+							bChangeRealAvatar,
+							bChangeCostumeAvatar,
+							bChangeAvatarMode,
 							reader.Remaining);
 						}
 						Client.SendAsync(new MyroomSetCharSettingOK(last));
@@ -207,7 +216,7 @@ namespace AgentServer.Packet
 		/// <summary>
 		/// Apply wire into account memory: 65535 = keep previous (matches SP + TRTHOLD).
 		/// </summary>
-		private static void MergeWireKeepMaxIntoAccount(Account user, AdvancedAvatarInfo wire)
+		private static void MergeWireKeepMaxIntoAccount(Account user, AdvancedAvatarInfo wire, bool applyReal, bool applyCostume)
 		{
 			if (user?.advancedAvatarInfo is null || wire is null)
 			{
@@ -216,10 +225,21 @@ namespace AgentServer.Packet
 			AdvancedAvatarInfo mem = user.advancedAvatarInfo;
 			AvatarInfo real = mem.m_realAvatarInfo;
 			AvatarInfo cos = mem.m_costumeAvatarInfo;
-			OverlayUnlessMaxValue(ref real, wire.m_realAvatarInfo);
-			OverlayUnlessMaxValue(ref cos, wire.m_costumeAvatarInfo);
-			mem.m_realAvatarInfo = real;
-			mem.m_costumeAvatarInfo = cos;
+			// The Client's per-layer change flags also gate DB writes above. Do not
+			// overlay an unchanged wire half into Account memory or it can diverge
+			// from the persisted row when that half carries stale values.
+			if (applyReal)
+			{
+				OverlayUnlessMaxValue(ref real, wire.m_realAvatarInfo);
+				mem.m_realAvatarInfo = real;
+			}
+			if (applyCostume)
+			{
+				OverlayUnlessMaxValue(ref cos, wire.m_costumeAvatarInfo);
+				mem.m_costumeAvatarInfo = cos;
+			}
+			// The defensive mode mismatch fallback above either persisted the
+			// requested value or restored the previous one before this merge.
 			mem.m_bIsUseCostume = wire.m_bIsUseCostume;
 			user.advancedAvatarInfo = mem;
 		}
@@ -248,51 +268,150 @@ namespace AgentServer.Packet
 			}
 		}
 
-		private static void ReadCharSettingPartPairs(PacketReader reader, AvatarInfo parts, Dictionary<cpk_type, cpk_type> map)
+		private static bool ReadCharSettingPartPairs(
+			PacketReader reader,
+			AvatarInfo realParts,
+			AvatarInfo costumeParts,
+			Dictionary<cpk_type, cpk_type> realMap,
+			Dictionary<cpk_type, cpk_type> costumeMap)
 		{
-			if (reader.Remaining < 4)
+			// R187237 and R188607 requestSaveCharacterSetting serializers confirm this order:
+			// R187237 body VA 0x1406BD7F0; R188607 body VA 0x140735915.
+			//   1) Real transform map: LE32 count + count * [slot:u16, transKind:u16]
+			//   2) Costume transform map: LE32 count + count * [slot:u16, transKind:u16]
+			//   3) Avatar diff vector: LE32 count + count * 8-byte records
+			//      [flags:u16, character:u16, slot:u16, item:u16]
+			// R187237 builds the Diff Vector in 0x14070E420; R188607 emits it inline around
+			// 0x140735D70. Its record flags are
+			// 0, 1, 0x100, or 0x101. One trailing byte is present in retained frames.
+			const int diffRecordSize = 8;
+			const int optionalTrailingBytes = 1;
+
+			Dictionary<cpk_type, cpk_type> parsedReal = new Dictionary<cpk_type, cpk_type>();
+			Dictionary<cpk_type, cpk_type> parsedCostume = new Dictionary<cpk_type, cpk_type>();
+
+			// The Client writes the two transform maps first, then the diff vector.
+			// Wire order: Real Transform Map -> Costume Transform Map -> Diff Vector.
+			if (!TryReadTransformMap(reader, realParts, parsedReal, 8, "real"))
 			{
-				return;
+				return false;
 			}
+
+			if (!TryReadTransformMap(reader, costumeParts, parsedCostume, 4, "costume"))
+			{
+				return false;
+			}
+
+			if (reader.Remaining < 4 + optionalTrailingBytes)
+			{
+				Log.Warning("SaveCharSetting diff vector truncated before count bytesLeft={0}", reader.Remaining);
+				return false;
+			}
+
+			int diffCount = reader.ReadLEInt32();
+			if (diffCount < 0 || diffCount > 56
+				|| (long)diffCount * diffRecordSize + optionalTrailingBytes > reader.Remaining)
+			{
+				Log.Warning("SaveCharSetting diff vector layout mismatch count={0} bytesLeft={1}",
+					diffCount, reader.Remaining);
+				return false;
+			}
+
+			for (int i = 0; i < diffCount; i++)
+			{
+				ushort flags = reader.ReadLEUInt16();
+				ushort character = reader.ReadLEUInt16();
+				ushort slot = reader.ReadLEUInt16();
+				_ = reader.ReadLEUInt16(); // Client diff itemKind; transformKind is carried by the two transform maps.
+
+				if ((flags != 0 && flags != 1 && flags != 0x0100 && flags != 0x0101)
+					|| character != (ushort)realParts.m_character
+					|| slot < 1 || slot > 14)
+				{
+					Log.Warning("SaveCharSetting invalid diff record index={0} flags={1} character={2} slot={3}",
+						i, flags, character, slot);
+					return false;
+				}
+			}
+
+			if (reader.Remaining > optionalTrailingBytes)
+			{
+				Log.Warning("SaveCharSetting unexpected bytes after Costume transform map bytesLeft={0}",
+					reader.Remaining);
+				return false;
+			}
+			if (reader.Remaining == optionalTrailingBytes)
+			{
+				reader.ReadByte();
+			}
+
+			foreach (KeyValuePair<cpk_type, cpk_type> pair in parsedReal)
+			{
+				realMap[pair.Key] = pair.Value;
+			}
+			foreach (KeyValuePair<cpk_type, cpk_type> pair in parsedCostume)
+			{
+				costumeMap[pair.Key] = pair.Value;
+			}
+
+			if (Conf.ProtocolDebug)
+			{
+				Log.Warning("SaveCharSetting tail parsed realTransforms={0} diffRecords={1} costumeTransforms={2} trailing={3}",
+					realMap.Count, diffCount, costumeMap.Count, reader.Remaining);
+			}
+			return true;
+		}
+
+		private static bool TryReadTransformMap(
+			PacketReader reader,
+			AvatarInfo parts,
+			Dictionary<cpk_type, cpk_type> target,
+			int requiredTailBytes,
+			string layer)
+		{
+			if (reader.Remaining < 4 + requiredTailBytes)
+			{
+				Log.Warning("SaveCharSetting {0} transform map truncated before count bytesLeft={1}", layer, reader.Remaining);
+				return false;
+			}
+
 			int count = reader.ReadLEInt32();
-			int maxPairs = reader.Remaining / 4;
-			if (count < 0 || count > maxPairs)
+			if (count < 0 || count > 14 || (long)count * 4 + requiredTailBytes > reader.Remaining)
 			{
-				// The declared count does not fit the bytes left, so the stream is not this layout
-				// at this offset. Reading anyway would hand checkInvalidItemDescNum (slot, kind)
-				// pairs cut across record boundaries, and it writes each accepted pair into the slot
-				// it was told about — an item value landing in an unrelated slot of this half.
-				// Fail closed on numbers only: a handler that converts a client buffer to text is the
-				// sink the 9J redaction audit exists to keep out of the tree, and the frame's bytes
-				// are already retained by the capture instrument that gates on that policy.
-				Log.Warning("SaveCharSetting part-list layout not understood declared={0} bytesLeft={1} capacity={2} body=not-logged",
-					count, reader.Remaining, maxPairs);
-				return;
+				Log.Warning("SaveCharSetting {0} transform map count invalid count={1} bytesLeft={2}",
+					layer, count, reader.Remaining);
+				return false;
 			}
+
 			for (int i = 0; i < count; i++)
 			{
-				if (reader.Remaining < 4)
+				ushort slot = reader.ReadLEUInt16();
+				ushort transformKind = reader.ReadLEUInt16();
+				if (slot < 1 || slot > 14 || transformKind < 20000 || transformKind > 29999
+					|| parts.GetWear(slot) != transformKind)
 				{
-					break;
+					Log.Warning("SaveCharSetting {0} transform map invalid entry index={1} slot={2} kind={3} wireKind={4}",
+						layer, i, slot, transformKind, slot >= 1 && slot <= 14 ? parts.GetWear(slot) : (ushort)0);
+					return false;
 				}
-				int slot = reader.ReadUInt16();
-				cpk_type value = reader.ReadUInt16();
-				if (slot < 0 || slot >= 15)
+
+				cpk_type key = (cpk_type)slot;
+				cpk_type value = (cpk_type)transformKind;
+				if (target.ContainsKey(key))
 				{
-					continue;
+					Log.Warning("SaveCharSetting {0} transform map duplicate slot={1}", layer, slot);
+					return false;
 				}
-				// TRTHOLD: any non-zero kind (incl. transform); not SlotOn (excludes nothing useful here).
-				if (parts.GetWear(slot) != 0)
-				{
-					map[slot] = value;
-				}
+				target.Add(key, value);
 			}
+			return true;
 		}
 
 		/// <summary>
-		/// KR KeepWorn path: keep item IDs the client sent. Thai suit apply sends
-		/// chg=false, so official TH skips the SP — force persist when parts exist.
-		/// Character-only preview clicks must not become worn/unlocked characters.
+		/// Dormant experimental routing heuristic from the earlier Costume-layer investigation.
+		/// Handle_SaveCharSetting does not call this method: the active path now consumes the
+		/// Client's three decoded change flags directly. Do not reconnect this heuristic without
+		/// new Client evidence proving its Real/Costume layer-routing rules.
 		/// </summary>
 		private static void SanitizeSuitApply(Account user, AdvancedAvatarInfo incoming, ref bool bChangeRealAvatar, ref bool bChangeCostumeAvatar, ref bool bChangeAvatarMode)
 		{
@@ -1559,8 +1678,15 @@ namespace AgentServer.Packet
 		public static void Handle_CharacterStatReset(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
+			// R187237 serializer 0x1406BEA30; R188607 body VA 0x1407366D0: character(u16) + resetType(u32).
+			int payloadBytes = reader.Remaining;
 			short character = reader.ReadLEInt16();
 			int num = reader.ReadLEInt32();
+			if (Conf.ProtocolDebug)
+			{
+				Log.Warning("MyRoomStatus RX action=reset userNum={0} character={1} resetType={2} payloadBytes={3} trailingBytes={4}",
+					currentAccount.UserNum, character, num, payloadBytes, reader.Remaining);
+			}
 			bool flag = true;
 			if (num == 1)
 			{
@@ -1615,14 +1741,54 @@ namespace AgentServer.Packet
 		public static void Handle_CharacterStatConfirm(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
+			// R187237 serializer: 0x1406BEC70. R188607 serializer body: 0x140736900.
+			// Both write Character(u16), firstValue(u32), selectedStatNum(u32); when
+			// firstValue==2 they append count(u32) + count * [AttrType(u16), AttrValue(f32)].
+			int payloadBytes = reader.Remaining;
 			short character = reader.ReadLEInt16();
-			// Thai client: character(short) + flag/index(int) + selectedStatNum(int).
-			// Older layout was character + statNum only — keep compat when no 2nd int.
 			int first = reader.ReadLEInt32();
 			int statNum = first;
-			if (reader.Remaining >= 4)
+			bool hasSelectedStatNum = reader.Remaining >= 4;
+			if (hasSelectedStatNum)
 			{
 				statNum = reader.ReadLEInt32();
+			}
+
+			int clientNodeCount = 0;
+			if (first == 2)
+			{
+				if (!hasSelectedStatNum || reader.Remaining < 4)
+				{
+					Log.Warning("MyRoomStatus Confirm rejected: missing stat-node count userNum={0} bytesLeft={1}", currentAccount.UserNum, reader.Remaining);
+					Client.SendAsync(new Myroom_CharacterStatConfirmFail(last));
+					return;
+				}
+				clientNodeCount = reader.ReadLEInt32();
+				if (clientNodeCount < 0 || (long)clientNodeCount * 6 > reader.Remaining)
+				{
+					Log.Warning("MyRoomStatus Confirm rejected: malformed stat-node tail userNum={0} count={1} bytesLeft={2}", currentAccount.UserNum, clientNodeCount, reader.Remaining);
+					Client.SendAsync(new Myroom_CharacterStatConfirmFail(last));
+					return;
+				}
+				// Consume the Client's node snapshot (u16 type + f32 value per record).
+				// Its persistence semantics are not proven; SQL remains authoritative for the ACK.
+				for (int i = 0; i < clientNodeCount; i++)
+				{
+					_ = reader.ReadLEUInt16();
+					_ = reader.ReadLEInt32();
+				}
+			}
+
+			if (reader.Remaining > 0)
+			{
+				Log.Warning("MyRoomStatus Confirm has trailing bytes userNum={0} firstValue={1} nodeCount={2} bytesLeft={3}",
+					currentAccount.UserNum, first, clientNodeCount, reader.Remaining);
+			}
+			if (Conf.ProtocolDebug)
+			{
+				Log.Warning("MyRoomStatus RX action=confirm userNum={0} character={1} firstValue={2} selectedStatNum={3} layout={4} clientNodeCount={5} payloadBytes={6} trailingBytes={7}",
+					currentAccount.UserNum, character, first, statNum,
+					hasSelectedStatNum ? "two-int" : "legacy-one-int", clientNodeCount, payloadBytes, reader.Remaining);
 			}
 			UserCharacterStatConfirm(currentAccount, character, statNum, last);
 		}
@@ -1636,250 +1802,282 @@ namespace AgentServer.Packet
 
 		public static bool MyRoomSetCharacterSetting(int UserNum, AdvancedAvatarInfo m_originAdvancedAvatarInfo, AdvancedAvatarInfo m_transAdvancedAvatarInfo, bool bChangeRealAvatar, bool bChangeCostumeAvatar, bool bChangeAvatarMode)
 		{
-			bool flag = true;
-			if (bChangeRealAvatar && flag)
+			if (!bChangeRealAvatar && !bChangeCostumeAvatar && !bChangeAvatarMode)
 			{
-				try
-				{
-					using MySqlCommandHelper mySqlCommandHelper = new MySqlCommandHelper("usp_myRoomSetCharacterSetting");
-					mySqlCommandHelper.AddParamInt("usernum", UserNum);
-					mySqlCommandHelper.AddParamInt("pcharacter", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_character);
-					mySqlCommandHelper.AddParamInt("head", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_head);
-					mySqlCommandHelper.AddParamInt("topbody", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_topBody);
-					mySqlCommandHelper.AddParamInt("downbody", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_downBody);
-					mySqlCommandHelper.AddParamInt("foot", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_foot);
-					mySqlCommandHelper.AddParamInt("acHead", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acHead);
-					mySqlCommandHelper.AddParamInt("acFace", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acFace);
-					mySqlCommandHelper.AddParamInt("acHand", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acHand);
-					mySqlCommandHelper.AddParamInt("acBack", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acBack);
-					mySqlCommandHelper.AddParamInt("acNeck", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acNeck);
-					mySqlCommandHelper.AddParamInt("pet", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_pet);
-					mySqlCommandHelper.AddParamInt("expansion", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_expansion);
-					mySqlCommandHelper.AddParamInt("acWrist", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acWrist);
-					mySqlCommandHelper.AddParamInt("acBooster", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acBooster);
-					mySqlCommandHelper.AddParamInt("acTail", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_accTail);
-					mySqlCommandHelper.AddParamInt("transCharacter", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_character);
-					mySqlCommandHelper.AddParamInt("transHead", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_head);
-					mySqlCommandHelper.AddParamInt("transTopBody", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_topBody);
-					mySqlCommandHelper.AddParamInt("transDownBody", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_downBody);
-					mySqlCommandHelper.AddParamInt("transFoot", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_foot);
-					mySqlCommandHelper.AddParamInt("transAcHead", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acHead);
-					mySqlCommandHelper.AddParamInt("transAcFace", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acFace);
-					mySqlCommandHelper.AddParamInt("transAcHand", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acHand);
-					mySqlCommandHelper.AddParamInt("transAcBack", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acBack);
-					mySqlCommandHelper.AddParamInt("transAcNeck", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acNeck);
-					mySqlCommandHelper.AddParamInt("transPet", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_pet);
-					mySqlCommandHelper.AddParamInt("transExpansion", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_expansion);
-					mySqlCommandHelper.AddParamInt("transAcWrist", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acWrist);
-					mySqlCommandHelper.AddParamInt("transAcBooster", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acBooster);
-					mySqlCommandHelper.AddParamInt("transAcTail", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_accTail);
-					mySqlCommandHelper.ExecuteNonQuery();
-					flag = true;
-				}
-				catch (Exception ex)
-				{
-					// MySQL ROW_COUNT()=0 when UPDATE changes no columns (all 65535 keep).
-					// That is success if the character setting row exists.
-					if (ex.Message != null && ex.Message.IndexOf("no avatarCharacterSetting", StringComparison.OrdinalIgnoreCase) >= 0)
-					{
-						flag = CharacterSettingExists(UserNum, m_originAdvancedAvatarInfo.m_realAvatarInfo.m_character);
-						if (!flag)
-						{
-							Log.Error("usp_myRoomSetCharacterSetting Error: {0}", ex.Message);
-						}
-					}
-					else
-					{
-						flag = false;
-						Log.Error("usp_myRoomSetCharacterSetting Error: {0}", ex.Message);
-					}
-				}
+				return true;
 			}
-			if (bChangeCostumeAvatar && flag)
-			{
-				try
-				{
-					using MySqlCommandHelper mySqlCommandHelper2 = new MySqlCommandHelper("usp_myRoomSetCostumeCharacterSetting");
-					mySqlCommandHelper2.AddParamInt("usernum", UserNum);
-					mySqlCommandHelper2.AddParamInt("pcharacter", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_character);
-					mySqlCommandHelper2.AddParamInt("head", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_head);
-					mySqlCommandHelper2.AddParamInt("topbody", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_topBody);
-					mySqlCommandHelper2.AddParamInt("downbody", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_downBody);
-					mySqlCommandHelper2.AddParamInt("foot", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_foot);
-					mySqlCommandHelper2.AddParamInt("acHead", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acHead);
-					mySqlCommandHelper2.AddParamInt("acFace", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acFace);
-					mySqlCommandHelper2.AddParamInt("acHand", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acHand);
-					mySqlCommandHelper2.AddParamInt("acBack", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acBack);
-					mySqlCommandHelper2.AddParamInt("acNeck", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acNeck);
-					mySqlCommandHelper2.AddParamInt("pet", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_pet);
-					mySqlCommandHelper2.AddParamInt("expansion", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_expansion);
-					mySqlCommandHelper2.AddParamInt("acWrist", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acWrist);
-					mySqlCommandHelper2.AddParamInt("acBooster", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acBooster);
-					mySqlCommandHelper2.AddParamInt("acTail", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_accTail);
-					mySqlCommandHelper2.AddParamInt("transCharacter", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_character);
-					mySqlCommandHelper2.AddParamInt("transHead", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_head);
-					mySqlCommandHelper2.AddParamInt("transTopBody", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_topBody);
-					mySqlCommandHelper2.AddParamInt("transDownBody", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_downBody);
-					mySqlCommandHelper2.AddParamInt("transFoot", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_foot);
-					mySqlCommandHelper2.AddParamInt("transAcHead", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acHead);
-					mySqlCommandHelper2.AddParamInt("transAcFace", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acFace);
-					mySqlCommandHelper2.AddParamInt("transAcHand", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acHand);
-					mySqlCommandHelper2.AddParamInt("transAcBack", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acBack);
-					mySqlCommandHelper2.AddParamInt("transAcNeck", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acNeck);
-					mySqlCommandHelper2.AddParamInt("transPet", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_pet);
-					mySqlCommandHelper2.AddParamInt("transExpansion", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_expansion);
-					mySqlCommandHelper2.AddParamInt("transAcWrist", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acWrist);
-					mySqlCommandHelper2.AddParamInt("transAcBooster", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acBooster);
-					mySqlCommandHelper2.AddParamInt("transAcTail", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_accTail);
-					mySqlCommandHelper2.ExecuteNonQuery();
-					flag = true;
-				}
-				catch (Exception ex2)
-				{
-					// PK is fdUserNum only; no-op UPDATE then INSERT hits Duplicate entry.
-					if (ex2.Message != null && ex2.Message.IndexOf("Duplicate", StringComparison.OrdinalIgnoreCase) >= 0)
-					{
-						flag = true;
-					}
-					else
-					{
-						flag = false;
-						Log.Error("usp_myRoomSetCostumeCharacterSetting Error: {0}", ex2.Message);
-					}
-				}
-			}
-			if (bChangeAvatarMode && flag)
-			{
-				try
-				{
-					using MySqlCommandHelper mySqlCommandHelper3 = new MySqlCommandHelper("usp_myRoomSetCostumeModeSetting");
-					mySqlCommandHelper3.AddParamInt("usernum", UserNum);
-					mySqlCommandHelper3.AddParamBoolean("costumeMode", m_transAdvancedAvatarInfo.m_bIsUseCostume);
-					mySqlCommandHelper3.ExecuteNonQuery();
-					return true;
-				}
-				catch (Exception ex3)
-				{
-					flag = false;
-					Log.Error("usp_myRoomSetCostumeModeSetting Error: {0}", ex3.Message);
-					return flag;
-				}
-			}
-			return flag;
-		}
 
-		private static bool CharacterSettingExists(int userNum, int character)
-		{
+			MySqlConnection connection = new MySqlConnection(Conf.Connstr);
+			MySqlTransaction transaction = null;
 			try
 			{
-				using MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr);
-				mySqlConnection.Open();
-				using MySqlCommand mySqlCommand = new MySqlCommand(
-					"SELECT 1 FROM tblavatarcharactersetting WHERE fdUserNum = @u AND fdCharacter = @c LIMIT 1",
-					mySqlConnection);
-				mySqlCommand.Parameters.AddWithValue("@u", userNum);
-				mySqlCommand.Parameters.AddWithValue("@c", character);
-				object obj = mySqlCommand.ExecuteScalar();
-				return obj != null && obj != DBNull.Value;
+				connection.Open();
+
+				// All affected routines are direct DML (no transaction control or nested
+				// CALLs in the Owner-provided live definitions). Refuse to claim atomicity
+				// unless every table touched by this request is transactional.
+				if ((bChangeRealAvatar && !MyRoomTableUsesInnoDb(connection, "tblAvatarCharacterSetting"))
+					|| (bChangeCostumeAvatar && !MyRoomTableUsesInnoDb(connection, "UserCostumeCharacterSetting"))
+					|| (bChangeAvatarMode && !MyRoomTableUsesInnoDb(connection, "UserCostumeModeSetting")))
+				{
+					Log.Error("SaveCharSetting refused: one or more affected MyRoom tables are not InnoDB user={0}", UserNum);
+					return false;
+				}
+
+				transaction = connection.BeginTransaction(IsolationLevel.ReadCommitted);
+
+				if (bChangeRealAvatar)
+				{
+					try
+					{
+						using MySqlCommand cmd = new MySqlCommand("usp_myRoomSetCharacterSetting", connection, transaction);
+						cmd.CommandType = CommandType.StoredProcedure;
+						cmd.Parameters.Add("usernum", MySqlDbType.Int32).Value = UserNum;
+						cmd.Parameters.Add("pcharacter", MySqlDbType.Int32).Value = (int)m_originAdvancedAvatarInfo.m_realAvatarInfo.m_character;
+						cmd.Parameters.Add("transCharacter", MySqlDbType.Int32).Value = (int)m_transAdvancedAvatarInfo.m_realAvatarInfo.m_character;
+						AddMyRoomAvatarParameters(cmd, string.Empty, m_originAdvancedAvatarInfo.m_realAvatarInfo);
+						AddMyRoomAvatarParameters(cmd, "trans", m_transAdvancedAvatarInfo.m_realAvatarInfo);
+						cmd.ExecuteNonQuery();
+					}
+					catch (MySqlException exReal)
+					{
+						// The live routine signals when ROW_COUNT() is zero. An unchanged
+						// all-KEEP packet is still success when the row exists.
+						if (exReal.Message == null
+							|| exReal.Message.IndexOf("no avatarCharacterSetting", StringComparison.OrdinalIgnoreCase) < 0
+							|| !MyRoomCharacterSettingExists(connection, transaction, UserNum,
+								(int)m_originAdvancedAvatarInfo.m_realAvatarInfo.m_character))
+						{
+							throw;
+						}
+					}
+				}
+
+				if (bChangeCostumeAvatar)
+				{
+					try
+					{
+						using MySqlCommand cmd = new MySqlCommand("usp_myRoomSetCostumeCharacterSetting", connection, transaction);
+						cmd.CommandType = CommandType.StoredProcedure;
+						cmd.Parameters.Add("usernum", MySqlDbType.Int32).Value = UserNum;
+						cmd.Parameters.Add("pcharacter", MySqlDbType.Int32).Value = (int)m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_character;
+						cmd.Parameters.Add("transCharacter", MySqlDbType.Int32).Value = (int)m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_character;
+						AddMyRoomAvatarParameters(cmd, string.Empty, m_originAdvancedAvatarInfo.m_costumeAvatarInfo);
+						AddMyRoomAvatarParameters(cmd, "trans", m_transAdvancedAvatarInfo.m_costumeAvatarInfo);
+						cmd.ExecuteNonQuery();
+					}
+					catch (MySqlException exCostume)
+					{
+						// This live table has a single fdUserNum PK. Its legacy procedure
+						// may UPDATE unchanged values (ROW_COUNT=0) then INSERT and hit 1062.
+						if (exCostume.Number != 1062)
+						{
+							throw;
+						}
+					}
+				}
+
+				if (bChangeAvatarMode)
+				{
+					using MySqlCommand cmd = new MySqlCommand("usp_myRoomSetCostumeModeSetting", connection, transaction);
+					cmd.CommandType = CommandType.StoredProcedure;
+					cmd.Parameters.Add("usernum", MySqlDbType.Int32).Value = UserNum;
+					cmd.Parameters.Add("costumeMode", MySqlDbType.Byte).Value = (byte)(m_transAdvancedAvatarInfo.m_bIsUseCostume ? 1 : 0);
+					cmd.ExecuteNonQuery();
+				}
+
+				transaction.Commit();
+				return true;
 			}
 			catch (Exception ex)
 			{
-				Log.Warning("CharacterSettingExists u={0} c={1}: {2}", userNum, character, ex.Message);
+				try { transaction?.Rollback(); } catch { }
+				Log.Error("MyRoomSetCharacterSetting transaction failed user={0} real={1} costume={2} mode={3}: {4}",
+					UserNum, bChangeRealAvatar, bChangeCostumeAvatar, bChangeAvatarMode, ex.ToString());
 				return false;
 			}
+			finally
+			{
+				transaction?.Dispose();
+				connection.Dispose();
+			}
+		}
+
+		private static bool MyRoomTableUsesInnoDb(MySqlConnection connection, string tableName)
+		{
+			using MySqlCommand cmd = new MySqlCommand(
+				"SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=@table LIMIT 1",
+				connection);
+			cmd.Parameters.AddWithValue("@table", tableName);
+			string engine = Convert.ToString(cmd.ExecuteScalar());
+			return string.Equals(engine, "InnoDB", StringComparison.OrdinalIgnoreCase);
+		}
+
+		private static bool MyRoomCharacterSettingExists(MySqlConnection connection, MySqlTransaction transaction, int userNum, int character)
+		{
+			using MySqlCommand cmd = new MySqlCommand(
+				"SELECT 1 FROM tblAvatarCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c LIMIT 1",
+				connection, transaction);
+			cmd.Parameters.AddWithValue("@u", userNum);
+			cmd.Parameters.AddWithValue("@c", character);
+			return cmd.ExecuteScalar() != null;
+		}
+
+		private static void AddMyRoomAvatarParameters(MySqlCommand cmd, string prefix, AvatarInfo info)
+		{
+			AddMyRoomAvatarParameter(cmd, prefix, "head", info.m_head);
+			AddMyRoomAvatarParameter(cmd, prefix, "topbody", info.m_topBody);
+			AddMyRoomAvatarParameter(cmd, prefix, "downbody", info.m_downBody);
+			AddMyRoomAvatarParameter(cmd, prefix, "foot", info.m_foot);
+			AddMyRoomAvatarParameter(cmd, prefix, "acHead", info.m_acHead);
+			AddMyRoomAvatarParameter(cmd, prefix, "acFace", info.m_acFace);
+			AddMyRoomAvatarParameter(cmd, prefix, "acHand", info.m_acHand);
+			AddMyRoomAvatarParameter(cmd, prefix, "acBack", info.m_acBack);
+			AddMyRoomAvatarParameter(cmd, prefix, "acNeck", info.m_acNeck);
+			AddMyRoomAvatarParameter(cmd, prefix, "pet", info.m_pet);
+			AddMyRoomAvatarParameter(cmd, prefix, "expansion", info.m_expansion);
+			AddMyRoomAvatarParameter(cmd, prefix, "acWrist", info.m_acWrist);
+			AddMyRoomAvatarParameter(cmd, prefix, "acBooster", info.m_acBooster);
+			AddMyRoomAvatarParameter(cmd, prefix, "acTail", info.m_accTail);
+			AddMyRoomAvatarParameter(cmd, prefix, "gHead", info.m_ghead);
+			AddMyRoomAvatarParameter(cmd, prefix, "gAccHand", info.m_gaccHand);
+			AddMyRoomAvatarParameter(cmd, prefix, "gAccFoot", info.m_gaccFoot);
+			AddMyRoomAvatarParameter(cmd, prefix, "gTopBody", info.m_gTopBody);
+			AddMyRoomAvatarParameter(cmd, prefix, "gAccPose", info.m_gaccPose);
+			AddMyRoomAvatarParameter(cmd, prefix, "gAccBack", info.m_gaccBack);
+			AddMyRoomAvatarParameter(cmd, prefix, "gAccEvent", info.m_gaccEvent);
+			AddMyRoomAvatarParameter(cmd, prefix, "efHeadBack", info.m_efHeadBack);
+		}
+
+		private static void AddMyRoomAvatarParameter(MySqlCommand cmd, string prefix, string name, ushort value)
+		{
+			string transSuffix = name;
+			if (name == "topbody") transSuffix = "TopBody";
+			else if (name == "downbody") transSuffix = "DownBody";
+			else if (name == "acHead") transSuffix = "AcHead";
+			else if (name == "acFace") transSuffix = "AcFace";
+			else if (name == "acHand") transSuffix = "AcHand";
+			else if (name == "acBack") transSuffix = "AcBack";
+			else if (name == "acNeck") transSuffix = "AcNeck";
+			else if (name == "acWrist") transSuffix = "AcWrist";
+			else if (name == "acBooster") transSuffix = "AcBooster";
+			else if (name == "acTail") transSuffix = "AcTail";
+			else if (!string.IsNullOrEmpty(prefix)) transSuffix = char.ToUpperInvariant(name[0]) + name.Substring(1);
+			string parameterName = string.IsNullOrEmpty(prefix) ? name : prefix + transSuffix;
+			cmd.Parameters.Add(parameterName, MySqlDbType.Int32).Value = (int)value;
 		}
 
 		private static bool MyRoomSetSlotItemSetting(int UserNum, int slotNum, string SlotName, AvatarInfo m_AvatarInfo, AvatarInfo cosAvatar, bool useCostume, out int err)
 		{
 			err = 0;
+			MySqlConnection connection = new MySqlConnection(Conf.Connstr);
+			MySqlTransaction transaction = null;
 			try
 			{
-				// Empty incoming name would wipe a previously saved title.
-				if (string.IsNullOrEmpty(SlotName))
+				connection.Open();
+
+				// The live slot procedure has no transaction-control statements or
+				// nested procedure calls. Require a transactional backing table before
+				// grouping its Real write with the Costume/mode update.
+				using (MySqlCommand engineCheck = new MySqlCommand(
+					"SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='UserMyRoomSlotSettingInfo' LIMIT 1",
+					connection))
 				{
-					using (MySqlConnection peek = new MySqlConnection(Conf.Connstr))
+					string engine = Convert.ToString(engineCheck.ExecuteScalar());
+					if (!string.Equals(engine, "InnoDB", StringComparison.OrdinalIgnoreCase))
 					{
-						peek.Open();
-						using MySqlCommand peekCmd = new MySqlCommand(
-							"SELECT fdSlotName FROM UserMyRoomSlotSettingInfo WHERE fdUserNum=@u AND fdSlotNum=@s LIMIT 1",
-							peek);
-						peekCmd.Parameters.AddWithValue("@u", UserNum);
-						peekCmd.Parameters.AddWithValue("@s", slotNum);
-						object prev = peekCmd.ExecuteScalar();
-						if (prev != null && prev != DBNull.Value)
-						{
-							string keep = Convert.ToString(prev);
-							if (!string.IsNullOrEmpty(keep))
-							{
-								SlotName = keep;
-							}
-						}
-					}
-				}
-				// Ensure slot row exists — SP only auto-inserts slot 0 (err=1 otherwise).
-				using (MySqlConnection ensure = new MySqlConnection(Conf.Connstr))
-				{
-					ensure.Open();
-					using MySqlCommand ins = new MySqlCommand(
-						"INSERT IGNORE INTO UserMyRoomSlotSettingInfo (fdUserNum, fdSlotNum, fdSlotName, fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdTail) VALUES (@u,@s,@n,@c,0,0,0,0,0,0,0,0,0,0,0,0,0,0)",
-						ensure);
-					ins.Parameters.AddWithValue("@u", UserNum);
-					ins.Parameters.AddWithValue("@s", slotNum);
-					ins.Parameters.AddWithValue("@n", SlotName ?? string.Empty);
-					ins.Parameters.AddWithValue("@c", (int)m_AvatarInfo.m_character);
-					try
-					{
-						ins.ExecuteNonQuery();
-					}
-					catch
-					{
-						// Column set may differ; SP update still attempted below.
-					}
-				}
-				using MySqlCommandHelper mySqlCommandHelper = new MySqlCommandHelper("usp_myRoomSetSlotItemSetting");
-				mySqlCommandHelper.AddParamInt("usernum", UserNum);
-				mySqlCommandHelper.AddParamInt("slotNum", slotNum);
-				mySqlCommandHelper.AddParamVarString("pSlotName", SlotName ?? string.Empty);
-				mySqlCommandHelper.AddParamInt("charact", m_AvatarInfo.m_character);
-				mySqlCommandHelper.AddParamInt("head", m_AvatarInfo.m_head);
-				mySqlCommandHelper.AddParamInt("topbody", m_AvatarInfo.m_topBody);
-				mySqlCommandHelper.AddParamInt("downbody", m_AvatarInfo.m_downBody);
-				mySqlCommandHelper.AddParamInt("foot", m_AvatarInfo.m_foot);
-				mySqlCommandHelper.AddParamInt("acHead", m_AvatarInfo.m_acHead);
-				mySqlCommandHelper.AddParamInt("acFace", m_AvatarInfo.m_acFace);
-				mySqlCommandHelper.AddParamInt("acHand", m_AvatarInfo.m_acHand);
-				mySqlCommandHelper.AddParamInt("acBack", m_AvatarInfo.m_acBack);
-				mySqlCommandHelper.AddParamInt("acNeck", m_AvatarInfo.m_acNeck);
-				mySqlCommandHelper.AddParamInt("pet", m_AvatarInfo.m_pet);
-				mySqlCommandHelper.AddParamInt("expansion", m_AvatarInfo.m_expansion);
-				mySqlCommandHelper.AddParamInt("acWrist", m_AvatarInfo.m_acWrist);
-				mySqlCommandHelper.AddParamInt("acBooster", m_AvatarInfo.m_acBooster);
-				mySqlCommandHelper.AddParamInt("acTail", m_AvatarInfo.m_accTail);
-				mySqlCommandHelper.ExecuteSingle();
-				if (mySqlCommandHelper.HasResult())
-				{
-					err = mySqlCommandHelper.GetInt("ret");
-					if (err != 0)
-					{
+						Log.Error("MyRoom preset save refused: UserMyRoomSlotSettingInfo is not InnoDB (engine={0})", engine);
 						return false;
 					}
 				}
-				else
+
+				transaction = connection.BeginTransaction(IsolationLevel.ReadCommitted);
+
+				// Empty incoming name must not wipe a previously saved title.
+				if (string.IsNullOrEmpty(SlotName))
 				{
-					return false;
+					using MySqlCommand peekCmd = new MySqlCommand(
+						"SELECT fdSlotName FROM UserMyRoomSlotSettingInfo WHERE fdUserNum=@u AND fdSlotNum=@s LIMIT 1",
+						connection, transaction);
+					peekCmd.Parameters.AddWithValue("@u", UserNum);
+					peekCmd.Parameters.AddWithValue("@s", slotNum);
+					object prev = peekCmd.ExecuteScalar();
+					if (prev != null && prev != DBNull.Value)
+					{
+						string keep = Convert.ToString(prev);
+						if (!string.IsNullOrEmpty(keep))
+						{
+							SlotName = keep;
+						}
+					}
 				}
-				// Costume half + mode (columns added for Thai dual-half slots).
-				using (MySqlConnection cosConn = new MySqlConnection(Conf.Connstr))
+
+				// Do not manufacture a row for nonzero slots here. The live stored
+				// procedure deliberately returns ret=1 when a nonzero slot row does
+				// not already exist (unowned/unavailable slot). Slot 0 creation is
+				// handled by the procedure itself. Pre-inserting here would bypass
+				// that entitlement/existence check.
+				// Run the existing live Real-half procedure on the same connection and
+				// transaction. Its ret=1 means the requested slot row was not updated.
+				using (MySqlCommand saveCmd = new MySqlCommand("usp_myRoomSetSlotItemSetting", connection, transaction))
 				{
-					cosConn.Open();
-					using MySqlCommand cosCmd = new MySqlCommand(
-						@"UPDATE UserMyRoomSlotSettingInfo SET
-							fdCosCharacter=@cc, fdCosHead=@ch, fdCosTopBody=@ct, fdCosDownBody=@cd, fdCosFoot=@cf,
-							fdCosACHead=@cah, fdCosACFace=@caf, fdCosACHand=@cak, fdCosACBack=@cab, fdCosACNeck=@can,
-							fdCosPet=@cp, fdCosExpansion=@ce, fdCosACWrist=@cw, fdCosACBooster=@cb, fdCosTail=@ctl,
-							fdCostumeMode=@cm
-						WHERE fdUserNum=@u AND fdSlotNum=@s",
-						cosConn);
+					saveCmd.CommandType = CommandType.StoredProcedure;
+					saveCmd.Parameters.Add("usernum", MySqlDbType.Int32).Value = UserNum;
+					saveCmd.Parameters.Add("slotNum", MySqlDbType.Int32).Value = slotNum;
+					saveCmd.Parameters.Add("pSlotName", MySqlDbType.VarString).Value = SlotName ?? string.Empty;
+					saveCmd.Parameters.Add("charact", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_character;
+					saveCmd.Parameters.Add("head", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_head;
+					saveCmd.Parameters.Add("topbody", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_topBody;
+					saveCmd.Parameters.Add("downbody", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_downBody;
+					saveCmd.Parameters.Add("foot", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_foot;
+					saveCmd.Parameters.Add("acHead", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acHead;
+					saveCmd.Parameters.Add("acFace", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acFace;
+					saveCmd.Parameters.Add("acHand", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acHand;
+					saveCmd.Parameters.Add("acBack", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acBack;
+					saveCmd.Parameters.Add("acNeck", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acNeck;
+					saveCmd.Parameters.Add("pet", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_pet;
+					saveCmd.Parameters.Add("expansion", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_expansion;
+					saveCmd.Parameters.Add("acWrist", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acWrist;
+					saveCmd.Parameters.Add("acBooster", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acBooster;
+					saveCmd.Parameters.Add("acTail", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_accTail;
+					saveCmd.Parameters.Add("gHead", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_ghead;
+					saveCmd.Parameters.Add("gAccHand", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gaccHand;
+					saveCmd.Parameters.Add("gAccFoot", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gaccFoot;
+					saveCmd.Parameters.Add("gTopBody", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gTopBody;
+					saveCmd.Parameters.Add("gAccPose", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gaccPose;
+					saveCmd.Parameters.Add("gAccBack", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gaccBack;
+					saveCmd.Parameters.Add("gAccEvent", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gaccEvent;
+					saveCmd.Parameters.Add("efHeadBack", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_efHeadBack;
+					using (MySqlDataReader reader = saveCmd.ExecuteReader(CommandBehavior.SingleRow))
+					{
+						if (!reader.Read())
+						{
+							err = 1;
+						}
+						else
+						{
+							err = Convert.ToInt32(reader["ret"]);
+						}
+					}
+					if (err != 0)
+					{
+						transaction.Rollback();
+						return false;
+					}
+				}
+
+				// Persist Costume half + mode in the same transaction as the Real SP.
+				using (MySqlCommand cosCmd = new MySqlCommand(
+					@"UPDATE UserMyRoomSlotSettingInfo SET
+						fdCosCharacter=@cc, fdCosHead=@ch, fdCosTopBody=@ct, fdCosDownBody=@cd, fdCosFoot=@cf,
+						fdCosACHead=@cah, fdCosACFace=@caf, fdCosACHand=@cak, fdCosACBack=@cab, fdCosACNeck=@can,
+						fdCosPet=@cp, fdCosExpansion=@ce, fdCosACWrist=@cw, fdCosACBooster=@cb, fdCosTail=@ctl,
+						fdCosGHead=@cgh, fdCosGAccHand=@cgah, fdCosGAccFoot=@cgaf, fdCosGTopBody=@cgtb,
+						fdCosGAccPose=@cgap, fdCosGAccBack=@cgab, fdCosGAccEvent=@cgae, fdCosEFHeadBack=@cef,
+						fdCostumeMode=@cm
+				  WHERE fdUserNum=@u AND fdSlotNum=@s",
+					connection, transaction))
+				{
 					cosCmd.Parameters.AddWithValue("@u", UserNum);
 					cosCmd.Parameters.AddWithValue("@s", slotNum);
 					cosCmd.Parameters.AddWithValue("@cc", (int)cosAvatar.m_character);
@@ -1897,16 +2095,33 @@ namespace AgentServer.Packet
 					cosCmd.Parameters.AddWithValue("@cw", (int)cosAvatar.m_acWrist);
 					cosCmd.Parameters.AddWithValue("@cb", (int)cosAvatar.m_acBooster);
 					cosCmd.Parameters.AddWithValue("@ctl", (int)cosAvatar.m_accTail);
+					cosCmd.Parameters.AddWithValue("@cgh", (int)cosAvatar.m_ghead);
+					cosCmd.Parameters.AddWithValue("@cgah", (int)cosAvatar.m_gaccHand);
+					cosCmd.Parameters.AddWithValue("@cgaf", (int)cosAvatar.m_gaccFoot);
+					cosCmd.Parameters.AddWithValue("@cgtb", (int)cosAvatar.m_gTopBody);
+					cosCmd.Parameters.AddWithValue("@cgap", (int)cosAvatar.m_gaccPose);
+					cosCmd.Parameters.AddWithValue("@cgab", (int)cosAvatar.m_gaccBack);
+					cosCmd.Parameters.AddWithValue("@cgae", (int)cosAvatar.m_gaccEvent);
+					cosCmd.Parameters.AddWithValue("@cef", (int)cosAvatar.m_efHeadBack);
 					cosCmd.Parameters.AddWithValue("@cm", useCostume ? 1 : 0);
 					cosCmd.ExecuteNonQuery();
 				}
+
+				transaction.Commit();
 				return true;
 			}
 			catch (Exception ex)
 			{
-				Log.Error("usp_myRoomSetSlotItemSetting Error: {0}", ex.ToString());
+				try { transaction?.Rollback(); } catch { }
+				Log.Error("usp_myRoomSetSlotItemSetting transaction failed user={0} slot={1}: {2}",
+					UserNum, slotNum, ex.ToString());
+				return false;
 			}
-			return false;
+			finally
+			{
+				transaction?.Dispose();
+				connection.Dispose();
+			}
 		}
 
 		private static void MyRoomGetUserSlotInfo(int UserNum, out List<MyRoomSlotInfo> m_vSlotInfo)
@@ -2111,15 +2326,30 @@ namespace AgentServer.Packet
 			}
 			if (flag)
 			{
-				ShopItemTable.getItemDataFromItemDescNum(itemnum, out var itemData);
-				User.updateItemOnOff(itemnum, bOnOff, out var offItemInfo, out var onItemInfo);
-				if (User.isInRoom(out var room))
+				bool cacheHasBefore = User.activeItem.HasItem(itemnum);
+				bool cacheOnBefore = User.activeItem.IsItemON(itemnum);
+				bool catalogFound = ShopItemTable.getItemDataFromItemDescNum(itemnum, out var itemData);
+				if (!catalogFound || itemData == null)
 				{
-					ServerStatus.ToRoomServer(new eRoom_UPDATE_ITEM_ONOFF_INFO(User, itemnum, itemData.m_iOnOffType, itemData.m_iPosition, bOnOff, offItemInfo, onItemInfo, last), room.RoomServerID);
+					Log.Warning("[ItemOnOffTrace] DB accepted toggle but item catalog entry is missing. user={UserNum} item={ItemNum} requestedOn={RequestedOn} cacheHasBefore={CacheHasBefore} cacheOnBefore={CacheOnBefore}", User.UserNum, itemnum, bOnOff, cacheHasBefore, cacheOnBefore);
+					return flag;
+				}
+				// Server-side updateItemOnOff treats type 2 as group and every other type as single.
+				// R187237 client ACK/Room handlers accept only wire types 1 (single) or 2 (group).
+				int clientOnOffType = itemData.m_iOnOffType == 2 ? 2 : 1;
+				User.updateItemOnOff(itemnum, bOnOff, out var offItemInfo, out var onItemInfo);
+				bool cacheHasAfter = User.activeItem.HasItem(itemnum);
+				bool cacheOnAfter = User.activeItem.IsItemON(itemnum);
+				User.mixUserItemAttr();
+				bool inRoom = User.isInRoom(out var room);
+				Log.Information("[ItemOnOffTrace] DB accepted toggle. user={UserNum} item={ItemNum} requestedOn={RequestedOn} dbOnOffType={DbOnOffType} position={Position} cacheHasBefore={CacheHasBefore} cacheOnBefore={CacheOnBefore} cacheHasAfter={CacheHasAfter} cacheOnAfter={CacheOnAfter} offItem={OffItem} onItem={OnItem} inRoom={InRoom}", User.UserNum, itemnum, bOnOff, itemData.m_iOnOffType, itemData.m_iPosition, cacheHasBefore, cacheOnBefore, cacheHasAfter, cacheOnAfter, offItemInfo.m_iItemDescNum, onItemInfo.m_iItemDescNum, inRoom);
+				if (inRoom)
+				{
+					ServerStatus.ToRoomServer(new eRoom_UPDATE_ITEM_ONOFF_INFO(User, itemnum, clientOnOffType, itemData.m_iPosition, bOnOff, offItemInfo, onItemInfo, last), room.RoomServerID);
 				}
 				else
 				{
-					User.Connection.SendAsync(new ITEM_ONOFF_ACK(itemnum, itemData.m_iOnOffType, itemData.m_iPosition, bOnOff, last));
+					User.Connection.SendAsync(new ITEM_ONOFF_ACK(itemnum, clientOnOffType, itemData.m_iPosition, bOnOff, last));
 				}
 			}
 			// Task 14.8-C: a refusal sends nothing back, which is what the inherited source did and the only
@@ -2127,7 +2357,10 @@ namespace AgentServer.Packet
 			// from 14.8-B - re-armed the client's equip retransmit: 23,481 C->S 118 requests against 23,481
 			// isOn=0 answers over four boots with no end, versus 7 requests and 0 answers that stopped in 111 ms.
 			// Echoing isOn = bOnOff would end it too, by telling the client an item the database refused is
-			// equipped, so the terminating fix here is the missing tblAvatarUser row: DW-028 and its proposal.
+			// equipped. The earlier 2026-11 refusal was attributed to a missing ownership row, but the Owner
+			// later supplied tblAvatarUser row fdNum=4 (user=1, item=58018, count=1, using=1, got=2026-11-23).
+			// Do not treat the historical diagnosis as the current cause: trace usp_item_On -> usp_hasUserItem
+			// and the item's CPK mapping against the live definitions before proposing any DB or code change.
 			return flag;
 		}
 
@@ -2407,6 +2640,9 @@ namespace AgentServer.Packet
 				{
 					User.activeItem.replaceItemInfoByItem(item);
 				}
+				// The ACK constructor refreshes userItemAttr; recompute after activeItem
+				// has also received the procedure's returned state.
+				User.mixUserItemAttr();
 				if (User.isInRoom(out var room))
 				{
 					ServerStatus.ToRoomServer(new eRoom_CHANGE_USER_ACTIVE_ITEM_ONE(User, cActiveItems, dictionary, last), room.RoomServerID);
@@ -2428,8 +2664,10 @@ namespace AgentServer.Packet
 				mySqlCommandHelper.AddParamInt("pcharacter", character);
 				mySqlCommandHelper.AddParamInt("statType", statType);
 				mySqlCommandHelper.Execute();
+				int resultRows = 0;
 				while (mySqlCommandHelper.HasResult())
 				{
+					resultRows++;
 					tR = mySqlCommandHelper.GetLongConvert("remain");
 					statNum = mySqlCommandHelper.GetInt("statNum");
 					short @short = mySqlCommandHelper.GetShort("AttrType");
@@ -2437,7 +2675,21 @@ namespace AgentServer.Packet
 					userItemAttrInfo.m_iItemDescNum = mySqlCommandHelper.GetInt("itemDescNum");
 					userItemAttrInfo.m_ItemAttr[@short] = @float;
 				}
-				flag = true;
+				if (Conf.ProtocolDebug)
+				{
+					Log.Warning("MyRoomStatus DB action=reset userNum={0} character={1} resetType={2} rows={3} itemDescNum={4} attrCount={5} statNum={6} remain={7}",
+						User.UserNum, character, statType, resultRows, userItemAttrInfo.m_iItemDescNum,
+						userItemAttrInfo.m_ItemAttr.Count, statNum, tR);
+				}
+				// Reset ACK requires a returned stat preview. An empty result is not a valid success.
+				flag = resultRows > 0 && userItemAttrInfo.m_iItemDescNum > 0
+					&& userItemAttrInfo.m_ItemAttr.Count > 0;
+				if (!flag)
+				{
+					Log.Warning("MyRoomStatus DB returned no usable Reset preview userNum={0} character={1} resetType={2} rows={3} itemDescNum={4} attrCount={5}",
+						User.UserNum, character, statType, resultRows, userItemAttrInfo.m_iItemDescNum,
+						userItemAttrInfo.m_ItemAttr.Count);
+				}
 			}
 			catch (Exception ex)
 			{
@@ -2464,14 +2716,30 @@ namespace AgentServer.Packet
 				mySqlCommandHelper.AddParamInt("pcharacter", character);
 				mySqlCommandHelper.AddParamInt("statNum", statNum);
 				mySqlCommandHelper.Execute();
+				int resultRows = 0;
 				while (mySqlCommandHelper.HasResult())
 				{
+					resultRows++;
 					short @short = mySqlCommandHelper.GetShort("AttrType");
 					float @float = mySqlCommandHelper.GetFloat("AttrValue");
 					userItemAttrInfo.m_iItemDescNum = mySqlCommandHelper.GetInt("itemDescNum");
 					userItemAttrInfo.m_ItemAttr[@short] = @float;
 				}
-				flag = true;
+				if (Conf.ProtocolDebug)
+				{
+					Log.Warning("MyRoomStatus DB action=confirm userNum={0} character={1} statNum={2} rows={3} itemDescNum={4} attrCount={5}",
+						User.UserNum, character, statNum, resultRows, userItemAttrInfo.m_iItemDescNum,
+						userItemAttrInfo.m_ItemAttr.Count);
+				}
+				// Do not replace active in-memory attributes with an empty/invalid result.
+				flag = resultRows > 0 && userItemAttrInfo.m_iItemDescNum > 0
+					&& userItemAttrInfo.m_ItemAttr.Count > 0;
+				if (!flag)
+				{
+					Log.Warning("MyRoomStatus DB returned no usable Confirm attributes userNum={0} character={1} statNum={2} rows={3} itemDescNum={4} attrCount={5}",
+						User.UserNum, character, statNum, resultRows, userItemAttrInfo.m_iItemDescNum,
+						userItemAttrInfo.m_ItemAttr.Count);
+				}
 			}
 			catch (Exception ex)
 			{
@@ -2536,7 +2804,8 @@ namespace AgentServer.Packet
 				using MySqlCommand cmd = new MySqlCommand(
 					@"SELECT fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot,
 fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion,
-fdACWrist, fdACBooster, IFNULL(fdPart,0) AS fdPart
+fdACWrist, fdACBooster, IFNULL(fdPart,0) AS fdPart,
+fdGHead, fdGAccHand, fdGAccFoot, fdGTopBody, fdGAccPose, fdGAccBack, fdGAccEvent, fdEFHeadBack
 FROM UserCostumeCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c LIMIT 1", conn);
 				cmd.Parameters.AddWithValue("@u", userNum);
 				cmd.Parameters.AddWithValue("@c", characterKind);
@@ -2560,6 +2829,14 @@ FROM UserCostumeCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c LIMIT 1",
 				cos.SetWear(12, (ushort)r.GetInt32(12));
 				cos.SetWear(13, (ushort)r.GetInt32(13));
 				cos.SetWear(14, (ushort)r.GetInt32(14));
+				cos.m_ghead = (ushort)r.GetInt32(15);
+				cos.m_gaccHand = (ushort)r.GetInt32(16);
+				cos.m_gaccFoot = (ushort)r.GetInt32(17);
+				cos.m_gTopBody = (ushort)r.GetInt32(18);
+				cos.m_gaccPose = (ushort)r.GetInt32(19);
+				cos.m_gaccBack = (ushort)r.GetInt32(20);
+				cos.m_gaccEvent = (ushort)r.GetInt32(21);
+				cos.m_efHeadBack = (ushort)r.GetInt32(22);
 				return true;
 			}
 			catch (Exception ex)
@@ -2603,15 +2880,17 @@ WHERE t1.fdUserNum=@u AND (
 				}
 				using (MySqlCommand upsert = new MySqlCommand(@"
 INSERT IGNORE INTO tblAvatarCharacterSetting
-  (fdUserNum, fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdPart)
-VALUES (@u, @c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", conn))
+  (fdUserNum, fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdPart,
+   fdGHead, fdGAccHand, fdGAccFoot, fdGTopBody, fdGAccPose, fdGAccBack, fdGAccEvent, fdEFHeadBack)
+VALUES (@u, @c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", conn))
 				{
 					upsert.Parameters.AddWithValue("@u", userNum);
 					upsert.Parameters.AddWithValue("@c", characterKind);
 					upsert.ExecuteNonQuery();
 				}
 				using MySqlCommand sel = new MySqlCommand(@"
-SELECT fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdPart
+SELECT fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdPart,
+fdGHead, fdGAccHand, fdGAccFoot, fdGTopBody, fdGAccPose, fdGAccBack, fdGAccEvent, fdEFHeadBack
 FROM tblAvatarCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c", conn);
 				sel.Parameters.AddWithValue("@u", userNum);
 				sel.Parameters.AddWithValue("@c", characterKind);
@@ -2635,6 +2914,14 @@ FROM tblAvatarCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c", conn);
 				info.m_acWrist = Convert.ToUInt16(r["fdACWrist"]);
 				info.m_acBooster = Convert.ToUInt16(r["fdACBooster"]);
 				info.m_accTail = Convert.ToUInt16(r["fdPart"]);
+				info.m_ghead = Convert.ToUInt16(r["fdGHead"]);
+				info.m_gaccHand = Convert.ToUInt16(r["fdGAccHand"]);
+				info.m_gaccFoot = Convert.ToUInt16(r["fdGAccFoot"]);
+				info.m_gTopBody = Convert.ToUInt16(r["fdGTopBody"]);
+				info.m_gaccPose = Convert.ToUInt16(r["fdGAccPose"]);
+				info.m_gaccBack = Convert.ToUInt16(r["fdGAccBack"]);
+				info.m_gaccEvent = Convert.ToUInt16(r["fdGAccEvent"]);
+				info.m_efHeadBack = Convert.ToUInt16(r["fdEFHeadBack"]);
 				return true;
 			}
 			catch (Exception ex)
@@ -2679,7 +2966,7 @@ FROM tblAvatarCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c", conn);
 			{
 				try
 				{
-					User.setAvatarInfoAndSendTCP(advancedAvatarInfo);
+					User.setAvatarInfoAndSendTCP(advancedAvatarInfo, replaceAvatarState: true);
 				}
 				catch (Exception exSend)
 				{

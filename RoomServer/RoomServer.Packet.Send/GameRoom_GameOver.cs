@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_GameOver(byte pos, int type, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_GAME_OVER_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GAME_OVER_ACK);
 			ns.Write(pos);
 			ns.Write(type);
 			_ = last;

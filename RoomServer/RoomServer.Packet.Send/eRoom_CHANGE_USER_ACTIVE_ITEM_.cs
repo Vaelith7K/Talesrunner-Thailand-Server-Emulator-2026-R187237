@@ -9,7 +9,7 @@ namespace RoomServer.Packet.Send
 	{
 		public eRoom_CHANGE_USER_ACTIVE_ITEM_ONE(Account User, byte byChangeFlag, CActiveItems activeItem, CUserItemAttrManager useritemattr, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_CHANGE_USER_ACTIVE_ITEM_ONE);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_CHANGE_USER_ACTIVE_ITEM_ONE);
 			ns.Write(User.RoomPos);
 			ns.Write(byChangeFlag);
 			activeItem.encodeActiveItemsForRoom(ns, User.advancedAvatarInfo, User.avatarLock);

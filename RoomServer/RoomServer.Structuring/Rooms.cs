@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Linq;
+using System.Threading;
 
 namespace RoomServer.Structuring
 {
@@ -8,6 +9,18 @@ namespace RoomServer.Structuring
 		public static ConcurrentDictionary<int, NormalRoom> RoomList = new ConcurrentDictionary<int, NormalRoom>();
 
 		public static int GuildMatchRoomID = 1;
+
+		public static void ObserveGuildMatchRoomID(int id)
+		{
+			if (id <= 0) return;
+			int current;
+			do
+			{
+				current = Volatile.Read(ref GuildMatchRoomID);
+				if (current >= id) return;
+			}
+			while (Interlocked.CompareExchange(ref GuildMatchRoomID, id, current) != current);
+		}
 
 		public static ConcurrentDictionary<int, NormalRoom> PublicFarmRoom { get; } = new ConcurrentDictionary<int, NormalRoom>();
 

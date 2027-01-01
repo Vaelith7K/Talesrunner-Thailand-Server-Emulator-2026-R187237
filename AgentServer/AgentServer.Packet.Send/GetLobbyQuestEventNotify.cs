@@ -1,3 +1,4 @@
+using AgentServer.Holders;
 using AgentServer.Structuring.Opcode;
 using LocalCommons.Network;
 
@@ -8,7 +9,13 @@ namespace AgentServer.Packet.Send
 		public GetLobbyQuestEventNotify(byte last)
 		{
 			ns.WriteOP(Opcodes.eServer_LOBBY_QUEST_EVENT_INFO_NOTIFY);
-			ns.WriteHex("010400000001000000020000000300000004000000");
+			ns.Write((byte)1);
+			ns.Write(MissionHolder.LobbyQuestEventTypes.Count);
+			foreach (int type in MissionHolder.LobbyQuestEventTypes)
+			{
+				ns.Write(type);
+			}
+			_ = last;
 		}
 	}
 }

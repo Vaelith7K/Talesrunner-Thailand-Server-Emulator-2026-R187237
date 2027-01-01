@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public Amsan_LapTime(int unk, byte round, byte pos, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ROOM_EVENT);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ROOM_EVENT);
 			ns.Write(unk);
 			ns.Write(pos);
 			ns.Write(round);

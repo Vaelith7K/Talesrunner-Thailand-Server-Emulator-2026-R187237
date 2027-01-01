@@ -54,10 +54,42 @@ namespace AgentServer.Packet
 				int joinPartyType;
 				int SubPartyType;
 				eCompetitionEventResult result;
-				bool alreadyJoined = TryLoadExistingParty(currentAccount.UserNum, out joinPartyType, out SubPartyType);
+				int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
+				bool isR188607 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				if (isR188607 && reader != null)
+				{
+					// Observe the Client's PartyJoin request without advancing PacketReader.
+					// The R188607 sender currently known from the Client image has a WORD body,
+					// but its semantic meaning and Atelier callback owner are not proven yet.
+					byte[] requestBuffer = reader.Buffer;
+					int requestOffset = reader.Offset;
+					int requestRemaining = reader.Remaining;
+					int captureLength = requestRemaining > 0 ? Math.Min(requestRemaining, 16) : 0;
+					bool validOffset = requestBuffer != null && requestOffset >= 0 && requestOffset <= requestBuffer.Length;
+					if (!validOffset)
+					{
+						captureLength = 0;
+					}
+					else if (captureLength > requestBuffer.Length - requestOffset)
+					{
+						captureLength = requestBuffer.Length - requestOffset;
+					}
+					string requestHex = captureLength > 0
+						? BitConverter.ToString(requestBuffer, requestOffset, captureLength)
+						: string.Empty;
+					string firstWordLE = validOffset && requestRemaining >= 2 && requestOffset + 2 <= requestBuffer.Length
+						? "0x" + BitConverter.ToUInt16(requestBuffer, requestOffset).ToString("X4")
+						: "<unavailable>";
+					Log.Information(
+						"R188607 PartyJoin request body (non-consuming) user={0} offset={1} remaining={2} captured={3} firstWordLE={4}",
+						currentAccount.UserNum, requestOffset, requestRemaining, requestHex, firstWordLE);
+				}
+				bool alreadyJoined = isR188607
+					? TryLoadExistingPartyForEvent(currentAccount.UserNum, activeEventType, out joinPartyType, out SubPartyType)
+					: TryLoadExistingParty(currentAccount.UserNum, out joinPartyType, out SubPartyType);
 				if (!alreadyJoined)
 				{
-					competitionEvent_partyJoin(currentAccount.UserNum, out exinfo, out joinPartyType, out SubPartyType, out result, out alreadyJoined);
+					competitionEvent_partyJoin(currentAccount.UserNum, activeEventType, isR188607, out exinfo, out joinPartyType, out SubPartyType, out result, out alreadyJoined);
 				}
 				else
 				{
@@ -71,16 +103,29 @@ namespace AgentServer.Packet
 						currentAccount.UserNum, joinPartyType, SubPartyType);
 					currentAccount.PartyType = (short)joinPartyType;
 					currentAccount.SubPartyType = SubPartyType;
-					competitionEvent_partyUserInfo(currentAccount.UserNum, out SubPartyType, out var existingInfo);
-					if (SubPartyType > 0)
+					List<CompetitionPartyUserInfo> existingInfo;
+					if (isR188607)
+					{
+						competitionEvent_partyUserInfo(currentAccount.UserNum, joinPartyType, activeEventType, out SubPartyType, out existingInfo);
+					}
+					else
+					{
+						competitionEvent_partyUserInfo(currentAccount.UserNum, out SubPartyType, out existingInfo);
+					}
+					if (isR188607 || SubPartyType > 0)
 					{
 						currentAccount.SubPartyType = SubPartyType;
 					}
 					currentAccount.CompetitionEventJoinAckSent = true;
+					TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_alreadyJoined_PartyUserInfo_ACK");
 					Client.SendAsync(new CompetitionEvent_PartyUserInfo(joinPartyType, SubPartyType, existingInfo, last));
 					Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
-					Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+					SendSeasonChannelSchedule(Client, last);
 					return;
+				}
+				if (result == eCompetitionEventResult.eCompetitionEventResult_OK)
+				{
+					TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_ACK");
 				}
 				Client.SendAsync(new CompetitionEvent_PartyJoinOK(result, joinPartyType, SubPartyType, exinfo, last));
 				if (result == eCompetitionEventResult.eCompetitionEventResult_OK)
@@ -88,14 +133,23 @@ namespace AgentServer.Packet
 					currentAccount.CompetitionEventJoinAckSent = true;
 					currentAccount.PartyType = (short)joinPartyType;
 					currentAccount.SubPartyType = SubPartyType;
-					competitionEvent_partyUserInfo(currentAccount.UserNum, out SubPartyType, out var partyUserInfo);
-					if (SubPartyType > 0)
+					List<CompetitionPartyUserInfo> partyUserInfo;
+					if (isR188607)
+					{
+						competitionEvent_partyUserInfo(currentAccount.UserNum, joinPartyType, activeEventType, out SubPartyType, out partyUserInfo);
+					}
+					else
+					{
+						competitionEvent_partyUserInfo(currentAccount.UserNum, out SubPartyType, out partyUserInfo);
+					}
+					if (isR188607 || SubPartyType > 0)
 					{
 						currentAccount.SubPartyType = SubPartyType;
 					}
+					TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_PartyUserInfo_ACK");
 					Client.SendAsync(new CompetitionEvent_PartyUserInfo(joinPartyType, SubPartyType, partyUserInfo, last));
 					Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
-					Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+					SendSeasonChannelSchedule(Client, last);
 				}
 			}
 		}
@@ -103,14 +157,59 @@ namespace AgentServer.Packet
 		public static void Handle_PartyUserInfo(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
-			competitionEvent_partyUserInfo(currentAccount.UserNum, out var SubPartyType, out var CompetitionPartyInfo);
+			bool isR188607 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
 			int partyType = currentAccount.PartyType;
-			if (partyType <= 0 && TryLoadExistingParty(currentAccount.UserNum, out int loadedParty, out int loadedSub))
+
+			if (isR188607)
 			{
-				partyType = loadedParty;
-				SubPartyType = loadedSub;
-				currentAccount.PartyType = (short)loadedParty;
-				currentAccount.SubPartyType = loadedSub;
+				// The login-loaded PartyType is not sufficient for this new Client event:
+				// always re-resolve membership against the active EventType so an old
+				// event's PartyType cannot leak into the Atelier Type47 gate.
+				if (TryLoadExistingPartyForEvent(
+					currentAccount.UserNum, activeEventType, out int loadedParty, out int loadedSub))
+				{
+					partyType = loadedParty;
+					currentAccount.PartyType = (short)loadedParty;
+					currentAccount.SubPartyType = loadedSub;
+				}
+				else
+				{
+					partyType = 0;
+					currentAccount.PartyType = 0;
+					currentAccount.SubPartyType = 0;
+				}
+
+				competitionEvent_partyUserInfo(
+					currentAccount.UserNum, partyType, activeEventType, out int activeSubPartyType, out var activeRows);
+				// The active-event result is authoritative, including a valid no-subparty value of zero.
+				currentAccount.SubPartyType = activeSubPartyType;
+
+				if (partyType > 0)
+				{
+					// Never emit JoinOK here — empty JoinOK still pops first-join reward UI.
+					currentAccount.CompetitionEventJoinAckSent = true;
+				}
+				TraceR188607Type47GateWrite(Client, partyType, activeSubPartyType, "Handle_PartyUserInfo_REQ");
+				// Match the proven PartyJoin/already-member response order: establish the
+				// Client's active PartyUserInfo before sending the stage/capacity lists.
+				Client.SendAsync(new CompetitionEvent_PartyUserInfo(partyType, activeSubPartyType, activeRows, last));
+				if (partyType > 0)
+				{
+					Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
+					SendSeasonChannelSchedule(Client, last);
+				}
+				return;
+			}
+
+			// Preserve the legacy behavior for all non-R188607 profiles.
+			competitionEvent_partyUserInfo(currentAccount.UserNum, out var SubPartyType, out var CompetitionPartyInfo);
+			if (partyType <= 0 && TryLoadExistingParty(currentAccount.UserNum, out int legacyParty, out int legacySub))
+			{
+				partyType = legacyParty;
+				SubPartyType = legacySub;
+				currentAccount.PartyType = (short)legacyParty;
+				currentAccount.SubPartyType = legacySub;
 			}
 			else if (SubPartyType > 0)
 			{
@@ -127,26 +226,75 @@ namespace AgentServer.Packet
 			}
 			if (partyType > 0)
 			{
-				// Never emit JoinOK here — empty JoinOK still pops first-join reward UI.
-				// PartyType comes from login LoadParty / first Handle_PartyJoin only.
 				currentAccount.CompetitionEventJoinAckSent = true;
 				Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
-				Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+				SendSeasonChannelSchedule(Client, last);
 			}
+			TraceR188607Type47GateWrite(Client, partyType, SubPartyType, "Handle_PartyUserInfo_REQ");
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(partyType, SubPartyType, CompetitionPartyInfo, last));
 		}
 
+		private static void TraceR188607Type47GateWrite(
+			ClientConnection client, int partyType, int subPartyType, string packetName)
+		{
+			if (client == null ||
+				!string.Equals(client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				return;
+			}
+
+			Log.Information(
+				"R188607 Type47 gate writer queued connectionId={ConnectionId} session={Session} user={UserNum} packet={PacketName} status=0 partyType={PartyType} subPartyType={SubPartyType}",
+				client.ConnectionId, client.session,
+				client.CurrentAccount != null ? client.CurrentAccount.UserNum : 0,
+				packetName, partyType, subPartyType);
+		}
 		/// <summary>Load joined AnimalVillage party onto the account at login so intro can skip.</summary>
-		public static void LoadPartyOntoAccount(Account account)
+		public static void LoadPartyOntoAccount(Account account, bool traceR188607Gate = false, string connectionId = null, int connectionSession = 0)
 		{
 			if (account == null || account.UserNum <= 0)
 			{
 				return;
 			}
-			if (TryLoadExistingParty(account.UserNum, out int party, out int sub) && party > 0)
+
+			// R188607 uses the active EventType membership as the only source
+			// allowed to populate Type47 PartyType/SubPartyType. Legacy login fields
+			// may refer to a different event and must not cross the profile boundary.
+			short loginPartyType = account.PartyType;
+			int party = 0;
+			int sub = 0;
+			bool persistedPartyLookupSucceeded;
+			bool persistedPartyFound = traceR188607Gate
+				? TryLoadExistingPartyForEvent(account.UserNum, ServerSettingHolder.ServerSettings.useCompetitionEvent,
+					out party, out sub, out persistedPartyLookupSucceeded)
+				: TryLoadExistingParty(account.UserNum, out party, out sub, out persistedPartyLookupSucceeded);
+			bool persistedPartyApplied = persistedPartyFound && party > 0;
+
+			if (traceR188607Gate)
 			{
+				// No active-event row is the expected pre-join state. Zero is also a
+				// valid SubPartyType; do not synthesize a mapping from another event.
+				account.PartyType = persistedPartyApplied ? (short)party : (short)0;
+				account.SubPartyType = persistedPartyApplied ? sub : 0;
+			}
+			else if (persistedPartyApplied)
+			{
+				// Keep the old profile's PartyType and default-SubParty behavior.
 				account.PartyType = (short)party;
 				account.SubPartyType = sub > 0 ? sub : EnsureDefaultSubParty(party);
+			}
+
+			if (traceR188607Gate)
+			{
+				string source = persistedPartyApplied
+					? "UserCompetitionEventPartyInfo"
+					: (persistedPartyLookupSucceeded
+						? "no-active-event-membership-cleared"
+						: "active-event-lookup-failed-cleared");
+				Log.Information(
+					"R188607 Type47 PartyType resolution connectionId={ConnectionId} session={Session} user={UserNum} loginPartyType={LoginPartyType} persistedPartyLookupSucceeded={PersistedPartyLookupSucceeded} persistedPartyRowFound={PersistedPartyRowFound} persistedPartyType={PersistedPartyType} persistedPartyApplied={PersistedPartyApplied} effectivePartyType={EffectivePartyType} source={Source}",
+					connectionId, connectionSession, account.UserNum, loginPartyType, persistedPartyLookupSucceeded, persistedPartyFound,
+					persistedPartyFound ? party : 0, persistedPartyApplied, account.PartyType, source);
 			}
 		}
 
@@ -157,17 +305,60 @@ namespace AgentServer.Packet
 		public static void SendAlreadyJoinedAtLogin(ClientConnection Client, byte last)
 		{
 			Account account = Client?.CurrentAccount;
-			if (account == null || account.PartyType <= 0)
+			if (account == null)
 			{
 				return;
 			}
-			int sub = account.SubPartyType > 0 ? account.SubPartyType : EnsureDefaultSubParty(account.PartyType);
+			bool isR188607 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			int activeEventType = ServerSettingHolder.ServerSettings.useCompetitionEvent;
+			if (isR188607)
+			{
+				// Login replay is a separate Type47 writer; validate it against the
+				// active EventType even if Account.PartyType was populated earlier.
+				if (TryLoadExistingPartyForEvent(account.UserNum, activeEventType, out int activeParty, out int activeSub))
+				{
+					account.PartyType = (short)activeParty;
+					account.SubPartyType = activeSub;
+				}
+				else
+				{
+					account.PartyType = 0;
+					account.SubPartyType = 0;
+					Log.Information(
+						"R188607 Type47 gate context queued connectionId={ConnectionId} session={Session} user={UserNum} effectivePartyType=0 partyUserInfoSent=false reason=no-active-event-membership",
+						Client.ConnectionId, Client.session, account.UserNum);
+					return;
+				}
+			}
+			if (account.PartyType <= 0)
+			{
+				return;
+			}
+			int sub;
+			List<CompetitionPartyUserInfo> info;
+			if (isR188607)
+			{
+				competitionEvent_partyUserInfo(account.UserNum, account.PartyType, activeEventType, out sub, out info);
+			}
+			else
+			{
+				sub = account.SubPartyType > 0 ? account.SubPartyType : EnsureDefaultSubParty(account.PartyType);
+				competitionEvent_partyUserInfo(account.UserNum, out _, out info);
+			}
 			account.SubPartyType = sub;
 			account.CompetitionEventJoinAckSent = true;
-			competitionEvent_partyUserInfo(account.UserNum, out _, out var info);
+			if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				// The resolution log above identifies whether this effective value
+				// came from usp_login or an overriding persisted party row.
+				Log.Information(
+					"R188607 Type47 gate context queued connectionId={ConnectionId} session={Session} user={UserNum} partyType={PartyType} subPartyType={SubPartyType} partyUserInfoSent=true source=effective-account-partyType",
+					Client.ConnectionId, Client.session, account.UserNum, account.PartyType, sub);
+			}
+			TraceR188607Type47GateWrite(Client, account.PartyType, sub, "Login_PartyUserInfo_ACK");
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));
 			Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
-			Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+			SendSeasonChannelSchedule(Client, last);
 		}
 
 		public static void Handle_TodayGameInfo(ClientConnection Client, byte last)
@@ -180,9 +371,16 @@ namespace AgentServer.Packet
 			Client.SendAsync(new FronTier_SchduleInfo(last));
 		}
 
+		private static void SendSeasonChannelSchedule(ClientConnection Client, byte last)
+		{
+			bool useR188607WireLayout = string.Equals(
+				Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last, useR188607WireLayout));
+		}
+
 		public static void Handle_SEASON_CHANNEL_SCHEDULE_REQ(ClientConnection Client, byte last)
 		{
-			Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
+			SendSeasonChannelSchedule(Client, last);
 		}
 
 		public static void Handle_PointReward(ClientConnection Client, PacketReader reader, byte last)
@@ -203,6 +401,21 @@ namespace AgentServer.Packet
 
 		public static void Handle_GetRoomKindPlayerNum(ClientConnection Client, byte last)
 		{
+			if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				string atelierRows = string.Join(",",
+					RoomHolder.RoomKindPlayerNum
+						.Where(item => (item.Key >= 392 && item.Key <= 400) || item.Key == 402)
+						.OrderBy(item => item.Key)
+						.Select(item => string.Format("{0}:{1}-{2}", item.Key, item.Value.MinUser, item.Value.MaxUser)));
+				R188607DiagnosticLog.Write("PLAYERCOUNT_REQUEST_HANDLED",
+					string.Format("connection={0} userNum={1} cacheCount={2} atelierRoomKinds=[{3}] last={4}",
+						Client.ConnectionId,
+						Client.CurrentAccount == null ? 0 : Client.CurrentAccount.UserNum,
+						RoomHolder.RoomKindPlayerNum.Count,
+						atelierRows,
+						last));
+			}
 			Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 		}
 
@@ -211,6 +424,17 @@ namespace AgentServer.Packet
 			_ = reader;
 			Account user = Client.CurrentAccount;
 			List<NewSeasonPassRow> rows = LoadNewSeasonPassRows(user != null ? user.UserNum : 0);
+			if (Client != null && Client.Profile != null &&
+				string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				string rowSummary = string.Join(",",
+					rows.Select(row => string.Format("{0}/{1}:free={2}:plus={3}:start={4}:end={5}",
+						row.Kind, row.Group, row.FreeLvl, row.PlusLvl, row.StartMs, row.EndMs)));
+				R188607DiagnosticLog.Write(
+					"SEASONPASS_USERINFO_ROWS",
+					string.Format("connection={0} rowCount={1} rows=[{2}]",
+						Client.ConnectionId, rows.Count, rowSummary));
+			}
 			Client.SendAsync(new NewSeasonPass_UserInfoAck(rows, last));
 		}
 
@@ -376,7 +600,7 @@ ORDER BY e.fdKind
 			return list;
 		}
 
-		private static void competitionEvent_partyJoin(int UserNum, out List<ExchangeItemInfo> exinfo, out int joinPartyType, out int SubPartyType, out eCompetitionEventResult result, out bool alreadyJoined)
+		private static void competitionEvent_partyJoin(int UserNum, int eventType, bool eventScopedLookup, out List<ExchangeItemInfo> exinfo, out int joinPartyType, out int SubPartyType, out eCompetitionEventResult result, out bool alreadyJoined)
 		{
 			exinfo = new List<ExchangeItemInfo>();
 			joinPartyType = 0;
@@ -391,7 +615,7 @@ ORDER BY e.fdKind
 				mySqlCommand.CommandType = CommandType.StoredProcedure;
 				mySqlCommand.CommandText = "usp_competitionEvent_partyJoin";
 				mySqlCommand.Parameters.Add("userNum", MySqlDbType.Int32).Value = UserNum;
-				mySqlCommand.Parameters.Add("eventType", MySqlDbType.Int16).Value = ServerSettingHolder.ServerSettings.useCompetitionEvent;
+				mySqlCommand.Parameters.Add("eventType", MySqlDbType.Int16).Value = eventType;
 				using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader();
 				while (mySqlDataReader.Read())
 				{
@@ -413,7 +637,10 @@ ORDER BY e.fdKind
 			{
 				if (ex.Message != null && ex.Message.IndexOf("already join party", StringComparison.OrdinalIgnoreCase) >= 0)
 				{
-					if (TryLoadExistingParty(UserNum, out joinPartyType, out SubPartyType))
+					bool existingParty = eventScopedLookup
+						? TryLoadExistingPartyForEvent(UserNum, eventType, out joinPartyType, out SubPartyType)
+						: TryLoadExistingParty(UserNum, out joinPartyType, out SubPartyType);
+					if (existingParty)
 					{
 						alreadyJoined = true;
 						result = eCompetitionEventResult.eCompetitionEventResult_OK;
@@ -431,10 +658,68 @@ ORDER BY e.fdKind
 			}
 		}
 
-		private static bool TryLoadExistingParty(int UserNum, out int joinPartyType, out int SubPartyType)
+		/// <summary>
+		/// Resolves membership only when the persisted PartyType belongs to the active
+		/// Competition Event. UserCompetitionEventPartyInfo has no fdEventType column,
+		/// so the event scope is supplied through EssenCompetitionEventInfo.
+		/// </summary>
+		private static bool TryLoadExistingPartyForEvent(
+			int UserNum, int eventType, out int joinPartyType, out int SubPartyType)
+		{
+			return TryLoadExistingPartyForEvent(UserNum, eventType, out joinPartyType, out SubPartyType, out _);
+		}
+
+		private static bool TryLoadExistingPartyForEvent(
+			int UserNum, int eventType, out int joinPartyType, out int SubPartyType, out bool lookupSucceeded)
 		{
 			joinPartyType = 0;
 			SubPartyType = 0;
+			lookupSucceeded = false;
+			try
+			{
+				using MySqlConnection conn = new MySqlConnection(Conf.Connstr);
+				conn.Open();
+				using MySqlCommand cmd = new MySqlCommand(
+					"SELECT userParty.fdPartyType, IFNULL(userParty.fdSubPartyType,0) AS fdSubPartyType "
+					+ "FROM UserCompetitionEventPartyInfo AS userParty "
+					+ "INNER JOIN EssenCompetitionEventInfo AS eventInfo "
+					+ "ON eventInfo.fdPartyType = userParty.fdPartyType "
+					+ "WHERE userParty.fdUserNum=@u AND eventInfo.fdEventType=@eventType "
+					+ "ORDER BY userParty.fdJoinDateTime DESC LIMIT 1",
+					conn);
+				cmd.Parameters.AddWithValue("@u", UserNum);
+				cmd.Parameters.Add("@eventType", MySqlDbType.Int16).Value = eventType;
+				using MySqlDataReader reader = cmd.ExecuteReader();
+				lookupSucceeded = true;
+				if (!reader.Read())
+				{
+					return false;
+				}
+				joinPartyType = Convert.ToInt32(reader["fdPartyType"]);
+				// Event-scoped membership is authoritative. Zero means no SubParty;
+				// do not borrow a PartyType-only mapping from a different event.
+				SubPartyType = Convert.ToInt32(reader["fdSubPartyType"]);
+				return true;
+			}
+			catch (Exception ex)
+			{
+				lookupSucceeded = false;
+				Log.Error("TryLoadExistingPartyForEvent Error:{0}", ex.Message);
+				return false;
+			}
+		}
+
+		private static bool TryLoadExistingParty(int UserNum, out int joinPartyType, out int SubPartyType)
+		{
+			return TryLoadExistingParty(UserNum, out joinPartyType, out SubPartyType, out _);
+		}
+
+		private static bool TryLoadExistingParty(
+			int UserNum, out int joinPartyType, out int SubPartyType, out bool lookupSucceeded)
+		{
+			joinPartyType = 0;
+			SubPartyType = 0;
+			lookupSucceeded = false;
 			try
 			{
 				using MySqlConnection conn = new MySqlConnection(Conf.Connstr);
@@ -446,6 +731,7 @@ ORDER BY e.fdKind
 					conn);
 				cmd.Parameters.AddWithValue("@u", UserNum);
 				using MySqlDataReader reader = cmd.ExecuteReader();
+				lookupSucceeded = true;
 				if (!reader.Read())
 				{
 					return false;
@@ -460,6 +746,7 @@ ORDER BY e.fdKind
 			}
 			catch (Exception ex)
 			{
+				lookupSucceeded = false;
 				Log.Error("TryLoadExistingParty Error:{0}", ex.Message);
 				return false;
 			}
@@ -490,6 +777,13 @@ ORDER BY e.fdKind
 
 		private static void competitionEvent_partyUserInfo(int UserNum, out int SubPartyType, out List<CompetitionPartyUserInfo> CompetitionPartyInfo)
 		{
+			competitionEvent_partyUserInfo(UserNum, 0, 0, out SubPartyType, out CompetitionPartyInfo);
+		}
+
+		private static void competitionEvent_partyUserInfo(
+			int UserNum, int preferredPartyType, int activeEventType,
+			out int SubPartyType, out List<CompetitionPartyUserInfo> CompetitionPartyInfo)
+		{
 			SubPartyType = 0;
 			CompetitionPartyInfo = new List<CompetitionPartyUserInfo>();
 			try
@@ -504,15 +798,26 @@ ORDER BY e.fdKind
 				using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader();
 				while (mySqlDataReader.Read())
 				{
+					int rowPartyType = Convert.ToInt32(mySqlDataReader["partyType"]);
+					int rowEventType = Convert.ToInt32(mySqlDataReader["eventType"]);
+					int rowSubPartyType = Convert.ToInt32(mySqlDataReader["SubPartyType"]);
 					CompetitionPartyUserInfo item = new CompetitionPartyUserInfo
 					{
 						point = Convert.ToInt32(mySqlDataReader["point"]),
 						accPoint = Convert.ToInt32(mySqlDataReader["accPoint"]),
 						rewardLevel = Convert.ToByte(mySqlDataReader["rewardLevel"]),
-						eventType = Convert.ToByte(mySqlDataReader["eventType"]),
+						eventType = Convert.ToByte(rowEventType),
 						ReceivedSeasonPassRewardLevel = Convert.ToByte(mySqlDataReader["ReceivedSeasonPassRewardLevel"])
 					};
-					SubPartyType = Convert.ToInt32(mySqlDataReader["SubPartyType"]);
+
+					// Preserve every event row for the Client collection, but resolve
+					// the ACK header SubPartyType only from the active party/event row.
+					if (activeEventType <= 0 ||
+						(rowEventType == activeEventType &&
+							(preferredPartyType <= 0 || rowPartyType == preferredPartyType)))
+					{
+						SubPartyType = rowSubPartyType;
+					}
 					CompetitionPartyInfo.Add(item);
 				}
 			}

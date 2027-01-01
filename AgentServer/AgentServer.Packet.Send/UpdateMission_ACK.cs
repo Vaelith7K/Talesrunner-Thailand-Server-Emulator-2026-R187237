@@ -22,7 +22,7 @@ namespace AgentServer.Packet.Send
 		public UpdateMissionFailed_ACK(int kind, int missionNum, int conditionNum, short reason, byte last)
 		{
 			// Current opcode 257 reads mission key8, condition4, reason2.
-			ns.WriteOP((short)257);
+			ns.WriteOP(Opcodes.eServer_MISSION_USER_MISSION_UPDATE_FAILED_ACK);
 			ns.Write(kind);
 			ns.Write(missionNum);
 			ns.Write(conditionNum);

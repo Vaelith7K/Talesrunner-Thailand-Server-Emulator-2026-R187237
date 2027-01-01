@@ -269,6 +269,78 @@ namespace AgentServer.Packet.Send
             }
         }
 
+
+        public static void SaveTitle(Account account, int page, string title)
+        {
+            if (account == null) throw new ArgumentNullException(nameof(account));
+            title = title ?? string.Empty;
+            if (title.IndexOf('\0') >= 0) throw new InvalidOperationException("StatSystem title contains a null character.");
+
+            using (var conn = new MySqlConnection(Conf.Connstr))
+            {
+                conn.Open();
+                using (var tx = conn.BeginTransaction())
+                {
+                    using (var ensure = new MySqlCommand("INSERT IGNORE INTO userstatsysteminfo (fdUserNum) VALUES (@u)", conn, tx))
+                    {
+                        ensure.Parameters.AddWithValue("@u", account.UserNum);
+                        ensure.ExecuteNonQuery();
+                    }
+
+                    int pageCount;
+                    using (var cmd = new MySqlCommand("SELECT fdPageCount FROM userstatsysteminfo WHERE fdUserNum=@u FOR UPDATE", conn, tx))
+                    {
+                        cmd.Parameters.AddWithValue("@u", account.UserNum);
+                        object value = cmd.ExecuteScalar();
+                        if (value == null || value == DBNull.Value) throw new InvalidOperationException("StatSystem account row missing");
+                        pageCount = Convert.ToInt32(value);
+                    }
+                    if (page < 0 || page > pageCount || page > 10)
+                        throw new InvalidOperationException("StatSystem title page is invalid: " + page);
+
+                    int maxTitleLength = 64;
+                    using (var cmd = new MySqlCommand(@"SELECT CHARACTER_MAXIMUM_LENGTH
+                        FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='userstatsystemdetailinfo' AND COLUMN_NAME='fdTitle'", conn, tx))
+                    {
+                        object value = cmd.ExecuteScalar();
+                        if (value != null && value != DBNull.Value)
+                            maxTitleLength = Convert.ToInt32(value);
+                    }
+                    if (title.Length > maxTitleLength)
+                        throw new InvalidOperationException("StatSystem title exceeds database column length.");
+
+                    using (var cmd = new MySqlCommand(@"DELETE FROM userstatsystemdetailinfo
+                        WHERE fdUserNum=@u AND fdPageNum=@p AND fdNodeType=-1", conn, tx))
+                    {
+                        cmd.Parameters.AddWithValue("@u", account.UserNum);
+                        cmd.Parameters.AddWithValue("@p", page);
+                        cmd.ExecuteNonQuery();
+                    }
+                    using (var cmd = new MySqlCommand(@"INSERT INTO userstatsystemdetailinfo
+                        (fdUserNum, fdPageNum, fdNodeType, fdSelected, fdTitle)
+                        VALUES (@u, @p, -1, 0, @title)", conn, tx))
+                    {
+                        cmd.Parameters.AddWithValue("@u", account.UserNum);
+                        cmd.Parameters.AddWithValue("@p", page);
+                        cmd.Parameters.AddWithValue("@title", title);
+                        cmd.ExecuteNonQuery();
+                    }
+                    tx.Commit();
+                }
+            }
+
+            if (account.StatSystemTitles != null)
+            {
+                if (page >= 1 && page <= account.StatSystemTitles.Length)
+                    account.StatSystemTitles[page - 1] = title;
+                else if (page == 0 && account.StatSystemTitles.Length > 0 && string.IsNullOrEmpty(account.StatSystemTitles[0]))
+                    account.StatSystemTitles[0] = title;
+            }
+            Log.Information("StatSystem title saved userNum={UserNum} page={Page} titleLength={TitleLength}",
+                account.UserNum, page, title.Length);
+        }
+
         private static int TotalCost(Dictionary<int, int> nodes, Dictionary<int, Dictionary<int, int>> costs, bool strict)
         {
             int total = 0;

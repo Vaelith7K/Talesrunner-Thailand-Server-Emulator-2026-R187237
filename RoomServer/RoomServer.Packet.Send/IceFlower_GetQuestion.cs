@@ -10,7 +10,7 @@ namespace RoomServer.Packet.Send
 	{
 		public IceFlower_GetQuestion(int index, List<IceFlowerText> texts, float end_timing, bool isGameOver, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ICEFLOWER_QUESTION_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ICEFLOWER_QUESTION_ACK);
 			ns.Write(index);
 			ns.Write(texts.Count);
 			foreach (IceFlowerText text in texts)

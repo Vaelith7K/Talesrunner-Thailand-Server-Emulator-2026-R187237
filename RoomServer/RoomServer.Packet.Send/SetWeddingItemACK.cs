@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public SetWeddingItemACK(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_WEDDING_CHANGE_AGREE_STATE_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_WEDDING_CHANGE_AGREE_STATE_ACK);
 			ns.Write((byte)0);
 			_ = last;
 		}

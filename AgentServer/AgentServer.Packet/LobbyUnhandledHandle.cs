@@ -52,12 +52,6 @@ namespace AgentServer.Packet
 				_ = reader;
 				_ = last;
 				return true;
-			case 771:				if (reader.Remaining > 0)
-				{
-					reader.ReadByte();
-				}
-				client.SendAsync(new LobbyEmptyAck((ushort)Opcodes.eServer_USE_ITEM_BY_BUTTON_ACK, last, 0));
-				return true;
 			case 1368:			case 1356:				// 709 is eUser_EVENT_STATUS_SYNC_REQ (client→server only).
 				// Echoing 709 made Unknown protocol=eUser_EVENT_STATUS_SYNC_REQ.
 				return true;
@@ -174,13 +168,13 @@ namespace AgentServer.Packet
 					return true;
 				}
 			case (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ:
-				client.SendAsync(new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_ACK, last, 0));
+				StatSystemHandle.HandleSavePage(client, reader, last);
 				return true;
 			case (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_REQ:
-				client.SendAsync(new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_ACK, last, 0));
+				StatSystemHandle.HandleSaveTitle(client, reader, last);
 				return true;
 			case (ushort)Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_REQ:
-				client.SendAsync(new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_ACK, last, 0));
+				StatSystemHandle.HandleSetPageNum(client, reader, last);
 				return true;
 			case (ushort)Opcodes.eServer_CASH_POINT_REQ:
 				if (client.CurrentAccount != null)

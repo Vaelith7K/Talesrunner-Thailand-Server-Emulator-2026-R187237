@@ -7,8 +7,9 @@ namespace AgentServer.Structuring.Opcode
 	/// as inert descriptors. Every entry carries an EvidenceRef (source path:line / capture),
 	/// an independently-assessed evidence class, body status and collision status. Since Task 13
 	/// Increment 24 the permission flag is not a constant: every row asks IsOwnerApproved, which
-	/// names exactly the pairs the owner authorized — the four RX and two TX of Increment 24 plus
-	/// the character-creation RX/TX pair of Increment 25 — and answers false for every
+	/// names exactly the descriptor pairs explicitly authorized so far — the limited lobby RX/TX
+	/// mappings, the character-creation RX/TX pair, and the two GuildMatch mappings authorized in Task54 —
+	/// and answers false for every
 	/// other row, so the unapproved RX 1004->429 and 780->1764, the conflicting RX 2306->2306 and
 	/// the excluded Divination TX 71->914 carry no permission. Permission is per descriptor, is one
 	/// of several conditions the admission catalog checks, and still grants nothing by itself: the
@@ -29,19 +30,18 @@ namespace AgentServer.Structuring.Opcode
 		public const string OuterNamespace = "OuterGameProtocol";
 
 		/// <summary>
-		/// Task 13 Increment 24 — the owner's limited Lobby authorization, written as data rather
-		/// than as a flag. Each tuple is one approved pair in this register's own (raw, logical)
-		/// order, so the granted set is readable without executing anything, and any row outside it
-		/// stays unpermitted without anyone having to remember to exclude it. Nothing here is
-		/// derived from names, evidence class or collision status.
+		/// Owner-authorized mappings, written as data rather than as a flag. Each tuple is one approved pair
+		/// in this register's own (raw, logical) order, so the granted set is readable without executing
+		/// anything, and any row outside it stays unpermitted. Nothing here is derived from names,
+		/// evidence class or collision status. GuildMatch additions are documented in Task54.
 		/// </summary>
 		private static bool IsOwnerApproved(ProtocolDirection direction, ushort raw, ushort logical)
 		{
 			if (direction == ProtocolDirection.Rx)
 			{
-				return (raw == 217 && logical == 716) || (raw == 858 && logical == 653) || (raw == 1456 && logical == 345) || (raw == 1761 && logical == 1129) || (raw == 1800 && logical == 1203);
+				return (raw == 217 && logical == 716) || (raw == 858 && logical == 653) || (raw == 1456 && logical == 345) || (raw == 1761 && logical == 1129) || (raw == 1800 && logical == 1203) || (raw == 1459 && logical == 1216);
 			}
-			return (raw == 377 && logical == 815) || (raw == 1544 && logical == 1071) || (raw == 71 && logical == 1555);
+			return (raw == 377 && logical == 815) || (raw == 1544 && logical == 1071) || (raw == 71 && logical == 1555) || (raw == 1150 && logical == 620);
 		}
 
 		private static ProtocolMappingDescriptor Rx(ushort raw, ushort logical, string name, string evidenceRef, EvidenceClass evidence, BodyStatus body, CollisionStatus collision)
@@ -119,6 +119,14 @@ namespace AgentServer.Structuring.Opcode
 			// handler never ran. Wire 1544's CSV body spec is b4, which is the 4-byte int the serializers write
 			// after the 2-byte opcode; neither the client's reading of result 0 nor the b4 field layout is proven.
 			Tx(1544, 1071, "eServer_SELECT_START_CHARACTER_ACK", "csv:1534 (b4); AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:515 (raw 1544 logical 1071); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:76; AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterOK.cs:9-11; AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterFa.cs:9-11; AgentServer/AgentServer/eServerResult.cs:68-69; no S->C capture", EvidenceClass.SourceVerified, BodyStatus.Partial, CollisionStatus.None),
+
+			// GuildMatch searching-party start: client function 0x14068E910 sends raw 1459 with an Int16 mode;
+			// the R187237 resolver maps it to logical 1216 before the existing ClientConnection switch.
+			// That legacy switch dispatches logical 1216 to Handle_PickGuildForMatch (not Handle_LookingForGuildMatch).
+			Rx(1459, 1216, "eServer_GUILDMATCH_SEARCHING_PARTY_START_REQ", "reports/Task52/Task52_R187237_GuildMatch_RegistMatch_to_SearchingParty_Start_Chain.md; client disassembly 0x14068E910 (Int16 mode); AgentServer/AgentServer.Network.Connection/ClientConnection.cs logical 1216 switch; AgentServer/AgentServer.Packet/GuildMatchHandle.cs Handle_PickGuildForMatch", EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
+			// The RoomServer LookingForGuildMatch emitter writes logical 620 + Int16 mode + byte 1;
+			// client callback 0x141523420 and callback slot 12 establish the expected mode/bool ACK contract.
+			Tx(1150, 620, "eServer_GUILDMATCH_SEARCHING_PARTY_START_ACK", "reports/Task52/Task52_R187237_GuildMatch_RegistMatch_to_SearchingParty_Start_Chain.md; RoomServer/RoomServer.Packet.Send/LookingForGuildMatch.cs; client disassembly 0x141523420 and callback slot 12", EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
 		}.AsReadOnly();
 	}
 }

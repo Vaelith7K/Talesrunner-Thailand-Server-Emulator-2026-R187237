@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public TypingRun_GoblinRacingQuestion(int index, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_TYPEINGRUN_GOBLINRACING_QUESTION_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_TYPEINGRUN_GOBLINRACING_QUESTION_ACK);
 			ns.Write(index);
 			ns.Write(index);
 			for (int i = 1; i <= index; i++)

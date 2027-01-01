@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_ControlRoomPos(byte roompos, bool isOff, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_CHANGE_SLOT_STATE_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_CHANGE_SLOT_STATE_ACK);
 			ns.Write(roompos);
 			ns.Write(isOff);
 			_ = last;

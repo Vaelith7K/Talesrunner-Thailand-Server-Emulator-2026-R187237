@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public RandomGameOver_Die1(byte channelCheckPoint, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_SURVIVAL_RANDOM_GAMEOVER_RACE_LENGTH_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_SURVIVAL_RANDOM_GAMEOVER_RACE_LENGTH_ACK);
 			ns.Write(channelCheckPoint);
 			_ = last;
 		}

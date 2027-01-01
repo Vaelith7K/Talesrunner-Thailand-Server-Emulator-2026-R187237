@@ -9,7 +9,7 @@ namespace RoomServer.Packet.Send
 	{
 		public eRoom_ROOMUSER_ACTIVE_FUNCITEM_TIMEOUT(Account User, CActiveItems deletedActiveItems, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ROOMUSER_ACTIVE_FUNCITEM_TIMEOUT);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ROOMUSER_ACTIVE_FUNCITEM_TIMEOUT);
 			ns.Write(User.RoomPos);
 			deletedActiveItems.encodeActiveItems(ns);
 			_ = last;

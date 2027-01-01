@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public TypingRun_EnterText(int index, int rank, int count, int time, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_TYPEINGRUN_TYPING_DONE_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_TYPEINGRUN_TYPING_DONE_ACK);
 			ns.Write(index);
 			ns.Write(rank);
 			ns.Write(count);

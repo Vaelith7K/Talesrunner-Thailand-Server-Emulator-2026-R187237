@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public Amsan_Step_Button(int btnid, byte pos, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_STEP_FOOT_BOARD_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_STEP_FOOT_BOARD_ACK);
 			ns.Write(btnid);
 			ns.Write(pos);
 			_ = last;

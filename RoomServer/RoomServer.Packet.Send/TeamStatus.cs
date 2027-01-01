@@ -11,7 +11,7 @@ namespace RoomServer.Packet.Send
 		public TeamStatus(Account User, NormalRoom room, byte last)
 		{
 			List<Account> list = room.Players.Values.Where((Account w) => w.RoomPos == User.RoomPos || w.RoomPos == User.Partner).ToList();
-			ns.WriteOP(RoomOpcodes.eRoom_RABBIT_TURTLE_STATUS_NOTIFY);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_RABBIT_TURTLE_STATUS_NOTIFY);
 			ns.Write(list.Count);
 			foreach (Account item in list.OrderBy((Account o) => o.RoomPos))
 			{

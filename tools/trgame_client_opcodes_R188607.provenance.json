@@ -1,0 +1,29 @@
+{
+  "generatedFrom": "csv/trgame_unpacked_opcode.csv",
+  "generatedFromSha1": "9cd5524115ba33f802298c06127cec1d70ce8c42",
+  "generatedTo": "tools/trgame_client_opcodes_R188607.tsv",
+  "generatedAtUtc": "2026-12-12T16:09:20Z",
+  "csvHeader": "Opcode,Name,Wire",
+  "columnSemantics": {
+    "col0_Opcode": "client wire opcode — the only column used as an opcode here",
+    "col1_Name": "server-side enum member name",
+    "col2_Wire": "TRUNCATED PAYLOAD SIGNATURE; never an opcode; never used by this generator"
+  },
+  "csvLines": 2458,
+  "rowsUsed": 2457,
+  "distinctWires": 2457,
+  "skippedNonNumericOpcode": 0,
+  "skippedEmptyName": 0,
+  "outOfRangeOpcode": 0,
+  "payloadSignatureCellsIgnored": 878,
+  "nameEvidenceCounts": {
+    "CSV_UNIQUE": 2457,
+    "CSV_CONFLICT_NAMES": 0
+  },
+  "evidenceCeiling": "CSV/name matching only. Not CAPTURE_CONFIRMED, not BodyVerified.",
+  "limitations": [
+    "A CSV name mapping does not prove live Client use.",
+    "Conflicting wires would be marked AMBIGUOUS; none were found.",
+    "This is the outer opcode name table; inner namespaces require separate evidence."
+  ]
+}

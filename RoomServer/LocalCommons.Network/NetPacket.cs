@@ -29,6 +29,26 @@ namespace LocalCommons.Network
 
 		public byte[] XorKey { get; set; }
 
+		// True only when this packet's leading ushort is a client/room inner opcode.
+		public bool IsRoomOpcodePacket { get; private set; }
+
+		// Optional semantic identity for legacy enum values that are numerically aliased.
+		public string RoomOpcodeSymbol { get; private set; } = string.Empty;
+
+		public void WriteRoomOpcode(ushort logicalOpcode)
+		{
+			IsRoomOpcodePacket = true;
+			RoomOpcodeSymbol = string.Empty;
+			ns.WriteOP(logicalOpcode);
+		}
+
+		public void WriteRoomOpcode(ushort logicalOpcode, string logicalSymbol)
+		{
+			IsRoomOpcodePacket = true;
+			RoomOpcodeSymbol = logicalSymbol ?? string.Empty;
+			ns.WriteOP(logicalOpcode);
+		}
+
 		public PacketWriter UnderlyingStream => ns;
 
 		protected NetPacket()

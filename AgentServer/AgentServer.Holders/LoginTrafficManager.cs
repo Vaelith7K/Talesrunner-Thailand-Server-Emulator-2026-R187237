@@ -47,6 +47,14 @@ namespace AgentServer.Holders
 					x.WithIntervalInSeconds(1).RepeatForever();
 				}).Build()));
 			}
+
+			// ScheduleInfo updates must not depend on the optional login-queue feature.
+			IActorRef scheduleInfoActor = ServerStatus.MainActorSystem.ActorOf(
+				Props.Create(() => new R188607ScheduleInfoActor()), "R188607ScheduleInfoClosedRefresh");
+			ServerStatus.QuartzActor.Tell(new CreateJob(scheduleInfoActor, "R188607ScheduleInfoClosedWindowRefresh", TriggerBuilder.Create().WithSimpleSchedule(delegate(SimpleScheduleBuilder x)
+			{
+				x.WithIntervalInSeconds(1).RepeatForever();
+			}).Build()));
 		}
 
 		public static bool canAcceptLogin()
@@ -128,7 +136,44 @@ namespace AgentServer.Holders
 			DyeingHandle.GetUserItemDyeingInfo(currentAccount);
 			getNickname(currentAccount);
 			getUserCash(currentAccount);
-			CompetitionEventHandle.LoadPartyOntoAccount(currentAccount);
+			bool traceR188607Type47 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			CompetitionEventHandle.LoadPartyOntoAccount(currentAccount, traceR188607Type47, Client.ConnectionId, Client.session);
+			if (traceR188607Type47)
+			{
+				// Log the startup-loaded snapshot used to build the cached raw193 packet.
+				// ServerSettingManager edits DB rows only; it does not refresh this in-memory snapshot.
+				SettingInfo useCompetitionSetting = ServerSettingHolder.ServerSettingList.FirstOrDefault(
+					s => string.Equals(s.Key, "useCompetitionEvent", StringComparison.OrdinalIgnoreCase));
+				string settingState = useCompetitionSetting == null
+					? "Missing"
+					: useCompetitionSetting.OnlyServerSetting ? "ServerOnly" : "ClientVisible";
+				int clientWireSettingCount = ServerSettingHolder.ServerSettingList.Count(s => !s.OnlyServerSetting);
+				int settingPacketBytes = DBInit.GameServerSetting == null ? 0 : DBInit.GameServerSetting.Length;
+				string settingSource = ServerSettingHolder.R188607UseCompetitionEventRuntimeDefaultApplied
+					? "R188607RuntimeDefault" : "DatabaseRow";
+				Log.Information(
+					"TraceR188607Type47ServerSetting profile={0} connection={1} session={2} key=useCompetitionEvent state={3} source={4} value={5} fdOnlyServerSetting={6} clientWireSettingCount={7} logicalOpcode=1200 expectedRaw=193 packetBytes={8}",
+					Client.Profile.ProfileId,
+					Client.ConnectionId,
+					Client.session,
+					settingState,
+					settingSource,
+					useCompetitionSetting == null ? string.Empty : (useCompetitionSetting.Value ?? string.Empty),
+					useCompetitionSetting == null ? "n/a" : useCompetitionSetting.OnlyServerSetting.ToString(),
+					clientWireSettingCount,
+					settingPacketBytes);
+				R188607DiagnosticLog.Write("TYPE47_SETTING_LOGIN",
+					string.Format("profile={0} connection={1} session={2} key=useCompetitionEvent state={3} source={4} value={5} fdOnlyServerSetting={6} clientWireSettingCount={7} logicalOpcode=1200 expectedRaw=193 packetBytes={8}",
+						Client.Profile.ProfileId,
+						Client.ConnectionId,
+						Client.session,
+						settingState,
+						settingSource,
+						useCompetitionSetting == null ? string.Empty : (useCompetitionSetting.Value ?? string.Empty),
+						useCompetitionSetting == null ? "n/a" : useCompetitionSetting.OnlyServerSetting.ToString(),
+						clientWireSettingCount,
+						settingPacketBytes));
+			}
 			Client.SendAsync(new NP_Byte(DBInit.GameServerSetting));
 			// GET_LEVEL_INFO_ACK, built by DBInit.initlevel_run, is not sent.
 			// The client reads it without complaint once each entry is the eight
@@ -141,6 +186,10 @@ namespace AgentServer.Holders
 			Client.SendAsync(new LoginUserInfo(currentAccount, logininfo, last));
 			// Already on Animal Village team: store party on client before EventChannel click.
 			CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client, last);
+			if (traceR188607Type47)
+			{
+				SendR188607ScheduleInfo(Client, last);
+			}
 			// Do not send opcode 5. Empty ADD_HACKING_TOOL_HASH_ACK still hits Recv HackingTool
 			// and loads HackAlarmPopup (pink 1024_abusereport). EnableAgentHashCheck stays false.
 			Client.SendAsync(new NP_Byte(DBInit.SmartChannelModeInfo));
@@ -200,6 +249,40 @@ namespace AgentServer.Holders
 			catch
 			{
 			}
+		}
+
+		/// <summary>
+		/// Sends the current or next hourly bounds consumed by the R188607 Atelier ScheduleInfo renderer.
+		/// Each hour opens at HH:00 and remains displayed through HH:59:00 inclusive.
+		/// During the final closed remainder of HH:59, next-hour bounds restore --:-- until HH+1:00.
+		/// </summary>
+		public static void SendR188607ScheduleInfo(ClientConnection Client, byte last)
+		{
+			if (Client == null || Client.CurrentAccount == null ||
+				!string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				return;
+			}
+
+			DateTime scheduleNow = GameDate.NowGregorian();
+			DateTime scheduleStart = scheduleNow.Date.AddHours(scheduleNow.Hour);
+			DateTime scheduleEnd = scheduleStart.AddMinutes(59);
+			string segment = "CurrentHour";
+
+			// The Client's ScheduleInfo end comparison is inclusive. At exactly
+			// HH:59:00 it still formats HH:00 ~ HH:59; immediately afterwards,
+			// move the bounds to the next hour so the closed remainder displays --:--.
+			if (scheduleNow > scheduleEnd)
+			{
+				scheduleStart = scheduleStart.AddHours(1);
+				scheduleEnd = scheduleEnd.AddHours(1);
+				segment = "NextHour";
+			}
+
+			Client.SendAsync(new CompetitionEvent_NextGameInfo(last, scheduleStart, scheduleEnd));
+			Log.Information(
+				"R188607_NEXT_GAMEINFO userNum={UserNum} segment={Segment} start={Start:yyyy-MM-dd HH:mm:ss.fff} end={End:yyyy-MM-dd HH:mm:ss.fff} ack=raw381",
+				Client.CurrentAccount.UserNum, segment, scheduleStart, scheduleEnd);
 		}
 
 		public static void Logout(int session, string strID, bool bSendToAllAgentServer)

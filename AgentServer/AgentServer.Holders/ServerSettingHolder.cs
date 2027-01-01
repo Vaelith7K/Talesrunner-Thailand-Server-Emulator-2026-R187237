@@ -17,15 +17,29 @@ namespace AgentServer.Holders
 
 		public static ServerSetting ServerSettings { get; private set; }
 
+		/// <summary>True when R188607 raw193 uses the in-memory Type47 fallback instead of a DB row.</summary>
+		public static bool R188607UseCompetitionEventRuntimeDefaultApplied { get; private set; }
+
 		public static HashSet<string> HashList { get; set; } = new HashSet<string>();
 
 		public static void LoadServerSettingInfo()
 		{
+			R188607UseCompetitionEventRuntimeDefaultApplied = false;
 			ReadSettingsFromDb();
 			// The shipped tblserversettinginfo has no competitionEventOn row, so the flag
 			// defaulted to false and the Animal Village event refused party join and point
 			// rewards. Seed it once; an operator can still change the stored value.
 			EnsureDefaultSetting("competitionEventOn", "true");
+			// The selected runtime runs one Client profile. Keep the R188607-only
+			// Type47 default in memory so it cannot become a persistent setting leak
+			// into a later R187237 runtime that shares this database.
+			if (string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				// The Client raw193 gate accepts atoi(useCompetitionEvent) == 34.
+				// Only add it when the DB has no explicit row; preserve operator value/visibility.
+				R188607UseCompetitionEventRuntimeDefaultApplied =
+					EnsureClientVisibleRuntimeDefaultSetting("useCompetitionEvent", "34");
+			}
 			UpsertRuntimeSetting("RelayServerIP", Conf.GetRelayAdvertiseIP());
 			UpsertRuntimeSetting("RelayServerPort", Conf.RelayPort.ToString());
 			UpsertRuntimeSetting("EnableAgentHashCheck", "false");
@@ -111,6 +125,27 @@ namespace AgentServer.Holders
 			}
 		}
 
+		/// <summary>
+		/// Adds an R188607 Client-visible runtime default only when the key is absent.
+		/// It is intentionally memory-only: do not persist an R188607 value into the
+		/// shared settings table where a later R187237 runtime could consume it.
+		/// </summary>
+		private static bool EnsureClientVisibleRuntimeDefaultSetting(string key, string value)
+		{
+			if (ServerSettingList.Any((SettingInfo s) => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase)))
+			{
+				return false;
+			}
+			ServerSettingList.Add(new SettingInfo
+			{
+				Key = key,
+				Value = value,
+				OnlyServerSetting = false
+			});
+			Log.Information("R188607 Client-visible runtime ServerSetting default added {0}={1} (memory-only)", key, value);
+			return true;
+		}
+
 		private static void UpsertRuntimeSetting(string key, string value)
 		{
 			try
@@ -150,6 +185,20 @@ namespace AgentServer.Holders
 		private static void BuildClientSettingPacket()
 		{
 			List<SettingInfo> wireSettings = ServerSettingList.Where((SettingInfo w) => !w.OnlyServerSetting).ToList();
+			if (string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				SettingInfo scheduleOverride = ServerSettingList.FirstOrDefault(
+					(SettingInfo s) => s.Key.Equals("ClientScheduleOpen_Test", StringComparison.OrdinalIgnoreCase));
+				string scheduleOverrideState = scheduleOverride == null
+					? "Missing"
+					: scheduleOverride.OnlyServerSetting ? "ServerOnly" : "ClientVisible";
+				Log.Information(
+					"R188607_CLIENT_SCHEDULE_OVERRIDE state={State} value={Value} fdOnlyServerSetting={OnlyServerSetting} includedInRaw193={Included}",
+					scheduleOverrideState,
+					scheduleOverride == null ? string.Empty : (scheduleOverride.Value ?? string.Empty),
+					scheduleOverride == null ? "n/a" : scheduleOverride.OnlyServerSetting.ToString(),
+					scheduleOverride != null && !scheduleOverride.OnlyServerSetting);
+			}
 			PacketWriter packetWriter = PacketWriter.CreateInstance(32, LittleEndian: true);
 			packetWriter.WriteOP(Opcodes.eServer_GET_SERVERSETTING_INFO_ACK);
 			packetWriter.Write(wireSettings.Count);

@@ -53,26 +53,7 @@ namespace AgentServer.Holders
 				{
 					try
 					{
-						item.DailyMission.MissionInfo.Clear();
-						Mission.mission_AddUserOneDayMissionList(item, 3, Mission.GetLevelGroup(item.Level));
-						foreach (KeyValuePair<int, MissionInfo> item2 in item.DailyMission.MissionInfo)
-						{
-							if (!MissionHolder.ConditionGroupInfo.TryGetValue(item2.Key, out var value) || !MissionHolder.ConditionInfo.TryGetValue(value, out var value2))
-							{
-								continue;
-							}
-							foreach (MissionConditionData item3 in value2.Where((MissionConditionData w) => w.accumulative))
-							{
-								MissionConditionInfo value3 = new MissionConditionInfo
-								{
-									missionNum = item2.Key,
-									conditionNum = item3.conditionNum,
-									achievedPoint = 0
-								};
-								item.DailyMission.MissionInfo[item2.Key].ConditionInfo.Add(item3.conditionNum, value3);
-							}
-						}
-						item.DailyMission.FinishedInfo.MissionFinishedInfo[3] = 0;
+						Mission.EnsureUserDailyMissionLoaded(item, reload: true);
 					}
 					catch (Exception ex)
 					{

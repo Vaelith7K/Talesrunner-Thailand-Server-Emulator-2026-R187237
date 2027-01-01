@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public TypingRun_ReqText(int index, int area, string text, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_TYPEINGRUN_QUESTION_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_TYPEINGRUN_QUESTION_ACK);
 			ns.Write(index);
 			ns.Write(area);
 			ns.WriteAnsiFixed_intSize(text);

@@ -546,11 +546,17 @@ namespace AgentServer.Network
 		private static Dictionary<ushort, OpcodeLabel> LoadWireNames()
 		{
 			Dictionary<ushort, OpcodeLabel> map = new Dictionary<ushort, OpcodeLabel>();
+			string nameTable = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
+				? "trgame_client_opcodes_R188607.tsv" : "trgame_client_opcodes.tsv";
+			string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
 			string[] paths =
 			{
-				"tools\\trgame_client_opcodes.tsv",
-				"..\\tools\\trgame_client_opcodes.tsv",
-				"trgame_client_opcodes.tsv"
+				Path.Combine(baseDirectory, "tools", nameTable),
+				Path.Combine(baseDirectory, nameTable),
+				"tools\\" + nameTable,
+				"..\\tools\\" + nameTable,
+				"..\\" + nameTable,
+				nameTable
 			};
 			foreach (string path in paths)
 			{
@@ -594,6 +600,10 @@ namespace AgentServer.Network
 				{
 					_nameTableError = ex.GetType().Name + ": " + ex.Message;
 				}
+			}
+			if (map.Count == 0 && string.IsNullOrEmpty(_nameTableError))
+			{
+				_nameTableError = "Name table not found or contained no valid rows. BaseDirectory=" + AppDomain.CurrentDomain.BaseDirectory;
 			}
 			return map;
 		}

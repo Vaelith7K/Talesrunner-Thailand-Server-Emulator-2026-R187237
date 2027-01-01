@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_RelaySlotCannotChange(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_CHANGE_SLOT_STATE_RELAY_TEAM_FAILED_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_CHANGE_SLOT_STATE_RELAY_TEAM_FAILED_ACK);
 			_ = last;
 		}
 	}

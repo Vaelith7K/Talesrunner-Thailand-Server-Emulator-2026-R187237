@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public Amsan_Goal_Button(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_END_GAME_BONUS_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_END_GAME_BONUS_ACK);
 			ns.Write((short)0);
 			_ = last;
 		}
