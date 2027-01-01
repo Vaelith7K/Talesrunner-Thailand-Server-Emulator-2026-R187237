@@ -2957,3 +2957,15 @@ Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_
 - No speculative ACK, DB, opcode, or Server code change is justified by this evidence.
 - **Correction to workflow:** no debugger/runtime pointer capture is assigned to the user. Continue static executable analysis ourselves, next tracing Parent/Type47 root visibility and SelectMode child attachment/visibility. Runtime behavior remains unproven and is explicitly a proof boundary, not a user task.
 - No Server source, DB, opcode map, Client binary, or GUI resource was changed; no build or live Client test was performed.
+
+
+## 2027-01-02 — Corrected Parent route hypothesis; native Type47 child loaders remain primary
+
+- Parent Research GUI contains stale SubDlgRouteJ/N strings for 2024 Nightmare, but Type47 native code passes explicit Atelier SelectMode and Sylinder GUI paths to dedicated child loaders.
+- SelectMode direct path: constructor 0x140D4DA10; initializer 0x140D4DE80; generic GUI loader call 0x140D4DEFA; result stored at controller+0x10.
+- Sylinder direct path: Parent control lookup around 0x14016CF34; generic GUI loader call 0x1400C4730; result stored at owner+0x248; MyAtelierBtn lookup around 0x14016D02B.
+- Therefore the stale SubDlgRouteJ/N values are a confirmed static inconsistency but are not proven to be consumed by the Type47 native load path. Do not patch/repack those routes as the first experiment.
+- Also, root-container hit-test/list traversal is not proof of GPU render order. Do not claim Parent-over-Child Z-order as root cause until actual render traversal and draw submission order are traced.
+- Next: trace successful child loader continuations, parent/child registration and visibility flags, then inspect GUI Manager render traversal. Continue ResourceManager path semantics only where they can explain a specific loader failure.
+- Detailed correction: `reports/R188607/G01_Atelier_ParentRoute_vs_NativeChildLoad_Correction_2027-01-02.md`.
+- No Client/GUI/Server/DB/opcode changes, build, repack, or live Client test were performed.
