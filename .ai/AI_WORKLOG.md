@@ -15072,3 +15072,27 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - Proof boundary: installed Parent bytes and runtime root/child loader outcomes remain unknown. Next: correlate root call/return/readiness, SelectMode call/return, and Sylinder call/return in a fresh Client session; only then decide whether Parent route metadata should be patched.
 - Report: `reports/R188607/G01_Atelier_Parent_Route_Binary_Offsets_and_GUI_Loader_Proof_Boundary_2027-01-01.md`.
 - No Server/DB/SQL/opcode/Client/resource changes, build, repack, or live Client test in this pass.
+
+
+## 2027-01-01 — Atelier native GUI loader and format gate follow-up
+
+- Research `main` at `b3d8e191e06aadc5932c1b74cd3066180571bceb`; Client `trgame_unpacked(1).exe` SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Manually decoded all three Research Atelier `.gui` files:
+  - Parent `2025_atelier_lobby.gui`, blob `5282d6ebec169a4de6b76452642d3c81837b2216`, 16,238 bytes.
+  - SelectMode `2025_atelier_selectmodedlg.gui`, blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`, 19,644 bytes.
+  - Sylinder `2025_atelier_lobby_sylinderdlg.gui`, blob `11a812345b23471a2e1f31dc38959a283b0ac932`, 1,845 bytes.
+- Each begins with `TRGUIDescFile`; header uint32 at file offset `0x34` is version 6. Root-name length is at `0x48`, root name at `0x4A`; roots are respectively `2025_Atelier_Lobby`, `2025_Atelier_SelectModeDlg`, `2025_Atelier_Lobby_SylinderDlg`. The first control type for all is `Dialog`.
+- Native parser path:
+  - `CTRUserInterface::loadGUI` at `0x1413E1CA0` calls helper `0x1416EBC10` at `0x1413E1D27`.
+  - Description loader `0x1416EBE70` checks `TRGUIDescFile` signature (13 bytes), reads internal version `[rbx+0x15C]`, compares to 6; `jg` -> message `File version is Newer than loader.` at `0x1416EBFB3` / VA `0x141F61310`. Version 6 passes that specific upper bound.
+  - Control-tree/root validation at `0x1416EC020`; null description root branch at `0x1416EC25F` assigns diagnostic 0x2A and `CGUIDescriptionInfo::loadGUI: no controls.` VA `0x141F612B0`. Missing control list / invalid root candidate / missing flag 0x100 / Dialog type mismatch (resolved object's +0x48 compared to 2) routes to diagnostic 0x2B and `...: not a dialog.` VA `0x141F612E0`. It formats `CGUIDescriptionInfo::loadGUI(%s) failed! %s` via VA `0x141F61338`.
+  - Outer `CTRUserInterface::loadGUI failed! %s` at VA `0x141F1B0A8`; suffix literals `: no controls.` VA `0x141F1B0D0`, `: not a dialog.` VA `0x141F1B0E0`.
+- TypeID47 hardcodes three Atelier resource paths:
+  - Root VA `0x141CD99D8`, referenced at `0x14016BD93`, Root initializer call `0x14016CCDF`; runtime load `0x140D3F5AC`; result owner+0x30 and readiness helper `0x140D3FFF0`.
+  - SelectMode VA `0x141CD9AB8`, referenced at `0x14016C050`, passed to constructor `0x14016C084`; loader call `0x140D4DEFA`; result stored [r13+0x10], null-tested after.
+  - Sylinder VA `0x141CD9908`, referenced at `0x14016CF5A`, passed through `0x1400C46F0`; loader call `0x1400C4730`, result stored owner+0x248.
+- The Parent's old 2024 Nightmare `SubDlgRouteJ/N` values are still statically confirmed, but the TypeID47 path supplies dedicated Atelier children directly. Do not change Parent route metadata as the leading fix absent runtime proof it is read.
+- GUI editor safety: public `arstacth/GUITool` source blob `4fc56f9a97c1c872b34e771f167315aa2b11ee46` omits `SubDlgRoute` in KnownKeys; parser ignores unknown property payloads; SaveGui reconstructs output and writes at 0x4C, while actual Research files have root-name length at0x48/name at0x4A. This is not a byte-preserving rewrite path.
+- New detailed report: `reports/R188607/G01_Atelier_Native_GUI_Load_Pipeline_and_Format_Gates_2027-01-01.md`.
+- Next: capture Root return / owner+0x30 / readiness, SelectMode return/null branch, Sylinder return/storage, and diagnostics in one Client run. If a loader fails, compare exact installed resource/package bytes before any repair. Only after dialogs are ready should Join_1 be clicked and raw207 captured.
+- No Server source, DB/SQL, opcode maps, Client binary/resources/PKG changes, build, repack or live Client test.
