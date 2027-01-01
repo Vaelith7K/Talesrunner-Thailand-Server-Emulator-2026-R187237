@@ -2265,3 +2265,11 @@ Supersedes the immediate PartyType breakpoint task for now. Do not rewrite Party
 4. Click Join_1 only and capture raw207. Then proceed to QuickJoin, RoomKind and MapInfo server work. Keep MapInfo/mode DB changes blocked until raw207 reaches AgentServer.
 
 Report: `reports/R188607/G01_Atelier_GUI_Route_vs_PartyType_Gate_Priority_2027-01-01.md`.
+
+
+## G01 Client binary evidence update — 2027-01-01
+
+Exact Library Client binary `trgame_unpacked(1).exe` SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Disassembly confirms PartyUserInfo parser `0x14079CC00` reads status then PartyType WORD to manager+0x9788 at `0x14079CC5D` and SubParty WORD to +0x978A. TypeID47 gate `0x140D3F574` reads +0x9788; GUI load call `0x140D3F5AC` stores root at owner+0x30; readiness helper `0x140D3FFF0` tests bit1 of root+0x18. Binary strings include the dedicated Atelier SelectMode and Sylinder GUI paths and `MyAtelierBtn`.
+
+Continue with installed parent GUI byte/hash verification, then reversible route patch/repack only if it matches Research snapshot. Visually confirm SelectMode, click Join_1, capture raw207. Do not repeat ACK/PartyType/PlayerCount/Schedule work or mutate RoomKind/MapInfo before raw207.
+Report: `reports/R188607/G01_Client_Binary_PartyType_Parser_and_Atelier_GUI_Assets_2027-01-01.md`.
