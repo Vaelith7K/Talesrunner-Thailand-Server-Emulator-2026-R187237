@@ -1,3 +1,37 @@
+# CURRENT G01 FRONTIER — TypeID47 TR Auction GetAuctionInfo (2027-01-01)
+
+Detailed report: `reports/R188607/G01_Atelier_TR_Auction_GetAuctionInfo_Runtime_and_Client_ACK_Contract_2027-01-01.md`.
+
+**Runtime**
+- `diagnostics-20270101.log`: Client RX raw2170 map=False payloadBytes7/frameBytes16 at 01:30:55.989; preceded raw2169 -> logical2177 request at 01:30:55.979 and response logical2177 at 01:30:55.988; connection PeerClosed at 01:30:59.052.
+- Raw2170 map=False is expected: `ClientConnection.cs` has R188607-only pre-switch interception to `TRAuctionR188607Handle`. Raw2162 -> logical2170 remains Thank Offering. Never add raw2170 to shared broad RX map.
+
+**Client proof**
+- Client SHA256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Request builder `0x140759B70` = `CNetClientManager::request_GetAuctionInfo`; outer 0x87A/2170; nested command4 at 0x140759BE6; no args. TypeID47 init invokes it at `0x14016D07C`.
+- It is reached after Sylinder branch convergence whether the Sylinder Parent control/child is absent or child path succeeds. So raw2170 command4 is part of TypeID47 initialization, not proof of user click or successful Sylinder load.
+- ACK parser dispatcher 0x1407BCF20 command5 branch 0x1407BCF7D reads status int32, optional int64 iff status1 or6, state int32, time int64; callback vtable slot +0x3340. Semantic values/time domain remain unproven.
+
+**Server**
+- Dedicated raw2170 special route before shared switch protects logical Thank Offering 2170. No broad map change.
+- `TRAuctionR188607Handle` only captures request4 and withholds ACK5; this is a confirmed missing TR Auction data response, not yet proven to blank all of Atelier.
+- Existing test `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` enforces this boundary.
+
+**Research resources**
+- `script/eventchannelrenewal/auction/eventchannelauction.data`: SelectIndex2 Atelier; GUI popup paths; JoinWaitTime5, BiddingTime10, BreakTime5. Blob `9b83d371e68576dd5a3ae503de37c10928998119`.
+- `eventchannelauctionresult.data`: SelectIndex2 Atelier result popup resources. Blob `2ffae9a24164b94f9e777c7d245575acc72a5b7d`.
+- These are presentation/timing config only, not live Auction state/deadline.
+
+**Next exact action**
+1. Run every result set in `database/diagnostics/G01_Atelier_TR_Auction_Data_Model_Discovery_ReadOnly.sql` in Navicat on active DB; provide output.
+2. Continue native callback analysis for vtable +0x3340 to establish status/state/time semantics.
+3. Join Client semantics to authoritative DB row/proc and time domain before writing ACK5.
+4. In next Client run verify special raw2170 command4 capture then command5 ACK. Keep root/child GUI readiness and whole Event page issue separate.
+
+No raw2170 mapping, no guessed ACK, no Client/GUI resource changes.
+
+---
+
 # G01 PROOF UPDATE — TypeID47 PartyType 148 passes the strict Client gate (2027-01-01)
 
 - TypeID47 writer: `0x14016BDB6` writes `0x00960093` to owner+0x1EC. WORD lower bound=147 at +0x1EC; WORD upper bound=150 at +0x1EE. It also writes `0x22` at +0x1E8 and `0x182` at +0x1F4.
