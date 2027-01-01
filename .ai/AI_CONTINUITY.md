@@ -1,3 +1,13 @@
+# G01 PROOF UPDATE — TypeID47 PartyType 148 passes the strict Client gate (2027-01-01)
+
+- TypeID47 writer: `0x14016BDB6` writes `0x00960093` to owner+0x1EC. WORD lower bound=147 at +0x1EC; WORD upper bound=150 at +0x1EE. It also writes `0x22` at +0x1E8 and `0x182` at +0x1F4.
+- Client gate at `0x140D3F574` reads manager+0x9788. It rejects PartyType <=147 (`jle` at 0x140D3F585) and >=150 (`jge` at 0x140D3F592). Valid values are exactly 148 or149.
+- PartyUserInfo Client parser writes PartyType to the same manager+0x9788 field. Server diagnostic for the test ACK recorded PartyType=148/SubPartyType=0. Thus this PartyType passes; do not rework ACK/PartyType/opcode/PlayerCount/Schedule.
+- Next gate is Root `loadGUI` at 0x140D3F5AC; inspect RAX and owner+0x30, then readiness helper 0x140D3FFF0. Child calls are SelectMode 0x140D4DEFA and Sylinder 0x1400C4730.
+- Detailed report: `reports/R188607/G01_Atelier_TypeID47_Strict_PartyType_Window_Proven_2027-01-01.md`.
+
+---
+
 # CURRENT G01 FRONTIER — Atelier native GUI load validation gates (2027-01-01)
 
 Latest static report: `reports/R188607/G01_Atelier_Native_GUI_Load_Pipeline_and_Format_Gates_2027-01-01.md`.
