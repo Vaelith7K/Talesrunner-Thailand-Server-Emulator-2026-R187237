@@ -15049,3 +15049,26 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - Binary strings independently include Atelier Lobby, SelectModeDlg, Lobby_SylinderDlg and `MyAtelierBtn`. This confirms resource names are present in the binary; it does not prove installed parent GUI bytes or runtime child loading.
 - Priority remains installed parent GUI hash verification and reversible GUI route correction/repack if hashes match, then Join_1/raw207. No ACK/opcode/DB change.
 - Report: `reports/R188607/G01_Client_Binary_PartyType_Parser_and_Atelier_GUI_Assets_2027-01-01.md`.
+
+
+## 2027-01-01 — Atelier Parent route binary offsets and native GUI loader proof boundary
+
+- Research main inspected at `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+- Parent `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` blob `5282d6ebec169a4de6b76452642d3c81837b2216`, 16,238 bytes, binary header `TRGUIDescFile`.
+- Parsed exact serialized route records:
+  - Sylinder: length prefix at offset 1334 (`0B 00`), key `SubDlgRoute` at 1336, subkey `N` at 1347, value starts 1349: `f:\\svn\\kr_trunk\\gui3\\2024_nightmare\\lobby\\2024_nightmare_lobby_sylinderdlg.gui` followed by byte marker `0x03`.
+  - SelectMode: length prefix at 1658 (`0B 00`), key at 1660, subkey `J` at 1671, value starts 1673: `f:\\svn\\kr_trunk\\gui3\\2024_nightmare\\lobby\\2024_nightmare_selectmodedlg.gui` followed by marker `0x03`.
+- Research contains dedicated Atelier children:
+  - SelectMode blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`, 19,644 bytes, internal name `2025_Atelier_SelectModeDlg`, controls `Join_1`–`Join_10` and `DisJoin_1`–`DisJoin_10`.
+  - Sylinder blob `11a812345b23471a2e1f31dc38959a283b0ac932`, 1,845 bytes, internal name `2025_Atelier_Lobby_SylinderDlg`, controls `TierImg`, `TierName`, `MyAtelierBtn`.
+- Fresh disassembly of Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` confirms direct child loader calls:
+  - SelectMode: `0x140D4DEFA -> 0x1413E1CA0`; result stored at `[r13+0x10]` at `0x140D4DF02`, null-tested at `0x140D4DF06–0x140D4DF09`.
+  - Sylinder: `0x1400C4730 -> 0x1413E1CA0`; result retained in RBX and returned at `0x1400C4790`.
+  - Existing root call remains `0x140D3F5AC -> 0x1413E1CA0`, result stored at owner+`0x30`; readiness helper `0x140D3FFF0` tests bit1 of root+`0x18`.
+- The static Parent route mismatch is real, but the native direct child loader path means those Parent route fields are not proven causal. Do not patch without runtime proof that these values are consumed.
+- Tool audit: public `arstacth/GUITool` source blob `4fc56f9a97c1c872b34e771f167315aa2b11ee46` excludes `SubDlgRoute` from KnownKeys, does not decode unknown-property values in ReadProps, and SaveGui rebuilds a new file buffer. README marks editor incomplete. Not suitable for a production binary-preserving rewrite without complete round-trip validation.
+- Found public TRTools 0.1.0 announcement dated 2026-12-20 advertising GUI/PKG editing and byte-identical unchanged saves; not downloaded or tested by us: https://forum.ragezone.com/threads/release-trtools-0-1-0-all-in-one-tales-runner-client-editor-pkg-gui-effects-characters-maps-items.1281275/
+- Enumerated the full Library: 413 items across 5 pages; no .gui or .pkg available. Previously inspected GameLauncher.zip contains launcher project/source and a demo video, not the Client resource pack.
+- Proof boundary: installed Parent bytes and runtime root/child loader outcomes remain unknown. Next: correlate root call/return/readiness, SelectMode call/return, and Sylinder call/return in a fresh Client session; only then decide whether Parent route metadata should be patched.
+- Report: `reports/R188607/G01_Atelier_Parent_Route_Binary_Offsets_and_GUI_Loader_Proof_Boundary_2027-01-01.md`.
+- No Server/DB/SQL/opcode/Client/resource changes, build, repack, or live Client test in this pass.
