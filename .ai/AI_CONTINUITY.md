@@ -1,3 +1,45 @@
+# G01 PROOF UPDATE — Atelier Kind19 is absent from deployed DB (2027-01-01)
+
+Detailed report: `reports/R188607/G01_Atelier_Kind19_Database_Absence_and_UserInfo_Visibility_Test_2027-01-01.md`.
+
+**User's Navicat evidence**
+- `EssenNewSeasonPass` schema: fdKind PK smallint; nullable fdCompetitionEventType, fdResettable, fdSourceItemNum, fdPoint, fdRewardCondition, dates; fdUsePeriod NOT NULL.
+- Active config returned only Kind12/13/14, UsePeriod1, window 2025-01-01 00:00:00 to 2037-12-31 23:59:59. Kind19 absent.
+- UserNum1 has no Kind19 point row and no Kind19 reward row (Result5/6 empty).
+- Existing current query returns 12/13/14 only (Result4). Group=0 before server fallback; Free/Plus=0; Point0; AccEnable1. Existing handler normalizes Group0 to1.
+- This directly explains raw1330 UserInfo ACK payloadBytes100 = 10-byte header +3×30-byte rows: the rows are Kind12,13,14, not Atelier Kind19.
+
+**Latest uploaded log `diagnostics-20270101(1).log`**
+- 15:16:38.588 useCompetitionEvent34 ClientVisible.
+- 15:16:42.197 PlayerCount handler reports all 10 Atelier RoomKinds 392–400/402 have 1–8.
+- 15:16:48.123 raw2170 map=False (dedicated TR Auction raw route).
+- 15:16:48.126 RX raw1199->logical1805; 15:16:48.131 TX raw1330/logical1723 payloadBytes100.
+- connection forcibly closes 15:16:52.262.
+- No `SEASONPASS_USERINFO_ROWS` diagnostic line in this file. The sink has now been switched to `R188607DiagnosticLog.Write` so the next build should expose the rows explicitly.
+
+**New Client facts**
+- `atelier_seasonpassdata.data`: Kind19 / Group1 / HARVEST_ITEM_TYPE386.
+- `essennewseasonpassticket.txt`: Kind19 / Group1 -> free132379, plus132380, CompetitionEventType34.
+- Do not infer fdSourceItemNum=386 from the Client HARVEST_ITEM_TYPE label.
+
+**Reversible visibility test ready**
+- Apply: `database/diagnostics/G01_Atelier_NewSeasonPass_Kind19_Apply_Test.sql`.
+- Rollback: `database/diagnostics/G01_Atelier_NewSeasonPass_Kind19_Rollback_Test.sql`.
+- Minimal test tuple: Kind19, CompetitionEventType34, UsePeriod1, same active dates as 12/13/14. Unknown nullable fields resettable/source item/point/reward condition remain NULL. No user point or reward rows inserted.
+- If insert gate opens, expected UserInfo rows 4 and raw1330 ACK payloadBytes130. Predicted, not yet tested.
+- Do not treat this as a complete pass implementation; it only tests Client visibility of a zero-progress Kind19/Group1 row. Point acquisition/reward claim remains separate.
+
+**Next exact action**
+1. Back up DB/table.
+2. Run all of `G01_Atelier_NewSeasonPass_Kind19_Apply_Test.sql` in one Navicat session. Return all result sets, especially gate, insertedRows, Kind19 and rollback ledger.
+3. Build/restart Server from latest branch and invoke UserInfo once. Expect `SEASONPASS_USERINFO_ROWS` with Kind19/Group1 and raw1330 payloadBytes130 if row was inserted and query includes it.
+4. Inspect whether SeasonPass sub-UI becomes populated; this does not prove whole Event page fixed.
+5. Run paired rollback after the visibility test unless intentionally retaining the config row.
+
+No DB data has been changed by this work.
+
+---
+
 # G01 NEW FRONTIER — Season Pass UserInfo ACK contains 3 rows; Kind19 inclusion unresolved (2027-01-01)
 
 Report: `reports/R188607/G01_Atelier_SeasonPass_UserInfo_ACK_RowCount_and_Kind19_Filter_2027-01-01.md`.
