@@ -13,9 +13,9 @@
 
 ## Next static-only tasks
 
-1. Search every writer/setter for flags+0x18 and bit0x4, including indirect/virtual state sync paths; prove whether a newly created nested Dialog can acquire bit0x4 without `0x1416D9470`.
-2. Trace the exact Type47 Parent -> SelectMode creation sequence through `0x1416DC600`, factory `0x140194C60`, and Manager update `0x1417038F0`; record the resolved parent and Dialog+0x48/+0x4C state.
-3. Resolve the Manager's current-vs-cached dimension source and identify whether any ordinary event-channel navigation path updates it before/after the child Dialog is created. The screenshot listener path `0x14191C3C0` is not a navigation callback and must not be reused as evidence.
+1. GUI core scan is complete for direct bit0x4 writers: only `0x1416D9470` sets it; visibility setters clear it on transitions. Remaining proof boundary is external/indirect virtual routes into recursive sync from Type47 activation.
+2. The Type47 Parent -> SelectMode loader chain is confirmed through `0x1416DC600`, factory `0x140194C60`, and Manager update `0x1417038F0`; now verify whether any external navigation callback forces a refresh after the short-circuit.
+3. Resolve the Manager's current-vs-cached dimension source and trace the actual path that updates it. `0x14191C3C0` is screenshot handling, not a navigation callback.
 4. Keep the independent RoomInfo Boolean gate bounded: `0x140D4A440 -> 0x14020A920 -> 0x141A093C0/0x141A09570 -> 0x1419C90E0`; it represents local mounted-file/open success, not a Server ACK. Only return to this gate after render-state initialization is resolved or contradicted.
 5. Do not change Server, SQL, ACK layout, broad opcode mappings, Parent SubDlgRoute strings, or GUI resources on the current evidence. No user debugger action is required.
 
