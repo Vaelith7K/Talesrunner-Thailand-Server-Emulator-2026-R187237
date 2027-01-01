@@ -1,32 +1,28 @@
-# CURRENT G01 NEXT ACTION — static Client gate/visibility trace for Atelier (2027-01-01)
+# CURRENT G01 NEXT ACTION — Type47 native child activation / visibility (2027-01-02)
 
-**Primary goal:** resolve Lobby Event → 2025 Atelier blank/empty page by reading the R188607 Client executable's conditions and comparing them with Emulator behavior. Continue static analysis. Do not assign debugger, x64dbg, Visual Studio, or other Client-side steps to the user.
+**Primary goal:** resolve Lobby Event → 2025 Atelier blank/empty page from the R188607 Client's actual native execution path. Continue static analysis; do not assign debugger or executable inspection steps to the user.
 
-## Confirmed SelectMode local path
+## Correction: do not patch Parent SubDlgRouteJ/N yet
 
-- Type47 constructor `0x14016C050–0x14016C08A` passes SelectMode GUI, `Atelier_roominfo.txt`, and `Atelier_mapDropList.data` to `0x140D4DA10`; controller is stored at owner `+0x60`.
-- SelectMode stores RoomInfo path at controller `+0x98`, child GUI pointer at `+0x10`, and local row/list containers at `+0x58/+0x68/+0x78`.
-- Parent root invokes child controller vtable `+0xB8` at `0x140D3FB32`.
-- `0x140D4DE80` loads the SelectMode child GUI using `0x1413E1CA0` at `0x140D4DEFA`; null result enters cleanup and skips RoomInfo population.
-- On non-null child GUI, local RoomInfo load runs through vtable `+0x130` at `0x140D4DF76`, implementation `0x140D4A440`, which calls ResourceManager/file helper `0x14020A920` and returns Boolean.
-- Only on true does vtable `+0x158` run at `0x140D4DF8F`, implementation `0x140D4A600`, which materializes local resource rows into controller containers.
-- Outer controller `+0xBC` update-enable is initialized to 1. The separate nested object at outer `+0xD0` has its own +0xBC initialized to 0; do not conflate them.
-- `0x140D4EA20` / `0x140D4EC00` performs a later room-state overlay using Client live-room collection `manager+0x9778`. This is separate from the local creation of base Join_1..Join_10 controls.
-- Exact resource details and proof boundary: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_Separation_2027-01-01.md`.
+The Parent Research GUI contains stale SubDlgRouteJ/N paths pointing to 2024 Nightmare children. However, Type47 native code supplies explicit Atelier child paths to dedicated loaders:
+- SelectMode constructor at 0x140D4DA10 receives the Atelier SelectMode GUI path; loader call is 0x140D4DEFA.
+- Sylinder is resolved by the Type47 callback and loaded through 0x1400C46F0 / 0x1400C4730.
 
-## Next static-only research actions
+The stale route strings are a genuine static resource inconsistency, but current evidence does not prove that they override the direct Type47 paths. Do not change/repack them as the first fix. See `reports/R188607/G01_Atelier_ParentRoute_vs_NativeChildLoad_Correction_2027-01-02.md`.
 
-1. Continue tracing Type47 parent root activation after `0x140D3F510`: the calls that attach/bind the Parent GUI, request readiness, and set parent/window visibility. Identify the exact Client conditions that can leave the root hidden even when PartyType and root resource gates pass.
-2. Continue tracing how the SelectMode child is attached to Parent Frame `SelectMode`, and which later state/visibility conditions can suppress it. Use the static disassembly and the known GUI resource control hierarchy.
-3. Trace the Sylinder optional branch only to establish whether its failure can affect the whole Parent page or only the Sylinder panel. Do not infer from raw2170 that the child loaded.
-4. Compare any proven Client-side Server-data gate with already observed G01 logs/handlers. Change Server/DB only after a specific unmet contract is found; do not add speculative ACKs.
+## Next static-only investigation
+
+1. SelectMode: trace from Parent callback 0x140D3FB32 into 0x140D4DE80, the GUI loader call 0x140D4DEFA, the returned pointer/store at controller+0x10, and every success continuation that attaches, registers, shows or hides the child.
+2. Sylinder: trace Parent control lookup around 0x14016CF34, loader call 0x1400C4730, return/store at owner+0x248, and MyAtelierBtn lookup around 0x14016D02B. Keep its failure boundary separate from the Parent page.
+3. Determine whether child Dialogs are inserted as independent roots or parented under the Parent Frame. Trace the exact show/hide calls and relevant flags.
+4. For any Z-order hypothesis, inspect the GUI Manager's actual render traversal and draw submission order. Hit-test traversal and list insertion order alone do not prove GPU overdraw.
+5. Continue ResourceManager path lookup only to establish the precise pack/loose-file lookup semantics. Do not infer installed-pack presence from Research repo blobs.
 
 ## Keep separate / do not repeat
 
-- PartyType 148, useCompetitionEvent34 ClientVisible, Schedule, PlayerCount, broad opcode mapping, and current ACK serializers have already been checked; do not retest or change them without new contrary evidence.
-- No raw207 QuickJoin request has been observed. Do not insert guessed RoomKind or MapInfo rows before a click/request and authoritative row values exist.
-- Keep TR Auction raw2170 command4/command5 analysis separate from the Parent GUI display gate.
-- Keep Kind19 SeasonPass row and rollback ledger separate pending that sub-UI test.
-- Type155, paused raw220 TypeSelect/TeamSelect, and all other work groups remain out of scope while G01 is active.
+- PartyType148, useCompetitionEvent34, Schedule, PlayerCount, broad opcode mapping and current ACK serializers were already checked; do not change without contrary evidence.
+- No raw207 QuickJoin request has been observed. Do not invent RoomKind/MapInfo values.
+- Keep TR Auction command4/command5 and Kind19 SeasonPass tests separate from the root page.
+- Type155 and other groups remain paused.
 
-**No action is currently required from the user.** The next work continues from the supplied Client binary statically; no debugger installation, runtime pointer capture, SQL change, or source modification is requested.
+**No action is required from the user.** Continue reading the supplied Client statically; no debugger installation, runtime pointer capture, SQL change, or Client resource patch is requested.
