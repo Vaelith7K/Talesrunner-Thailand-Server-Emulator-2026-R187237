@@ -1,3 +1,11 @@
+## Addendum — TypeID47 settings condition is proven (2027-01-01)
+
+The TypeID47 predicate is now decoded, not inferred: `0x141058C50` takes TypeID47 to `0x141059022`, reads key `useCompetitionEvent` (literal VA `0x141CD8B38`) from the Client settings tree `manager+0x93C8`, and checks numeric value `34` (`0x22`) at `0x141059287–0x14105928A`. Existing runtime evidence says `useCompetitionEvent=34`, so this gate is already satisfied for that tested configuration. This is a pre-factory gate only; it does not prove the Atelier root page or its dynamic data loaded.
+
+Keep the other open edge unchanged: `owner+0x2D00` is copied to builder+0x18 at `0x14123CA78`, but exact identity to global `0x142B40AD0` remains unproven. Runtime breakpoint `0x14123CA78` is still the direct discriminator.
+
+---
+
 # CURRENT G01 FRONTIER — EventChannelListInfo to TypeID47 builder handoff (2027-01-01)
 
 **New proven link:** Lobby UI owner `+0x2D00` is copied into generic channel builder `+0x18` at Client VA `0x14123CA78`. The builder at `0x1410620D0` then iterates 0x28-byte records, resolving control name at +0x08 and TypeID at +0x00. The TypeID47 record branch creates the TypeID47 control. Do not infer global pointer identity from matching layouts.
