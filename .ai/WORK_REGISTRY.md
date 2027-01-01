@@ -283,3 +283,16 @@ Static Client evidence now distinguishes root loading from root readiness:
 - Existing server traces are consistent with Atelier traffic, including collectionGroup23, but raw957/raw1280 and TodayGame raw1682 have other native callers; TX_SUBMITTED is not Client parser proof.
 
 User confirmed the full Client and GUI set came from the official server. No asset/package gap is being assumed. No Server/DB/resource edits or runtime validation were performed. Detailed evidence: `reports/R188607/G01_Atelier_TypeID47_Callback_Gating_and_Runtime_Packet_Attribution_2027-01-01.md`.
+
+
+## G01 evidence update — PartyType LOGIN_OK and pre-Lobby PartyUserInfo bootstrap (2027-01-01)
+
+The R188607 Client parser and current Server serializer establish the intended PartyType timing:
+- LOGIN_OK raw2 parser `0x1407902C0` writes a UInt16 to Client manager+0x9788, while current Server `LoginUserInfo.cs` intentionally writes zero at that slot.
+- Outer Client scene-entry routine `0x1415D9890` sends PartyUserInfo Request raw957 at `0x1415DA0C8`, immediately before constructing CTRLobbyUI via `0x14123B720` at `0x1415DA10E`.
+- PartyUserInfo ACK raw327/logical358 parser `0x14079CC00` writes PartyType and SubPartyType after status=0, before parsing nested event rows. R188607 Server handler resolves PartyType against active EventType and logs the intended gate value.
+- TypeID47 root loader `0x140D3F510` tests PartyType 148/149 before loading the Atelier root; its own raw957 at `0x140D3F737` is only a post-load refresh.
+- Remaining proof boundary is Client raw327 receipt/parsing before user click in the actual session. Require a correlated fresh-login trace/breakpoint; do not alter LOGIN_OK padding, PartyType DB, PlayerCount, Schedule or ACKs from static evidence alone.
+- Detailed report: `reports/R188607/G01_Atelier_TypeID47_PartyType_Login_and_Lobby_Bootstrap_2027-01-01.md`.
+
+EventChannelListInfo dataflow is now closed statically: CTRLobbyUI singleton+0x2D00 equals parser global 0x142B40AD0; actual state9 builder call is 0x14123F886; vtable+0x88 is cleanup, not builder. See the superseding addendum in the focused dataflow report.
