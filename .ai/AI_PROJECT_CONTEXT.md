@@ -2651,3 +2651,15 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - New detailed report: reports/R188607/G01_Atelier_ParentChild_Dialog_Nesting_and_Render_Path_2027-01-02.md.
 - This supersedes the prior .ai statements suggesting Type47 child Dialogs are independently rooted. Historical reports remain as a record but this correction is authoritative.
 - No Server, DB, opcode, Client, or GUI resource changes; no build, repack, or live Client test.
+
+
+## 2027-01-02 — Manager-wide state-sync gates are initialized enabled
+
+- Followed the Manager constructor 0x141702060 to its final field initialization. It writes WORD 0x0101 to absolute address 0x142B645F4, which is Manager+0x354. Therefore Manager byte +0x354=1 and byte +0x355=1 from initialization; this is not an uninitialized false flag.
+- The state-context getter 0x140B77B50 lazily initializes global context at 0x142AEBEA0. Its initializer writes WORD 0x0101 at context+0x80 (absolute 0x142AEBF20), so context byte +0x80 is also initialized to 1.
+- Update caller 0x14191C3C0 calls 0x140B77B50, passes the returned context to 0x1418FBA60, then branches on that update's Boolean return.
+- In 0x1418FBA60, a later gate at 0x1418FC93A checks context+0x80. If nonzero, it retrieves the GUI Manager; Manager+0x354 is then checked at 0x1418FC94D. Since the Manager constructor initializes that byte to 1, this path can call 0x1416D9470 on Manager root container at 0x1418FC966.
+- 0x1416D9470 recursively synchronizes bit0x4 through nested controls. Therefore the global root-subtree refresh path is enabled by default at the Manager/context initialization level.
+- Important proof boundary: 0x1418FBA60 has earlier conditional exits before 0x1418FC93A; no static proof yet shows every Type47 navigation reaches that late branch. Also the actual timing/call frequency of the update caller must be correlated with Type47 channel navigation.
+- Updated interpretation: bit0x4 remains a conditional render-eligibility hypothesis, but the Manager-wide sync is not disabled by default. If Type47 route reaches 0x1418FC966 after child Dialog creation, it should refresh the nested SelectMode/Sylinder subtree and this hypothesis becomes weak.
+- Next: trace the Type47 event-channel transition into 0x14191C3C0 / 0x1418FBA60 and prove whether the update reaches 0x1418FC966. If it does, stop prioritizing bit0x4 and return to the SelectMode RoomInfo Boolean/resource-resolution gate.
