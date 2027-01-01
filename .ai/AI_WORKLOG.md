@@ -15310,3 +15310,15 @@ Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and v
 - Added detailed report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md` (commit `3e0804fe93c0a72bd7be98dd9c3b6a330479b588`).
 - No Server, DB, opcode map, GUI resource, Client executable, or application code was changed. Static disassembly only; no Release build or live Client test.
 - Next: inspect every write/alternate setter for control flags +0x18/bit0x4; map all indirect refresh calls; trace Type47 child creation and Manager update; then bound the viewport cache update trigger. Do not edit Server/SQL/ACK until this proof boundary is resolved.
+
+
+## 2027-01-02 — GUI control bit writers narrowed to recursive sync
+
+- Scanned disassembly across GUI control implementation range `0x1416D6000–0x141700000` after the initial Dialog short-circuit report.
+- Base control constructor `0x1416D6820` zeroes flags+0x18 at `0x1416D6846`, then the ordinary unlocked path writes `0x2` at `0x1416D6949`. The effective initial state therefore carries bit0x2, not render-required bit0x4.
+- Dialog descriptor applicator `0x1416DCD73` invokes virtual slot+0x8 with descriptor byte+0xD9 for visibility and uses byte+0xD8 for bit0x1. It does not set bit0x4.
+- Visibility setters `0x140E6B520` and `0x1416FCD12` modify bit0x2 and clear bit0x4 on a visibility transition when bit0x100 is not set. They do not set bit0x4.
+- Within the scanned GUI control core range, only `0x1416D9503` sets bit0x4, inside recursive sync `0x1416D9470`. Direct routes still resolve to self-recursion, display dimension update `0x14170441D`, screenshot capture `0x1418FC966`, and Manager-update tail-call `0x1417039FF`; no direct Type47 navigation call to recursive sync was found. Indirect/virtual routes remain open.
+- Added this refinement to `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md` (commit `121920efae385af31f1beb377acc0a0ef7f116c1`).
+- No code, DB, opcode, GUI resource, or executable changed; no Release build or live Client test.
+- Next: trace external/indirect calls that could reach the sync path from Type47 activation and identify the actual viewport/cache update trigger. Do not patch until that path is excluded or confirmed.
