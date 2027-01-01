@@ -2696,3 +2696,12 @@ Next proof target is Client state immediately before/after TypeID47 root loading
 - Server-side queued PartyType148 is not Client receipt evidence. Next decisive test: same-session raw957 → raw327; break at Client parser `0x14079CC00`, verify status and PartyType store at `0x14079CC5D`, then compare manager+0x9788 at TypeID47 gate `0x140D3F574`. If correct, inspect root load return/owner+0x30 and readiness `0x140D3FFF0`.
 - Report: `reports/R188607/G01_Atelier_TypeID47_PartyUserInfo_Server_Path_and_Client_Gate_2027-01-01.md`.
 - No implementation/DB/resource edits, build, Actions, or live Client test in this readback pass.
+
+
+## 2027-01-01 — Active priority correction: GUI child routes before PartyType rework
+
+The prior PartyType runtime discriminator is not the immediate next task. Source and existing Jan 1 capture confirm logical358 -> raw327, PartyType148/SubParty0 in the ACK body, PlayerCount cache45 with Atelier RoomKinds392–400/402 Min1/Max8, Schedule includes all ten Atelier kinds, and no raw207 QuickJoin in the 64-entry capture. Do not rework these ACKs/opcodes.
+
+The highest-priority upstream defect in the Client Research snapshot is the Atelier parent GUI routing to two older-event children: SelectMode SubDlgRouteJ points to 2024 Nightmare SelectMode although the Atelier SelectMode child exists; Sylinder SubDlgRouteN points to 2024 Nightmare Sylinder although the Atelier Sylinder child exists. Full resource hashes and evidence are in `reports/R188607/G01_Atelier_Client_GUI_Route_Check_2027-01-01.md` and the reconciliation report `reports/R188607/G01_Atelier_GUI_Route_vs_PartyType_Gate_Priority_2027-01-01.md`.
+
+Next: verify installed Client GUI resource bytes/hashes. If matching, make a reversible copy with both routes corrected to Atelier children, repack/reload, and confirm SelectMode Join_1..Join_10 visibly opens. Then click Join_1 and capture raw207. Only after raw207 proceed to Server QuickJoin and RoomKind/MapInfo DB. No Client binary/runtime or repack proof is currently available.
