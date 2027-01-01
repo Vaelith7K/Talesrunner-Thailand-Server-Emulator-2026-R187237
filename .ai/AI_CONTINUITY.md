@@ -1,3 +1,26 @@
+# CURRENT G01 FRONTIER — TypeID47 PartyType must be populated by Lobby bootstrap after LOGIN_OK (2027-01-01)
+
+Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+**Confirmed login/bootstrap chain**
+1. Client raw2 LOGIN_OK parser `0x1407902C0` writes UInt16 to manager+0x9788 (PartyType) at `0x140790660–0x140790670`.
+2. Current Server `LoginUserInfo.cs` deliberately writes zero in this slot. After login Client PartyType is therefore 0. This is intentional; do not fill it with Account.PartyType or reuse HackAlarm guard bytes.
+3. Outer Client scene-entry function `0x1415D9890` sends PartyUserInfo Request raw957 at `0x1415DA0C8`, before CTRLobbyUI is initialized via `0x14123B720` at `0x1415DA10E`.
+4. Server's R188607 raw957 handler resolves active EventType membership and sends PartyUserInfo ACK status=0. Existing server trace reports the intended PartyType148/SubPartyType0 in the observed session.
+5. Client raw327 ACK parser `0x14079CC00` reads status; on zero it writes PartyType to manager+0x9788 at `0x14079CC5D` and SubPartyType to +0x978A at `0x14079CC72`, before nested event rows.
+6. Only after PartyType is in [148,149] does TypeID47 root loader `0x140D3F510` load the Atelier root. It sends another raw957 at `0x140D3F737` only after successful root load, so that call is a refresh, not first-open initialization.
+
+**Remaining decisive runtime boundary**
+- Static Client trace proves the pre-Lobby raw957 sender and the later raw327 writer. It does not prove the raw327 ACK is received/parsed before the user clicks EventChannelBtn in the actual session.
+- Correlate in one fresh session: break at sender `0x1415DA0C8`; Client raw327 parser `0x14079CC00` after `0x14079CC5D`; then Event Channel builder `0x14123F886`; finally TypeID47 PartyType gate `0x140D3F574`.
+- If PartyType is 148 at parser but zero at root gate, find intervening writer/reset. If root gate sees 148/149, move on to loadGUI return, root+0x30, and readiness bit. Do not edit LOGIN_OK guard bytes, PartyType DB, Schedule, PlayerCount or ACKs without runtime proof.
+- PartyUserInfo nested collection parsing remains separate. Header PartyType is stored before row list parsing, so a later nested-list parser error does not roll back the PartyType write. Keep row grammar separate from root gate.
+- Distinguish the separate EventChannelRenewal raw957 caller `0x1401C6690` and TypeID47 post-load refresh `0x140D3F737` from the pre-Lobby bootstrap call.
+
+Detailed report: `reports/R188607/G01_Atelier_TypeID47_PartyType_Login_and_Lobby_Bootstrap_2027-01-01.md`.
+
+---
+
 ## Addendum — TypeID47 settings condition is proven (2027-01-01)
 
 The TypeID47 predicate is now decoded, not inferred: `0x141058C50` takes TypeID47 to `0x141059022`, reads key `useCompetitionEvent` (literal VA `0x141CD8B38`) from the Client settings tree `manager+0x93C8`, and checks numeric value `34` (`0x22`) at `0x141059287–0x14105928A`. Existing runtime evidence says `useCompetitionEvent=34`, so this gate is already satisfied for that tested configuration. This is a pre-factory gate only; it does not prove the Atelier root page or its dynamic data loaded.
