@@ -15196,3 +15196,23 @@ The active objective is Lobby Event → 2025 Atelier root page opening, not Seas
 - Updated .ai/NEXT_TASKS.md to make the root/TypeID47 Client gate the active next action and preserve exact callsites and pass conditions.
 - No Server, DB, opcode, Client binary or GUI resource was changed. No build or live Client debugger run was performed in this pass.
 - Next decisive evidence must be one fresh Client session with PartyType at manager+0x9788, root loader RAX / owner+0x30, readiness bit, and continuation/cleanup recorded. If root succeeds, record child loader returns separately.
+## 2027-01-01 — Type47 RootReady corroborated; child GUI is the active blocker
+
+Re-read project context/worklog/continuity/next tasks and inspected the SHA-verified R188607 Client binary. The Type47 callback `0x14016CCC0` calls `0x140D3F510`, then readiness helper `0x140D3FFF0`; the not-ready path exits before post-ready feature requests.
+
+New correlation: in that success-only continuation, Type47 calls `0x1407592B0` at `0x14016D05F` to send opcode 2169 / inner2 / group23, then `0x140759B70` at `0x14016D074` to send opcode2170 / command4. Latest runtime connection `99f88337-000001` shows the matching raw2169/logical2177 request at 16:24:03.048, ACK at .060, raw2170/logical2170 at .062, then raw1199/SeasonPass UserInfo and 130-byte ACK. There is a second raw2170 callsite at `0x140184E6C`, so the packet is not globally unique; the matching preceding group23 request makes the Type47 attribution strong.
+
+Conclusion: current evidence strongly corroborates that the Type47 callback reached the post-RootReady branch. It does not prove visible rendering or child GUI load success.
+
+Child failure boundaries:
+- SelectMode controller at owner+`0x60` is direct-path initialized; root loader resolves control `SelectMode` and calls `0x140D4DE80`, which invokes loadGUI at `0x140D4DEFA` and stores child pointer at controller+`0x10`. Null can remain a child failure without proving the parent root failed.
+- Sylinder is resolved in Type47 callback; direct child load is through `0x1400C46F0`/`0x1400C4730`, stored at owner+`0x248`. Missing parent control or null child branches to `0x14016D074`, and the callback still sends the Auction request. Therefore raw2170 does not prove Sylinder succeeded.
+
+Client resource checks:
+- Root/SelectMode/Sylinder GUI resources are version6; root has controls `SelectMode`, `Sylinder`, `SeasonPassBtn`, `ExchangeBtn`, `AuctionAdmitBtn`, `AuctionTimer`, `AuctionResultBtn`, `AuctionBtn`, and others.
+- `Atelier_roominfo.txt` has Join_1–Join_10 for RoomKinds392–400/402, matching Server PlayerCount/Schedule.
+- `Atelier_MyAtelierCollectionData.data` Group23/Type187 is scheduled until 2027-09-13 06:00, active on 2027-01-01.
+- `Atelier_Leaflet.txt` has six pages dated 2023-06-14 through 2023-07-04; no explicit expiry column. TeamJoinStart GUI version6 has Prev/Next controls; native code also looks up TimeMent, not found in extracted control names, which may be a label mismatch but not a root-failure proof.
+- raw865/logical1464 traffic is COMMUNITY_SERVER_PROTOCOL and appears during ordinary login; ruled out as an Atelier-specific blocker.
+
+Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and visibility checks. No Server/DB/Client code or GUI resources were changed; no build or live Client debugger was run. Detailed reports were committed separately.
