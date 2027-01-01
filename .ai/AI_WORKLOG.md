@@ -15333,3 +15333,13 @@ Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and v
 - Updated detailed report `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md` (commit `f89d1298fb0b4e5aa1d47f116410eb2af5ff9cac`).
 - No code, DB, opcode, GUI resource, or Client EXE changed. Static disassembly only; no Release build or live Client test.
 - Next: map the vtable/OS event path for `0x141704200` (what event updates current viewport dimensions); trace alternate indirect routes to recursive sync from Type47; then test the separate RoomInfo VFS file-open gate from actual packaged resource evidence. Do not change Server/DB/ACK on current evidence.
+
+
+## 2027-01-02 — Identified the GUI Manager virtual viewport-refresh method
+
+- Followed GUI Manager constructor `0x141702060`: primary vtable `0x141F62C88` is installed on global object `0x142B642A0`; root Dialog is initialized at global+`0x90` with Dialog vtable `0x141F62FE8`.
+- Primary vtable slot+`0x30` resolves to `0x141704200`. This is the GUI Manager viewport/dimension-change operation: it compares old/current screen dimension pairs, updates scale ratios context+`0x98..0xA4` when they differ, calls the rendering backend on Manager root+`0x90`, then invokes recursive render-eligibility sync `0x1416D9470` at `0x14170441D`. It reapplies root rect and marks controls dirty.
+- This explains the one known normal path that restores bit0x4 across the root tree: a real viewport dimension change. The OS/window event source that dispatches the virtual slot remains unidentified; no direct Type47 navigation call to it was found.
+- Detailed report updated: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md` (commit `69ebeed6d29fac40062a33f99a9c9acd58b57113`).
+- No source, DB, opcode, GUI resource, or Client executable was changed. Static disassembly only; no Release build or live Client test.
+- Next: map the window/platform message path dispatching GUI Manager vtable slot+0x30; check whether Type47 event navigation changes the viewport context or creates any other root-sync callback; if not, return to RoomInfo VFS file open and the ACK-to-card population parsers. Keep the missing-bit explanation conditional on the actual runtime viewport state.
