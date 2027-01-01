@@ -1,3 +1,22 @@
+## CURRENT NEXT G01 ACTION — prove EventChannelListInfo owner pointer identity at runtime (2027-01-01)
+
+The Client-first trace now proves the handoff from Lobby UI owner to the generic Event Channel builder, but not the origin/identity of the owner source pointer.
+
+- Resource row: `script/EventChannelListInfo.txt` → `2025Atelier,45,47`.
+- Parser startup: `0x14123BB47 → 0x141058AB0 → 0x141057C20`; result stored at global `0x142B40AD0`.
+- UI handoff: `0x14123CA65` reads owner+0x2D00; `0x14123CA6C` reads builder at owner+0x2C80; `0x14123CA78` writes source into builder+0x18.
+- Builder: `0x1410620D0` walks 0x28-byte rows (TypeID at +0, control name at +8); TypeID47 factory is `0x141059330 → 0x14105ACA0 → 0x14016BB50`.
+
+**Do not assume** owner+0x2D00 is pointer-identical to global `0x142B40AD0`. Full Client disassembly shows only startup initialization plus two callback dispatches as direct global references; no non-null direct store to owner+0x2D00 was located. Its vector/tree layout does match the parser output shape.
+
+**Next exact work:** break at `0x14123CA78` while opening Event Channel and compare RCX (owner source), RAX (builder), and `[0x142B40AD0]`; then confirm `[RCX+0x18]` at `0x1410620D0` and inspect the TypeID47 row at `0x1410621B0`. If no runtime debugger is used, continue static hunt for a bulk/indirect writer to owner+0x2D00; do not close the identity edge on layout similarity alone.
+
+Report: `reports/R188607/G01_Atelier_EventChannelListInfo_to_TypeID47_Builder_Dataflow_2027-01-01.md`.
+
+Do not modify Server, DB, opcode maps, Schedule, PlayerCount, PartyType, ACK bodies or Client resources from this result. No raw207 exists yet; keep room start/GoalIn blocked by the seven missing Atelier tblMapInfo rows.
+
+---
+
 ## CURRENT NEXT G01 ACTION — capture TypeID47 Client GUI loader outcomes (2027-01-01)
 
 **New static Client result:** TypeID47 explicitly loads the Atelier parent and dedicated Atelier child files. Do not change the Server or patch the parent .gui's old SubDlgRoute strings until the actual loader result is known.
