@@ -1,3 +1,17 @@
+# G01 NEW FRONTIER — Season Pass UserInfo ACK contains 3 rows; Kind19 inclusion unresolved (2027-01-01)
+
+Report: `reports/R188607/G01_Atelier_SeasonPass_UserInfo_ACK_RowCount_and_Kind19_Filter_2027-01-01.md`.
+
+- Runtime packet history shows raw1330/logical1723 ACK twice: 01:30:41.858 and 01:30:55.991; each `payloadBytes=100`, frameBytes=110. Serializer fixed header=10 bytes and each UserInfo row=30 bytes, so each ACK has exactly 3 rows. Historical packet log has no individual row fields.
+- Existing query predicate includes `EssenNewSeasonPass` only when `fdUsePeriod=1`, the user has `UserNewSeasonPassPoint.fdPoint IS NOT NULL`, or `fdKind IN (12,13,14)`. Atelier Client resource uses Kind19 / Group1. Kind19 can therefore be missing unless active or user has a point row. A UserNewSeasonPassReward row by itself does not satisfy the inclusion filter.
+- Added R188607-only UserInfo log before unchanged ACK: count plus each row Kind/Group/Free/Plus/StartMs/EndMs. No user ID, point, wire/body mutation. Source: `CompetitionEventHandle.Handle_NewSeasonPassUserInfo`.
+- New read-only Navicat script: `database/diagnostics/G01_Atelier_NewSeasonPass_UserInfo_ReadOnly.sql` (6 result sets; @UserNum=1 from test history). Run all result sets and return full output.
+- Client parser true flags only when wire byte ==1; Server forwards `fdFreeSPRewardLvl` and `fdPlusSPRewardLvl` raw. Verify deployed types/values before changing.
+- Existing acceptance test updated to require row diagnostics; not executed.
+- Next: compare new log row summaries with the SQL result sets, confirm Kind19/Group1 presence and flag values, then separately continue root/child GUI loader return/readiness checkpoints. Do not treat this as proof of the whole Event page's blank symptom or change the ACK/data predicate until evidence is back.
+
+---
+
 # CURRENT G01 FRONTIER — TypeID47 TR Auction GetAuctionInfo (2027-01-01)
 
 Detailed report: `reports/R188607/G01_Atelier_TR_Auction_GetAuctionInfo_Runtime_and_Client_ACK_Contract_2027-01-01.md`.
