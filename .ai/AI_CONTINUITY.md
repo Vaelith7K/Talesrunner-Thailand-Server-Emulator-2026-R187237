@@ -2877,3 +2877,18 @@ Next: verify installed Client GUI resource bytes/hashes. If matching, make a rev
 Library `trgame_unpacked(1).exe` SHA-256 is `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` (50,590,720 bytes, PE32+ x64, ImageBase 0x140000000). Static disassembly confirms raw327 PartyUserInfo parser at `0x14079CC00` checks status then reads PartyType WORD to manager+0x9788 at `0x14079CC5D` and SubPartyType WORD to +0x978A before nested rows. TypeID47 gate `0x140D3F574` reads +0x9788 and compares against dialog bounds; GUI loader call `0x140D3F5AC` stores root at owner+0x30; readiness helper `0x140D3FFF0` returns bit1 of root+0x18 if non-null. Direct references to +0x9788 include init-zero, login parser read, PartyUserInfo parser read, PartyJoin parser read, plus read-only uses. Full report: `reports/R188607/G01_Client_Binary_PartyType_Parser_and_Atelier_GUI_Assets_2027-01-01.md`.
 
 Binary strings also contain the dedicated Atelier Lobby, SelectModeDlg, SylinderDlg paths and `MyAtelierBtn`. This proves the asset names are present in the exact binary, not that the installed parent GUI bytes match the Research resource snapshot. Active next step remains verify installed parent GUI bytes/hash, make reversible two-route correction/repack if matching, visually verify SelectMode, then click Join_1 and capture raw207. No server/DB/resource edits or live runtime proof.
+
+
+## G01 — Kind19 UserInfo runtime acceptance (2027-01-01)
+
+The controlled Kind19 test has now reached the Server's live R188607 UserInfo serializer.
+
+- User-supplied DB row is visible: Kind19 / CompetitionEventType34 / UsePeriod1 / dates 2025-01-01 through 2037-12-31; the remaining nullable config columns are NULL (deliberate pending Client evidence).
+- Latest log `diagnostics-20270101(2).log`: fresh R188607 session reports useCompetitionEvent=34 ClientVisible; logical1805 request comes in as raw1199; structured row diagnostic returns 4 entries (12,13,14,19), each Group1; logical1723 ACK is submitted as raw1330 with payloadBytes130/frameBytes140. This repeats around 16:24:03. The earlier connection in the same file still shows the baseline 3-row / 100-byte ACK.
+- At 16:24:07.572 the remote endpoint forcibly closes TCP. The server-side log does not establish the cause and contains no Client parser/UI diagnostic. Do not claim the Client accepted or rendered the fourth row.
+- Server-side query inclusion + Group normalization + ACK serialization/submission are now confirmed for Kind19. Client parse and UI consumption remain open. No server code/opcode/serializer changes were made and no Release build was run in this pass.
+- The Apply script result counters (inserted_rows and rollback_ledger_rows) were not included with the DB row; verify those before rollback. Retain rollback ledger until Client acceptance test concludes.
+
+**Next:** inspect the exact R188607 Client receive parser for ACK raw1330/logical1723. Prove count and per-row field reads; find any post-parse filters on Kind/date/ticket/reward config and the callback/control which binds Kind19 to the Atelier SeasonPass UI. If parsing succeeds but the panel remains absent, proceed to the separate parent/child GUI route/readiness investigation. Do not populate speculative nullable DB columns or alter the ACK serializer without a Client-side contradiction.
+
+Report: `reports/R188607/G01_Atelier_Kind19_UserInfo_Runtime_Acceptance_2027-01-01.md`.

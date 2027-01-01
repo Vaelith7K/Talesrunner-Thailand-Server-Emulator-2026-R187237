@@ -2389,3 +2389,21 @@ Exact Library Client binary `trgame_unpacked(1).exe` SHA-256 `9b7526b6b2bc49864e
 
 Continue with installed parent GUI byte/hash verification, then reversible route patch/repack only if it matches Research snapshot. Visually confirm SelectMode, click Join_1, capture raw207. Do not repeat ACK/PartyType/PlayerCount/Schedule work or mutate RoomKind/MapInfo before raw207.
 Report: `reports/R188607/G01_Client_Binary_PartyType_Parser_and_Atelier_GUI_Assets_2027-01-01.md`.
+
+
+## G01 — Latest evidence: Kind19 ACK submitted; Client parser/UI still open (2027-01-01)
+
+Do not repeat DB lookup or server-side ACK sizing work. Fresh log proves:
+- UserInfo request raw1199 -> logical1805.
+- UserInfo rows=4: Kind12,13,14,19; Kind19 is Group1 / Free0 / Plus0.
+- ACK logical1723 -> raw1330, payloadBytes130/frameBytes140, repeated.
+- Prior connection in same file is 3 rows / 100 bytes.
+- Remote closes TCP at 16:24:07.572; reason is unknown. TX_SUBMITTED does not prove Client parsing or display.
+
+1. Trace exact R188607 Client receive parser for raw1330/logical1723, including count and full per-row field widths/order.
+2. Determine whether Client accepts Kind19 and whether post-parse filters inspect date, ticket, reward/config records, or kind-specific resources.
+3. Find the callback/manager/control that consumes the parsed Kind19 row and drives the Atelier SeasonPass panel.
+4. If parser accepts the row but panel is still missing, resume the separate Atelier parent/child GUI route/readiness work. Do not conflate missing SeasonPass data with root GUI load failure.
+5. Do not fill the still-NULL nullable DB fields by guess. Verify Apply inserted_rows and rollback_ledger_rows, but keep rollback deferred until the Client-side test completes.
+
+Report: `reports/R188607/G01_Atelier_Kind19_UserInfo_Runtime_Acceptance_2027-01-01.md`.

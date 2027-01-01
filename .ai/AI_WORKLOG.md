@@ -15165,3 +15165,16 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - Predicted success response: four rows, payloadBytes130/frameBytes140, explicit diagnostic contains `19/1:free=0:plus=0`. This is a prediction from serializer layout, not yet observed.
 - Next: user runs the guarded apply script after DB backup, returns all result sets. Rebuild/restart Server from commit containing structured diagnostic, invoke SeasonPass UserInfo once, confirm Kind19/Group1 and raw1330 payload130, observe SeasonPass sub-UI; rollback with exact paired script after test unless intentionally retained.
 - No DB data changed by this work. No SQL applied, build, live test, ACK serializer change, query change, or opcode/resource modification.
+
+
+## 2027-01-01 — Kind19 UserInfo runtime acceptance: four-row ACK observed
+
+- User supplied the post-test EssenNewSeasonPass Kind19 row: fdKind19, CompetitionEventType34, nullable fdResettable/fdSourceItemNum/fdPoint/fdRewardCondition still NULL, UsePeriod1, active window 2025-01-01 through 2037-12-31. Row presence is confirmed. User did not include the Apply script's inserted_rows / rollback_ledger_rows result set, so exact gate/ledger counters remain unverified.
+- Reviewed attached `diagnostics-20270101(2).log`. Fresh AgentServer session starts 16:22:16.398, R188607. TYPE47_SETTING_LOGIN reports useCompetitionEvent=34 ClientVisible / DatabaseRow. PartyUserInfo raw327/logical358 response is submitted; PlayerCount request is handled with cacheCount45 and Atelier RoomKinds392–400/402 Min1–8.
+- The SeasonPass UserInfo request arrives raw1199 -> logical1805. Server's structured `SEASONPASS_USERINFO_ROWS` logs rowCount=4 with 12/1,13/1,14/1,19/1; Kind19 has Group1, Free0, Plus0 and same active StartMs1735664400000 / EndMs2145891599000.
+- Server submits ACK logical1723 -> raw1330 with payloadBytes130 / frameBytes140 at 16:23:54.072 and again at 16:24:03.071. The file also contains an earlier three-row / 100-byte response, giving a direct before/after comparison (10-byte fixed header + 3 or 4 × 30-byte rows).
+- At 16:24:07.572 TCP_CONNECTION_CLOSED reports ErrorClosed / forcibly closed by remote host. This proves remote-side connection closure, not its reason. No client-side parser exception, GUI load state or screenshot is in this server log.
+- Conclusion: **Server-side Kind19 UserInfo inclusion and ACK submission pass.** Client receive/parser acceptance and UI render remain unproven. TX_SUBMITTED is not proof of Client receipt.
+- No Server source/opcode/serializer change and no Release build in this acceptance pass. Do not populate speculative NULL columns. Keep paired rollback until Client-side acceptance/visibility test is complete; inserted_rows and rollback_ledger_rows still need verification.
+- Detailed report: `reports/R188607/G01_Atelier_Kind19_UserInfo_Runtime_Acceptance_2027-01-01.md`.
+- Next: trace exact Client receive path for raw1330/logical1723; establish count/record width and Kind/date/ticket/reward filters; identify the parsed Kind19-to-UI callback. If parsed but not displayed, continue separate Atelier parent/child GUI route and readiness investigation. Do not redo DB/ACK/PlayerCount/PartyType work without contradictory evidence.
