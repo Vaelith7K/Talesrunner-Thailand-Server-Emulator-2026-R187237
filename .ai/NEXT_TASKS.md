@@ -1,3 +1,27 @@
+## CURRENT G01 NEXT ACTION — run reversible Atelier Kind19 UserInfo visibility test (2027-01-01)
+
+**New proof:** User's Navicat outputs show EssenNewSeasonPass only has active Kind12/13/14. No Kind19 row exists. UserNum1 has no Kind19 point/reward rows. Current UserInfo query returns exactly 12/13/14; handler converts Group0 to1. This exactly explains the existing raw1330 ACK payload100 = 10-byte header +3×30-byte rows.
+
+Client resources confirm Atelier Kind19/Group1, with ticket mapping Free132379 / Plus132380 / CompetitionEventType34. Do not assume fdSourceItemNum=386 from HARVEST_ITEM_TYPE386. Unknown nullable config values are not set.
+
+Files:
+- Apply (test only): `database/diagnostics/G01_Atelier_NewSeasonPass_Kind19_Apply_Test.sql`
+- Rollback: `database/diagnostics/G01_Atelier_NewSeasonPass_Kind19_Rollback_Test.sql`
+- Full proof: `reports/R188607/G01_Atelier_Kind19_Database_Absence_and_UserInfo_Visibility_Test_2027-01-01.md`
+- Handler now uses `R188607DiagnosticLog.Write("SEASONPASS_USERINFO_ROWS", ...)` to report Kind/Group/flags/times without changing ACK.
+- Acceptance assertion updated but not run.
+
+Next:
+1. Back up DB/table.
+2. Run Apply_Test SQL in one Navicat session; return all result sets. Gate must say 0 existing Kind19 / 3 matching active template rows / 0 triggers; inserted_rows=1; ledger_rows=1.
+3. Build/restart latest Server and open SeasonPass once.
+4. Confirm structured log reports 4 rows including `19/1:free=0:plus=0` and raw1330 payloadBytes130. This proves sub-UI data visibility only.
+5. Observe SeasonPass sub-UI. Keep root/child GUI readiness and whole Event blank symptom separate.
+6. Roll back with paired SQL after testing unless deliberately retaining this config.
+
+No user progress/reward rows are fabricated. Do not guess fdResettable/fdSourceItemNum/fdPoint/fdRewardCondition. No DB data changed by this work.
+
+---
 ## CURRENT G01 NEXT ACTION — verify Atelier Kind19 inside Season Pass UserInfo ACK (2027-01-01)
 
 Runtime ACK raw1330/logical1723 was submitted twice at payloadBytes=100. Existing serializer makes this exactly 3 rows (10-byte header + 3×30-byte rows); the historical packet log does not show their Kind IDs.
