@@ -1,3 +1,36 @@
+# CURRENT G01 FRONTIER — Atelier native GUI load validation gates (2027-01-01)
+
+Latest static report: `reports/R188607/G01_Atelier_Native_GUI_Load_Pipeline_and_Format_Gates_2027-01-01.md`.
+
+Research main HEAD at inspection: `b3d8e191e06aadc5932c1b74cd3066180571bceb`. Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+**Research Atelier resources**
+- Parent blob `5282d6ebec169a4de6b76452642d3c81837b2216`, 16,238 bytes.
+- SelectMode blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`, 19,644 bytes, controls Join_1..10 / DisJoin_1..10.
+- Sylinder blob `11a812345b23471a2e1f31dc38959a283b0ac932`, 1,845 bytes, controls TierImg / TierName / MyAtelierBtn.
+- All 3 have TRGUIDescFile magic, version u32=6 at 0x34, root-name length at0x48, root name at0x4A, first control Dialog.
+
+**Client native loader gates**
+- Outer loader `CTRUserInterface::loadGUI`: 0x1413E1CA0, calls 0x1416EBC10 at 0x1413E1D27.
+- Description parser at 0x1416EBE70 validates TRGUIDescFile and rejects internal version >6 (cmp/jg; message at 0x141F61310). The three Research files are exactly 6, so pass this upper-bound gate statically.
+- Control/root validator at 0x1416EC020:
+  - null description root -> diagnostic 0x2A, `CGUIDescriptionInfo::loadGUI: no controls.` at 0x141F612B0.
+  - no valid root / zero or unsuitable root control / missing flag0x100 / Dialog class check mismatch (+0x48 !=2) -> diagnostic0x2B, `...: not a dialog.` at 0x141F612E0.
+  - generic parser failure wrapper string at 0x141F61338; outer UI error string `CTRUserInterface::loadGUI failed! %s` at 0x141F1B0A8.
+- TypeID47 hardcodes the dedicated Atelier Root path (VA 0x141CD99D8, reference 0x14016BD93), SelectMode path (VA 0x141CD9AB8, reference 0x14016C050), and Sylinder path (VA 0x141CD9908, reference 0x14016CF5A). Native loader calls remain root 0x140D3F5AC, SelectMode 0x140D4DEFA, Sylinder 0x1400C4730.
+- Parent old 2024 Nightmare SubDlgRouteJ/N remains real data but is not proven causal for these direct TypeID47 child loads. Do not patch it without proof it is consumed.
+
+**Next exact Client run**
+1. Root call 0x140D3F5AC: capture RAX, owner+0x30, readiness helper 0x140D3FFF0.
+2. SelectMode call 0x140D4DEFA: capture RAX and null branch at 0x140D4DF06..09.
+3. Sylinder call 0x1400C4730: capture RAX and owner+0x248 result.
+4. Capture parser messages: no controls / not a dialog / File version is Newer than loader.
+5. Only after required dialogs load and are ready, click Join_1 and capture raw207.
+
+Installed Client GUI package bytes are not yet in Library; Research blobs are not proof of installed file identity. Do not patch Client/GUI/PKG or Server/DB until these results are known.
+
+---
+
 # CURRENT G01 FRONTIER — Atelier Parent routes versus native GUI loader outcomes (2027-01-01)
 
 Research main revision: `b3d8e191e06aadc5932c1b74cd3066180571bceb`. Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
