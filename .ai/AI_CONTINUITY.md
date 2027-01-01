@@ -3057,3 +3057,13 @@ Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_
 User clarified the Client EXE and game resources are complete/correct. Read Client code for business predicates and parser contracts only, to compare required inputs against Server ACK and DB/config values. Do not continue GUI render flags, viewport refresh, Dialog visibility, or resource-mount hypotheses. Prior report `G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md` is historical/off-scope and unverified, not an active root cause.
 
 Active next action: trace the Client's Type47 PartyInfo / TodayGame and Atelier activity/card consumers, record exact comparisons and offsets, then map the source fields to existing Server responses and DB/configuration. Identify the first false condition for each unavailable card. No Client changes or repacking. Scope note: `reports/R188607/G01_Atelier_Eligibility_Condition_Only_Direction_2027-01-02.md`.
+
+
+## 2027-01-02 — G01 condition-only update: TodayGame ACK parser mismatch
+
+- Client raw receive dispatcher `0x1406C7380` jump table `0x1406E5B88`: raw1453 -> parser `0x140795280`; raw1409 -> parser `0x14079D640`.
+- PartyInfo parser reads Int32 count + 16-byte records; current serializer's Int32 PartyType + Int64 point + Int32 userDiffPercent matches the record stride.
+- TodayGame parser reads a third row DWORD as nestedCount and, if nonzero, consumes 11 bytes per nested record (2 DWORD + 3 BYTE), then timestamp/string/flag and child collection fields. Server currently puts 56 in that nestedCount but total packet is 61 bytes incl opcode; 56 nested records alone need 616 bytes. PacketReader `0x1402DF230` flags underflow at reader+0x10; outer parser still dispatches partial record via receiver vtable+0x2178.
+- Exact business meanings and whether +0x2178 gates Atelier cards remain unknown. Don't guess nestedCount correction; trace receiver and match to official Client data.
+- Detailed report: `reports/R188607/G01_Atelier_TodayGame_ACK_Client_Condition_Contract_2027-01-02.md`.
+- No Client/GUI/resources/DB/Server/opcode changed; no build/live test.
