@@ -15018,3 +15018,14 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - Interpretation: intended sequence is LOGIN_OK PartyType0 → raw957 from outer Lobby bootstrap → raw327 ACK sets PartyType → Event Channel click creates TypeID47 → root loader gate. Server queued/TX evidence still does not prove Client receipt or ACK parser execution. A populated ACK nested-row grammar issue is separate: header PartyType is stored before parsing nested rows.
 - Detailed report: `reports/R188607/G01_Atelier_TypeID47_PartyType_Login_and_Lobby_Bootstrap_2027-01-01.md`.
 - Next: in one fresh Client session correlate raw957 at pre-Lobby sender, Server response/PartyType148, Client raw327 parser stores to manager+9788, then the user's EventChannel click and the TypeID47 gate at `0x140D3F574`. No source/DB/Client resource change, build, Actions run or live debugger test was performed in this analysis.
+
+
+## 2027-01-01 — TypeID47 PartyUserInfo source-path confirmation
+
+- Read back current branch source: `CompetitionEventHandle.cs` blob `41444a574655c31448886aeb5eff4312806e4c36`; `CompetitionEvent_PartyUserInfo.cs` blob `e4ed264dbcd25aa5d69afa9f70f2a19069bd8cde`; `LoginUserInfo.cs` blob `ddbecad132ca012ba637dbf0f5b00163478fe84e`.
+- R188607 `Handle_PartyUserInfo` re-resolves membership against active EventType, sets account PartyType/SubPartyType, queues PartyUserInfo ACK first, then queues PlayerCount and Season Schedule only if PartyType > 0.
+- PartyUserInfo serializer header is status Int32, PartyType Int16, SubPartyType Int16, row count Int32; nested rows follow. Client raw327 parser stores PartyType/SubPartyType before nested row parsing, so nested-row parsing cannot retroactively undo those header stores if the parser is entered.
+- LOGIN_OK's PartyType slot intentionally remains zero. Do not repurpose HackAlarm bytes.
+- Existing Server PartyType148 queued log is not proof of Client raw327 receipt/parser execution. Next discriminator is same-session Client raw327 parser `0x14079CC00` and store `0x14079CC5D`, followed by TypeID47 gate `0x140D3F574`, GUI loader return and readiness `0x140D3FFF0`.
+- Detailed report: `reports/R188607/G01_Atelier_TypeID47_PartyUserInfo_Server_Path_and_Client_Gate_2027-01-01.md`.
+- No Server/DB/Client/resource changes, build, Actions, or live Client test.
