@@ -15038,3 +15038,14 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - The more upstream concrete blocker is the two static GUI parent-child route mismatches in `gui3/2025_atelier/lobby/2025_atelier_lobby.gui`: SelectMode SubDlgRouteJ points to 2024 Nightmare SelectMode instead of the existing 2025 Atelier SelectMode child; Sylinder SubDlgRouteN points to 2024 Nightmare Sylinder instead of existing 2025 Atelier Sylinder child.
 - Do not repeat PartyType/PlayerCount/Schedule/opcode changes. Next: verify installed resource bytes against research hashes, then test a reversible route correction/repack if matching; after SelectMode appears click Join_1 and capture raw207. Keep RoomKind/MapInfo DB work after raw207.
 - Detailed report: `reports/R188607/G01_Atelier_GUI_Route_vs_PartyType_Gate_Priority_2027-01-01.md`.
+
+
+## 2027-01-01 — exact Client binary static verification
+
+- Materialized Library `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, size 50,590,720 bytes, PE32+ x64, image base 0x140000000. Hash matches the previously recorded Client artifact.
+- objdump confirms raw327 PartyUserInfo parser at `0x14079CC00`: status Int32 checked first; PartyType read as 2 bytes to manager+0x9788 at `0x14079CC5D`; SubPartyType read to +0x978A before event row count.
+- TypeID47 root gate at `0x140D3F574` reads manager+0x9788 and compares against bounds at owner+0x1EC/+0x1EE. GUI loader call at `0x140D3F5AC`, root pointer stored at owner+0x30; readiness helper `0x140D3FFF0` returns bit1 of root+0x18 if root is non-null.
+- Direct xref inventory for manager+0x9788: zero initialization at `0x1406C6513`; login-side 2-byte read at `0x140790660`; PartyUserInfo 2-byte read at `0x14079CC5D`; PartyJoin ACK 2-byte read at `0x14079D4CC`; remaining found refs are reads/comparisons. This is a direct xref inventory, not proof no indirect writer exists.
+- Binary strings independently include Atelier Lobby, SelectModeDlg, Lobby_SylinderDlg and `MyAtelierBtn`. This confirms resource names are present in the binary; it does not prove installed parent GUI bytes or runtime child loading.
+- Priority remains installed parent GUI hash verification and reversible GUI route correction/repack if hashes match, then Join_1/raw207. No ACK/opcode/DB change.
+- Report: `reports/R188607/G01_Client_Binary_PartyType_Parser_and_Atelier_GUI_Assets_2027-01-01.md`.
