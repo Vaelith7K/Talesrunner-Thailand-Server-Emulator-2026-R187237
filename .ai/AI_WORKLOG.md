@@ -15245,3 +15245,14 @@ Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and v
 - Static proof boundary: file paths, descriptors, local call sequence, and success/failure gates are proven from binary; runtime local resource resolution, actual UI attachment and window visibility are not. No final root cause declared.
 - User explicitly wants Client conditions read statically. Do not ask the user to install/run a debugger. Next action is assistant-side static trace of Parent/Type47 root activation, SelectMode attachment/visibility, and whether Sylinder is only optional panel.
 - Documentation only; no Server source, DB, opcode, Client binary, or GUI resources changed. No Release build or live Client test performed.
+
+
+## 2027-01-02 — Corrected Atelier GUI route recommendation
+
+- Re-read the project context and current G01 notes before this documentation checkpoint.
+- Corrected the prior suggestion to patch Parent SubDlgRouteJ/N first. The Parent Research resource does contain stale 2024 Nightmare route strings, but Type47 native code supplies explicit Atelier paths to the SelectMode and Sylinder loaders. The current evidence does not prove those stale route strings override the dedicated native child-loading calls.
+- SelectMode path remains: Parent controller call 0x140D3FB32 -> initializer 0x140D4DE80 -> loadGUI 0x140D4DEFA -> result at controller+0x10.
+- Sylinder path remains: Parent control lookup around 0x14016CF34 -> loadGUI 0x1400C4730 -> result at owner+0x248 -> MyAtelierBtn lookup around 0x14016D02B.
+- Corrected the Z-order claim as well: manager insertion and hit-test traversal do not establish actual GPU render order. A renderer traversal/draw submission trace is required before calling Parent-over-Child a cause.
+- Updated .ai/NEXT_TASKS.md and .ai/AI_CONTINUITY.md and added `reports/R188607/G01_Atelier_ParentRoute_vs_NativeChildLoad_Correction_2027-01-02.md`.
+- No Client/GUI resource, Server source, DB, opcode, or executable was changed. No build, repack, or live Client test was performed.
