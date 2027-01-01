@@ -1,3 +1,25 @@
+## CURRENT G01 NEXT ACTION — verify Atelier Kind19 inside Season Pass UserInfo ACK (2027-01-01)
+
+Runtime ACK raw1330/logical1723 was submitted twice at payloadBytes=100. Existing serializer makes this exactly 3 rows (10-byte header + 3×30-byte rows); the historical packet log does not show their Kind IDs.
+
+The current Server query returns Kind19 only if `EssenNewSeasonPass.fdUsePeriod=1` or this user has `UserNewSeasonPassPoint.fdPoint IS NOT NULL`; it always keeps fallback Kinds12/13/14. The Client Atelier Season Pass resource is Kind19/Group1. Do not infer the 3 rows are the legacy 12/13/14 without reading them.
+
+Changes already committed:
+- R188607-only pre-ACK diagnostic reports count and Kind/Group/Free/Plus/StartMs/EndMs. It does not change packet bytes.
+- Test `tools/tests/r188607_new_season_pass_userinfo_acceptance.js` asserts diagnostic presence (not run).
+- SQL `database/diagnostics/G01_Atelier_NewSeasonPass_UserInfo_ReadOnly.sql` (6 SELECT result sets, @UserNum=1).
+- Report `reports/R188607/G01_Atelier_SeasonPass_UserInfo_ACK_RowCount_and_Kind19_Filter_2027-01-01.md`.
+
+Next:
+1. Deploy/run the current Server diagnostic-only change, then inspect the new log's SeasonPass UserInfo row summary.
+2. Execute all six SQL result sets in Navicat and compare active Kind19 / user point / reward-state fields.
+3. Client parser regards Free/Plus byte true only when exactly 1; inspect DB field values before any conversion change.
+4. Keep native Root / SelectMode / Sylinder loader checkpoints separate; a missing Kind19 would affect SeasonPass substate, but is not proof that the whole Atelier page is blank.
+
+Do not change ACK wire contract, inclusion predicate, DB rows or opcodes before evidence.
+
+---
+
 ## CURRENT G01 NEXT ACTION — validate the TR Auction command-5 data source (2027-01-01)
 
 - Latest runtime receives raw2170 with map=False and 7-byte decrypted payload at 01:30:55.989. This is expected special routing; do NOT map raw2170 into the shared table.
