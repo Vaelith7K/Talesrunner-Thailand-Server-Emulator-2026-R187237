@@ -15343,3 +15343,10 @@ Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and v
 - Detailed report updated: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md` (commit `69ebeed6d29fac40062a33f99a9c9acd58b57113`).
 - No source, DB, opcode, GUI resource, or Client executable was changed. Static disassembly only; no Release build or live Client test.
 - Next: map the window/platform message path dispatching GUI Manager vtable slot+0x30; check whether Type47 event navigation changes the viewport context or creates any other root-sync callback; if not, return to RoomInfo VFS file open and the ACK-to-card population parsers. Keep the missing-bit explanation conditional on the actual runtime viewport state.
+
+
+## 2027-01-02 — User correction: G01 Atelier must read eligibility conditions only
+
+The user reiterated the explicit scope: Client executable and game resources are complete; our job is to read the Client's conditions and compare them to Server/DB, not to diagnose GUI, renderer, viewport, or local resource integrity. The preceding GUI Manager/render-bit work was an off-scope detour. Keep its report as historical notes, but do not treat the unverified missing-bit hypothesis as a root cause or continue that line.
+
+Correct method: extract the exact Type47/2025 Atelier business predicates (IDs, dates/time windows, PartyType, account/player state, schedule, PGNum/activity/reward thresholds, participation/completion/claim status, per-card filters), identify the parser fields and comparisons, then map each input to the Server ACK serializer and DB/config rows. Find the first false/missing condition and implement only a supported R188607 Server/DB correction. No Client patch/repack or GUI/resource investigation. Detailed scope correction: `reports/R188607/G01_Atelier_Eligibility_Condition_Only_Direction_2027-01-02.md`.
