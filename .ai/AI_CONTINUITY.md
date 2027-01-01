@@ -3032,3 +3032,12 @@ Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_
 - No direct Type47 navigation call into recursive sync found. Remaining candidates for ordinary sync are the dimension-change path and Manager-update changed-size path; screenshot sync is not navigation evidence.
 - Refined report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
 - No app source, DB, opcode, resource, or Client binary changed; static analysis only.
+
+
+## 2027-01-02 — Default viewport pair and SelectMode SetRect path checked
+
+- GUI viewport context constructor `0x1419FFC90` initializes baseline width/height at context+0x0C/+0x10 to 1280×960 and copies the same packed pair to current +0x24/+0x28 (and snapshots +0x14/+0x1C/+0x2C).
+- Manager update `0x1417038F0` compares current +0x24/+0x28 to baseline +0x0C/+0x10 and returns at `0x141703924` when equal. Thus unchanged default 1280×960 causes the new-dialog update to short-circuit before bit0x4 recursive sync; runtime dimensions in the user's session are unknown.
+- SelectMode geometry setter `0x1416D82D0` is called at `0x140D4E062`; its Dialog virtual +0x110 resolves to no-op `0x140029BC0` in Dialog vtable `0x141F613F0`. It does not call viewport updater or recursive sync.
+- Refined detailed report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
+- No code/DB/opcode/resource change; static analysis only.
