@@ -15268,3 +15268,6 @@ Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and v
 - Found concrete additional render eligibility bit: bit0x4 is required with bit0x2. Base constructor 0x1416D6820 initializes flags=2; visible setter 0x140E6B520 toggles bit0x2 and clears bit0x4 on a visibility transition unless bit0x100 is set. Exact bit0x4 semantics and setter are not yet proven.
 - Updated NEXT_TASKS and AI_CONTINUITY and added `reports/R188607/G01_Atelier_Child_Render_Traversal_and_Eligibility_2027-01-02.md`.
 - No Client, GUI resource, Server source, DB, or opcode map was modified; no build, repack, or live Client test was performed.
+
+
+- Additional trace: generic materializer 0x1416DC600 calls Dialog factory 0x140194C60. On a new ControlID, the factory calls 0x141703A10 with null optional parent, causing Manager+0x90 root-container registration. Type47 child's RDX loader argument is the resource path string object, not a parent Dialog pointer. This strengthens the same-root render-order analysis, subject to runtime ControlID reuse not being confirmed.
