@@ -1,3 +1,17 @@
+# 2027-01-01 superseding correction — pointer identity and actual builder call
+
+This addendum supersedes the “pointer identity / population writer unproven” conclusion in §4–§5 below.
+
+- CTRLobbyUI singleton is at `0x142B3DDD0`; its `+0x2D00` member is exactly address `0x142B40AD0`, the EventChannelListInfo startup parser result.
+- Method `0x14123C0A0` copies this singleton member into builder+0x18 at `0x14123CA78`.
+- The real state-9 Event Channel builder call is `0x14123F886 → 0x1410620D0`.
+- Correction: vtable +0x88 method `0x14123E870` is cleanup; it invokes builder destructor `0x141062000`, not `0x1410620D0`. Earlier descriptions of +0x88 as the active builder route are withdrawn.
+- The TypeID47 pre-factory `useCompetitionEvent=34` condition at `0x141058C50` is already satisfied by the previously observed Client-visible setting value. The distinct post-LOGIN_OK PartyType source is documented in `reports/R188607/G01_Atelier_TypeID47_PartyType_Login_and_Lobby_Bootstrap_2027-01-01.md`.
+
+The old investigation text below is preserved as chronology of the proof boundary at that earlier point; do not carry its “unproven” conclusion forward.
+
+---
+
 # G01 — EventChannelListInfo parser to TypeID47 builder dataflow boundary
 
 Date: 2027-01-01  
