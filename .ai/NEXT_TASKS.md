@@ -1,3 +1,19 @@
+## CURRENT NEXT G01 ACTION — correlate pre-Lobby raw957 with raw327 PartyType write (2027-01-01)
+
+Static PartyType path is decoded:
+- LOGIN_OK raw2 parser `0x1407902C0` writes manager+0x9788, but current `LoginUserInfo.cs` sends zero in that slot.
+- Outer scene-entry `0x1415D9890` sends raw957 at `0x1415DA0C8`, before CTRLobbyUI is initialized at `0x1415DA10E`.
+- raw327 PartyUserInfo ACK / logical358 enters parser `0x14079CC00`; after status=0 it writes PartyType at `0x14079CC5D` and SubPartyType at `0x14079CC72`.
+- TypeID47 root loader `0x140D3F510` checks PartyType 148/149 before loading root. Its own raw957 at `0x140D3F737` is only a post-load refresh.
+
+**Next exact test:** in one fresh session correlate (a) raw957 sender/caller at `0x1415DA0C8`, (b) Server PartyUserInfo response and PartyType148, (c) Client raw327 parser entry and PartyType immediately after `0x14079CC5D`, (d) click EventChannelBtn and builder `0x14123F886`, and (e) TypeID47 gate `0x140D3F574`. If gate sees 148/149, stop treating PartyType as blocker and inspect loadGUI return/readiness. Do not modify LOGIN_OK guard bytes, DB PartyType, ACK body, Schedule, PlayerCount or MapInfo from static evidence.
+
+PartyUserInfo non-empty nested-row parsing is a separate audit because Client stores PartyType before entering the nested rows.
+
+Report: `reports/R188607/G01_Atelier_TypeID47_PartyType_Login_and_Lobby_Bootstrap_2027-01-01.md`.
+
+---
+
 ## CONFIRMED GATE UPDATE — TypeID47 requires useCompetitionEvent=34 (2027-01-01)
 
 At Client predicate `0x141058C50`, TypeID47 takes the setting lookup branch at `0x141059022`, reads literal key `useCompetitionEvent` (VA `0x141CD8B38`) from `manager+0x93C8`, and accepts only value `0x22` = 34 at `0x141059287–0x14105928A`. Supplied runtime evidence already has `useCompetitionEvent=34`; this specific gate should pass. Do not spend more time treating this predicate as the likely blank-root cause. It proves only pre-factory TypeID47 eligibility, not successful Atelier root GUI/data loading.
