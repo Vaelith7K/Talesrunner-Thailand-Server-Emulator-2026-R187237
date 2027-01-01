@@ -2911,3 +2911,17 @@ The current blocker is Lobby Event → 2025 Atelier root page not opening / rema
 A fresh Client run must capture, in order: (1) PartyType word at manager+0x9788 before root load; (2) root load RAX and owner+0x30; (3) readiness helper return and DWORD rootUI+0x18; (4) continuation versus cleanup from 0x14016CCC0; and, only if root passes, (5) SelectMode and Sylinder child load return pointers. Interpret each failure independently. Do not modify Server/DB/opcodes/ACKs or patch SubDlgRouteJ/N before this runtime discriminator.
 
 The Kind19 test remains separate: it proves Server submits a 4-row SeasonPass UserInfo ACK, not that Event root opens. Keep reversible DB test row/ledger until that sub-UI test is concluded.
+## 2027-01-01 — RootReady gate is strongly corroborated; inspect child GUI success
+
+Do not continue treating PartyType/RootReady as the primary blocker unless a newer contradictory Client trace appears. The Type47 callback `0x14016CCC0` checks root readiness through `0x140D3FFF0`. Its success-only continuation sends 2169/inner2/group23 (`0x14016D05F → 0x1407592B0`) followed by 2170/command4 (`0x14016D074 → 0x140759B70`). The same user runtime connection shows the corresponding raw2169→raw2170 sequence at 16:24:03.048–.062, strongly corroborating RootReady success. This is not proof of screen rendering.
+
+Child UI remains unverified and is the next discriminator:
+- SelectMode controller stored at owner+0x60; parent control lookup feeds `0x140D4DE80`; direct child loader call `0x140D4DEFA`; returned pointer stored at controller+0x10.
+- Sylinder parent control is resolved inside Type47 callback; direct loader `0x1400C46F0` / `0x1400C4730`; returned pointer stored at owner+0x248. Both missing-control and null-child branches continue to the post-Sylinder code and do not stop the later raw2170 request.
+- If both children are non-null, then inspect control activation/visibility and Event Channel selection/display handoff.
+
+Current data cross-checks: roominfo has Join_1–Join_10 mapped to RoomKinds392–400/402 (matches Server PlayerCount/Schedule); SeasonPass Kind19/Group1 is present in Client config and Server ACK; MyAtelier Collection Group23/Type187 schedule ends 2027-09-13 06:00 and is active on 2027-01-01. Leaflet page dates end at 2023-07-04 but have no explicit expiry field; don't call them expired without proving the Client selection rule. raw865/logical1464 is generic COMMUNITY_SERVER_PROTOCOL, not Atelier.
+
+Detailed reports: `reports/R188607/G01_Atelier_Type47_RootReady_Packet_Correlation_and_Child_GUI_Failure_Boundary_2027-01-01.md` and `reports/R188607/G01_Atelier_Client_Resource_Schedule_and_Leaflet_Config_2027-01-01.md`.
+
+No Server, DB, opcode, Client binary or GUI resource was changed. No Release build or live Client debugger session was performed.
