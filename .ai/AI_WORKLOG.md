@@ -15229,3 +15229,19 @@ Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and v
 - Static conclusion: direct paths, parent Frame names, child Dialog roots, child control families and version6 loader boundary align. This rules out a static path spelling/parent-name/unsupported-version/missing-control-family contradiction, but does not prove runtime resource resolution, child pointer success, attachment or visible state.
 - Updated .ai/NEXT_TASKS.md to make runtime return/lookup results the next discriminator. Exact breakpoints: SelectMode 0x140D3FB32, 0x140D4DEFA, return 0x140D4DEFF, controller+0x10; Sylinder lookup 0x14016CF34/return 0x14016CF39, generic loader 0x1400C4730, return 0x14016CF82, owner+0x248, MyAtelierBtn lookup return 0x14016D030.
 - No Client binary, GUI resource, Server source, database row, opcode map or reward data changed. No Release build or live Client debugger session was run. Detailed report committed separately.
+
+
+## 2027-01-01 — G01 Client static SelectMode gates / local RoomInfo vs Server room state
+
+- Re-read project context, Next Tasks, Continuity, and Worklog before the documentation checkpoint. Active task remains R188607 G01 Atelier.
+- Client binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Type47 constructor passes `2025_Atelier_SelectModeDlg.gui`, `Atelier_roominfo.txt`, and `Atelier_mapDropList.data` to SelectMode ctor `0x140D4DA10`; stores the controller at owner+0x60.
+- SelectMode ctor stores RoomInfo path at +0x98, local list containers at +0x58/+0x68/+0x78, and child GUI ptr at +0x10. Outer controller +0xBC is enabled at `0x140D4DB4D`; nested object at outer+0xD0 has separate +0xBC zero at `0x140D4DD29`.
+- Parent invokes SelectMode vtable+0xB8 at `0x140D3FB32`. Initializer `0x140D4DE80` calls generic GUI loader `0x1413E1CA0` at `0x140D4DEFA`; null pointer goes into cleanup and skips the data pipeline.
+- On child GUI success, the initializer calls vtable+0x130 (`0x140D4A440`) at `0x140D4DF76`; that wrapper calls ResourceManager/file helper `0x14020A920` using the local RoomInfo path and returns Boolean. When true, vtable+0x158 (`0x140D4A600`) is called at `0x140D4DF8F`; the method walks the Client ResourceManager collection and materializes rows into local SelectMode containers. Neither method constructs a Server request/ACK.
+- Follow-on `0x140D4EA20` / `0x140D4EC00` uses the Client room-manager collection at +0x9778 to match and overlay live room status onto the local controls. It is distinct from local base row creation.
+- Research RoomInfo file has all ten Join_1..Join_10 entries and matching RoomKinds 392–400/402; child GUI has controls Join_1..10, DisJoin_1..10, JoinMapTitle1..10. RoomEntryInfo contains only Join_2's distance condition; mapDropList is auxiliary map/drop UI data.
+- Existing diagnostics already show PartyType148/SubPartyType0, Event34 ClientVisible, PlayerCount and Schedule replies. No raw207 QuickJoin request in the latest diagnostic session. No reason to change these known-good paths or populate room/map DB rows to fix initial list construction.
+- Static proof boundary: file paths, descriptors, local call sequence, and success/failure gates are proven from binary; runtime local resource resolution, actual UI attachment and window visibility are not. No final root cause declared.
+- User explicitly wants Client conditions read statically. Do not ask the user to install/run a debugger. Next action is assistant-side static trace of Parent/Type47 root activation, SelectMode attachment/visibility, and whether Sylinder is only optional panel.
+- Documentation only; no Server source, DB, opcode, Client binary, or GUI resources changed. No Release build or live Client test performed.

@@ -2937,3 +2937,23 @@ No Server, DB, opcode, Client binary or GUI resource was changed. No Release bui
 - Next runtime checks: SelectMode return at 0x140D4DEFF / controller+0x10; Sylinder lookup return 0x14016CF39, loader return 0x14016CF82 / owner+0x248, MyAtelierBtn lookup return 0x14016D030. If both child pointers and bindings succeed, move to root/display activation/visibility instead of editing Server/DB.
 - Do not patch old Parent SubDlgRouteJ/N solely from static strings; Type47 supplies direct 2025 Atelier child paths. Detailed report: reports/R188607/G01_Atelier_Direct_Child_GUI_Resource_Contract_and_Loader_Gate_Audit_2027-01-01.md.
 - No Client/GUI/Server/DB/opcode changes, build, or live Client debugger performed.
+
+
+---
+
+# G01 STATIC CLIENT UPDATE — SelectMode local RoomInfo gates separated from Server room state (2027-01-01)
+
+Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_Separation_2027-01-01.md`.
+
+- Re-read the current `.ai/AI_PROJECT_CONTEXT.md`, `.ai/AI_WORKLOG.md`, `.ai/AI_CONTINUITY.md`, and `.ai/NEXT_TASKS.md` before this documentation checkpoint. Active branch remains `work/r187237-room-inner-opcode-compat`; target remains R188607 G01.
+- Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Type47 passes SelectMode GUI, `Atelier_roominfo.txt`, and `Atelier_mapDropList.data` to `0x140D4DA10`; RoomInfo path is stored at controller+0x98.
+- SelectMode initializer `0x140D4DE80` requires non-null child GUI result from `0x1413E1CA0` (`0x140D4DEFA)); null jumps to cleanup. If non-null, it calls vtable+0x130 (`0x140D4A440`) to load the local RoomInfo resource. That method uses ResourceManager/file helper `0x14020A920` and returns a Boolean.
+- Only if RoomInfo load returns true does it call vtable+0x158 (`0x140D4A600`) to walk Client ResourceManager data and populate local row/list containers. This is a local-resource pipeline, not a Server packet or DB query.
+- Outer controller +0xBC is enabled by its constructor at `0x140D4DB4D`. Separate nested object outer+0xD0 initializes its own +0xBC to zero at `0x140D4DD29`; distinguish object bases when reading fields.
+- `0x140D4EA20` calls `0x140D4EC00`, checks outer controller +0xBC and child GUI pointer +0x10, and uses Client room manager +0x9778 to overlay live room state onto existing local controls/rows. It is not the source of base Join_1..Join_10 controls.
+- Research resources have matching parent/child control names and version6 descriptors; RoomInfo lists all ten Join rows. Join_2 distance condition belongs to `Atelier_roomentryinfo.txt` and is not a page-wide gate.
+- Existing Server evidence still stands: PartyType148, useCompetitionEvent34 ClientVisible, Schedule and PlayerCount checked; latest session has no raw207 QuickJoin request. DB RoomKind/MapInfo entries, if required, affect a later join/create action, not local static Join control creation.
+- No speculative ACK, DB, opcode, or Server code change is justified by this evidence.
+- **Correction to workflow:** no debugger/runtime pointer capture is assigned to the user. Continue static executable analysis ourselves, next tracing Parent/Type47 root visibility and SelectMode child attachment/visibility. Runtime behavior remains unproven and is explicitly a proof boundary, not a user task.
+- No Server source, DB, opcode map, Client binary, or GUI resource was changed; no build or live Client test was performed.
