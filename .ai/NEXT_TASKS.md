@@ -39,3 +39,6 @@ The stale route strings are a genuine static resource inconsistency, but current
 - Detailed evidence: `reports/R188607/G01_Atelier_Child_Render_Traversal_and_Eligibility_2027-01-02.md`.
 - Next: trace bit0x4 writes and Dialog/Frame attach virtual slot+0x40 at 0x141703B30; confirm generic loader's parent argument and per-dialog root container; trace nested control render path.
 - Do not patch Parent routes or infer Z-order; no Server/DB/opcode changes justified yet.
+
+
+- Additional confirmation: generic loader materializer 0x1416DC600 dispatches Dialog to factory 0x140194C60. On new ControlID (no existing object), factory calls registration 0x141703A10 with null optional parent, which uses Manager+0x90 root container. The Type47 child loader's RDX is the resource-path string object, not a parent Dialog pointer. See updated report `reports/R188607/G01_Atelier_Child_Render_Traversal_and_Eligibility_2027-01-02.md`.
