@@ -42,6 +42,12 @@ For each row:
 
 This proves the builder consumes exactly the record shape produced by the EventChannelListInfo parser and that a TypeID47 record can reach the TypeID47 factory. It does not alone prove that this particular builder invocation received the startup parser's exact object pointer.
 
+### TypeID47-specific settings gate
+
+The builder's predicate at `0x141058C50` has a separate TypeID47 branch. For `edx=47`, it enters the common-setting path at `0x141059022`, materializes the literal `useCompetitionEvent` (VA `0x141CD8B38`, length 19), and looks it up in the Client settings tree at `manager+0x93C8`. The conversion helper returns the numeric value in `EBX`; the TypeID47-only branch at `0x141059287` compares it with `0x22` (decimal 34), and `0x14105928A` sets the predicate result true only when equal.
+
+This is a proven Client-side prerequisite for the TypeID47 record to continue into factory `0x141059330`. Existing supplied runtime evidence already reports `useCompetitionEvent=34`, so this specific gate should be satisfied in that observed configuration. It does not prove the source row was consumed in a particular runtime, nor does it prove that the Atelier root page or its data dialogs loaded successfully.
+
 ## 3. The confirmed owner-to-builder handoff
 
 The Lobby UI method around `0x14123CA00` contains the following instructions:
