@@ -15143,3 +15143,25 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - Added SELECT-only Navicat script `database/diagnostics/G01_Atelier_NewSeasonPass_UserInfo_ReadOnly.sql`; six result sets cover source schema, Kind12/13/14/19 config, per-user join values, exact current-query row set, explicit Kind19 progress and Kind19 reward-state rows. Default @UserNum=1 is grounded in the latest provided runtime packet history; edit for a different test account. SQL not executed.
 - Detailed report: `reports/R188607/G01_Atelier_SeasonPass_UserInfo_ACK_RowCount_and_Kind19_Filter_2027-01-01.md`.
 - No ACK serialization, inclusion predicate, DB values, opcode map, GUI, or reward-claim behavior changed. No build, DB execution or live Client test.
+
+
+## 2027-01-01 — Navicat confirms missing Atelier Kind19 config; reversible visibility test prepared
+
+- User returned all six result sets from `G01_Atelier_NewSeasonPass_UserInfo_ReadOnly.sql`.
+- Schema confirms `EssenNewSeasonPass.fdKind` is smallint PK; `fdCompetitionEventType`, `fdResettable`, `fdSourceItemNum`, `fdPoint`, `fdRewardCondition`, dates nullable; `fdUsePeriod` NOT NULL.
+- Result2 returns active Kind12,13,14 only, each UsePeriod=1, Start=`2025-01-01 00:00:00`, End=`2037-12-31 23:59:59`. No Kind19 row exists.
+- Result3 left joins for 12/13/14 have no user point/reward state but are included by current WHERE because UsePeriod=1.
+- Result4 exact current query output is only 12,13,14; Group0 before server fallback, Free/Plus0, Point0, UsePeriod1, StartMs1735664400000, EndMs2145891599000, AccEnable1.
+- Results5 and 6 have no Kind19 UserNewSeasonPassPoint or UserNewSeasonPassReward rows for UserNum1.
+- This proves the active UserInfo ACK's 3 rows are Kind12/13/14 and explains payloadBytes100 (10-byte header +3×30-byte rows). There is no Atelier Kind19 config to enter the query.
+- New attached log `diagnostics-20270101(1).log`: latest session starts 15:14:57.376; useCompetitionEvent=34 is ClientVisible at 15:16:38.588; PlayerCount request processed with all Atelier RoomKinds; raw2170 map=False at 15:16:48.123; raw1199 maps to logical1805 at 15:16:48.126; TX raw1330/logical1723 payloadBytes100 at 15:16:48.131; Client forcibly closes at 15:16:52.262. The new per-row diagnostic is absent in this attached log.
+- Changed R188607 UserInfo diagnostic sink in `CompetitionEventHandle.Handle_NewSeasonPassUserInfo` from Serilog Information to `R188607DiagnosticLog.Write("SEASONPASS_USERINFO_ROWS", ...)`, same structured channel that emitted PLAYERCOUNT_REQUEST_HANDLED. Emits count and Kind/Group/Free/Plus/StartMs/EndMs only. ACK/query/wire bytes unchanged. Commit `c34d1692ac7861f82feee5c047f122b7b8a932af`.
+- Updated `tools/tests/r188607_new_season_pass_userinfo_acceptance.js` for exact structured diagnostic. Commit `4e64d53edbea604f197cf2586ac0782747a03c75`. Not executed.
+- Research confirms Atelier config Kind19/Group1, HARVEST_ITEM_TYPE386 (`atelier_seasonpassdata.data`, blob `db3930977a41add0f80788bf43e36a3d42616807)); ticket crosswalk Kind19/Group1 -> free132379 / plus132380 / CompetitionEventType34 (`essennewseasonpassticket.txt`, blob `d40e9bf3160e636d8ff377fa999dd338167737ef`).
+- Prepared controlled DB test only for minimal EssenNewSeasonPass row: Kind19, fdCompetitionEventType34, fdUsePeriod1, window copied from active 12/13/14. Leaves fdResettable/fdSourceItemNum/fdPoint/fdRewardCondition NULL because semantics/values are unproven. Does not insert user point/reward records. This is for UserInfo visibility only, not a full functional pass.
+- Apply SQL: `database/diagnostics/G01_Atelier_NewSeasonPass_Kind19_Apply_Test.sql`, commit `de9735e7eb1f80a45a81cf94cf49e4eff24d84af`.
+- Exact rollback SQL: `database/diagnostics/G01_Atelier_NewSeasonPass_Kind19_Rollback_Test.sql`, commit `91bf39caa4ebc70a67bb595d575b568e3491e088`.
+- Report: `reports/R188607/G01_Atelier_Kind19_Database_Absence_and_UserInfo_Visibility_Test_2027-01-01.md`, commit `6cded88eb394fd7645e56b68208f54c67db8a678`.
+- Predicted success response: four rows, payloadBytes130/frameBytes140, explicit diagnostic contains `19/1:free=0:plus=0`. This is a prediction from serializer layout, not yet observed.
+- Next: user runs the guarded apply script after DB backup, returns all result sets. Rebuild/restart Server from commit containing structured diagnostic, invoke SeasonPass UserInfo once, confirm Kind19/Group1 and raw1330 payload130, observe SeasonPass sub-UI; rollback with exact paired script after test unless intentionally retained.
+- No DB data changed by this work. No SQL applied, build, live test, ACK serializer change, query change, or opcode/resource modification.
