@@ -424,6 +424,16 @@ namespace AgentServer.Packet
 			_ = reader;
 			Account user = Client.CurrentAccount;
 			List<NewSeasonPassRow> rows = LoadNewSeasonPassRows(user != null ? user.UserNum : 0);
+			if (Client != null && Client.Profile != null &&
+				string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				string rowSummary = string.Join(",",
+					rows.Select(row => string.Format("{0}/{1}:free={2}:plus={3}:start={4}:end={5}",
+						row.Kind, row.Group, row.FreeLvl, row.PlusLvl, row.StartMs, row.EndMs)));
+				Log.Information(
+					"R188607 SeasonPass UserInfo rows loaded connection={ConnectionId} rowCount={RowCount} rows=[{Rows}]",
+					Client.ConnectionId, rows.Count, rowSummary);
+			}
 			Client.SendAsync(new NewSeasonPass_UserInfoAck(rows, last));
 		}
 
