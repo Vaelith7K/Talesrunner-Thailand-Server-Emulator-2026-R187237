@@ -2240,3 +2240,16 @@ Next investigation/test must distinguish these three conditions in the same open
 TypeID47's MyAtelier button is also native-wired: primary vtable `+0x48 -> 0x14016F630`, secondary interface `0x141CDA2E0 +0x28 -> 0x14016F6C0`; the handler matches `MyAtelierBtn` and constructs a dedicated dialog/controller. Existing raw957/raw1280 and raw1682 packet pairs are not exclusive to TypeID47; the server's collectionGroup23 log is supportive correlation, not standalone proof of the root being displayed.
 
 Report: `reports/R188607/G01_Atelier_TypeID47_Callback_Gating_and_Runtime_Packet_Attribution_2027-01-01.md`.
+
+
+## CURRENT NEXT G01 ACTION — prove Client PartyType handoff before Atelier root (2027-01-01)
+
+Do not change Server/DB/Client resources yet. Server source confirms the R188607 PartyUserInfo handler queues status=0 + PartyType/SubPartyType ACK before PlayerCount/Schedule; the Client raw327 parser stores the header PartyType before nested event rows. The remaining uncertainty is runtime receipt/order, not another Server-side PartyType guess.
+
+1. In one fresh R188607 login, correlate raw957 request and raw327 response.
+2. At Client parser `0x14079CC00`, inspect status and the PartyType write at `0x14079CC5D` to manager+0x9788.
+3. After selecting `2025Atelier`, inspect the value at TypeID47 root gate `0x140D3F574`.
+4. If PartyType is 148/149, inspect GUI loader return at owner+0x30 and readiness `(rootUI+0x18)&0x2` via `0x140D3FFF0`. If PartyType changed, find the intervening writer/reset.
+
+Do not repeat PlayerCount/Schedule work, edit raw2117, repurpose LOGIN_OK/HackAlarm bytes, or start QuickJoin/race work until the TypeID47 root is proven visible.
+Report: `reports/R188607/G01_Atelier_TypeID47_PartyUserInfo_Server_Path_and_Client_Gate_2027-01-01.md`.
