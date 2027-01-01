@@ -2686,3 +2686,13 @@ Corrected native dispatch detail:
 Exact report: `reports/R188607/G01_Atelier_TypeID47_Callback_Gating_and_Runtime_Packet_Attribution_2027-01-01.md`.
 
 Next proof target is Client state immediately before/after TypeID47 root loading: PartyType `manager+0x9788`, GUI loader return / owner `+0x30`, readiness bit `(rootUI+0x18) & 0x2`, and continuation from `0x14016CCC0`. No Server/DB/resource change, build, repack, Actions run, or live Client test was performed in this report.
+
+
+## G01 CURRENT FRONTIER — PartyUserInfo Server path readback (2027-01-01)
+
+- Current R188607 source re-read confirms `Handle_PartyUserInfo` re-resolves active EventType membership, sets PartyType/SubPartyType, queues PartyUserInfo ACK first, and only then queues PlayerCount/Schedule when PartyType > 0.
+- ACK header writes status=0, PartyType Int16, SubPartyType Int16, row count; Client raw327 parser stores PartyType/SubPartyType before nested row parsing. Nested-row failure cannot undo the header stores if the parser has been entered.
+- LOGIN_OK PartyType field remains intentionally zero. Do not reuse HackAlarm bytes.
+- Server-side queued PartyType148 is not Client receipt evidence. Next decisive test: same-session raw957 → raw327; break at Client parser `0x14079CC00`, verify status and PartyType store at `0x14079CC5D`, then compare manager+0x9788 at TypeID47 gate `0x140D3F574`. If correct, inspect root load return/owner+0x30 and readiness `0x140D3FFF0`.
+- Report: `reports/R188607/G01_Atelier_TypeID47_PartyUserInfo_Server_Path_and_Client_Gate_2027-01-01.md`.
+- No implementation/DB/resource edits, build, Actions, or live Client test in this readback pass.
