@@ -15178,3 +15178,21 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - No Server source/opcode/serializer change and no Release build in this acceptance pass. Do not populate speculative NULL columns. Keep paired rollback until Client-side acceptance/visibility test is complete; inserted_rows and rollback_ledger_rows still need verification.
 - Detailed report: `reports/R188607/G01_Atelier_Kind19_UserInfo_Runtime_Acceptance_2027-01-01.md`.
 - Next: trace exact Client receive path for raw1330/logical1723; establish count/record width and Kind/date/ticket/reward filters; identify the parsed Kind19-to-UI callback. If parsed but not displayed, continue separate Atelier parent/child GUI route and readiness investigation. Do not redo DB/ACK/PlayerCount/PartyType work without contradictory evidence.
+
+## 2027-01-01 — G01 priority restored to the actual Event Tab / Atelier root blocker
+
+The active objective is Lobby Event → 2025 Atelier root page opening, not SeasonPass data visibility. Re-read AI_PROJECT_CONTEXT.md, AI_WORKLOG.md, AI_CONTINUITY.md and NEXT_TASKS.md before this checkpoint.
+
+### Confirmed from existing Client and Server evidence
+- TypeID47 is gated by Client-visible useCompetitionEvent=34 before factory creation; supplied runtime already has this value.
+- TypeID47 root callback 0x14016CCC0 invokes root loader 0x140D3F510.
+- Root loader checks Client manager +0x9788 for strict PartyType interval 148/149, calls GUI loader 0x1413E1CA0 on direct Atelier root path, and stores result at owner +0x30.
+- Separate readiness predicate 0x140D3FFF0 rejects null root and otherwise tests bit 0x2 at rootUI+0x18. A non-null GUI pointer alone is not sufficient.
+- Dedicated Atelier SelectMode and Sylinder child loaders have callsites 0x140D4DEFA and 0x1400C4730.
+- Existing server evidence for PartyType148, PlayerCount and Schedule is already adequate to stop repeating those server-side changes. No raw207 Join request has been captured, so QuickJoin has not yet been reached.
+- Kind19 controlled test proves only that SeasonPass UserInfo ACK contains Kind19; it does not establish Atelier root UI readiness.
+
+### Action / boundary
+- Updated .ai/NEXT_TASKS.md to make the root/TypeID47 Client gate the active next action and preserve exact callsites and pass conditions.
+- No Server, DB, opcode, Client binary or GUI resource was changed. No build or live Client debugger run was performed in this pass.
+- Next decisive evidence must be one fresh Client session with PartyType at manager+0x9788, root loader RAX / owner+0x30, readiness bit, and continuation/cleanup recorded. If root succeeds, record child loader returns separately.
