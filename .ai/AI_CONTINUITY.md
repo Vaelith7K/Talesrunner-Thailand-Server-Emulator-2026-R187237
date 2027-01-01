@@ -3041,3 +3041,12 @@ Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_
 - SelectMode geometry setter `0x1416D82D0` is called at `0x140D4E062`; its Dialog virtual +0x110 resolves to no-op `0x140029BC0` in Dialog vtable `0x141F613F0`. It does not call viewport updater or recursive sync.
 - Refined detailed report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
 - No code/DB/opcode/resource change; static analysis only.
+
+
+## 2027-01-02 — GUI Manager viewport refresh virtual method identified
+
+- GUI Manager constructor `0x141702060` installs primary vtable `0x141F62C88` on global object `0x142B642A0`; root Dialog is at global+`0x90` with vtable `0x141F62FE8`.
+- Primary vtable slot+`0x30` resolves to `0x141704200`, the viewport/dimension-change method. On a changed old/current dimension pair it updates context scale ratios (+0x98..+0xA4), calls the render backend on root Dialog, and invokes recursive bit0x4 sync `0x1416D9470` at `0x14170441D`.
+- This is a root-wide refresh triggered by viewport change, not a Type47-specific event. The platform/window message that dispatches the virtual method remains untraced; no Type47 callsite found.
+- Updated report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
+- No application/Server/DB/GUI resource changes or build/live test.
