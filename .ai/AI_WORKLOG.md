@@ -15256,3 +15256,15 @@ Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and v
 - Corrected the Z-order claim as well: manager insertion and hit-test traversal do not establish actual GPU render order. A renderer traversal/draw submission trace is required before calling Parent-over-Child a cause.
 - Updated .ai/NEXT_TASKS.md and .ai/AI_CONTINUITY.md and added `reports/R188607/G01_Atelier_ParentRoute_vs_NativeChildLoad_Correction_2027-01-02.md`.
 - No Client/GUI resource, Server source, DB, opcode, or executable was changed. No build, repack, or live Client test was performed.
+
+
+## 2027-01-02 — Static Client trace: Atelier child render order and eligibility
+
+- Re-materialized `trgame_unpacked(1).exe` from Library; SHA-256 independently verified: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- SelectMode loader 0x140D4DEFA stores the returned GUI pointer at controller+0x10; null goes to cleanup. Non-null continues through vtable+0x130 RoomInfo Boolean and vtable+0x158 local-row materialization only on true. The child geometry is applied from Parent Frame at 0x140D4E062 and controller ID is written to child+0x208.
+- Sylinder is separately loaded by 0x1400C46F0 -> 0x1413E1CA0 at 0x1400C4730; stored owner+0x248. Null at 0x14016CFDC skips MyAtelierBtn binding only; it is not a page-wide gate.
+- Identified root/container render dispatch at 0x1416D9580 via root vtable 0x141F62FE8 slot+0xF8. It iterates controls and invokes each child's vtable+0xF8 only if flags+0x18 satisfy mask 0x6.
+- Registration 0x141703A10 inserts a newly registered control at the list head. Render traversal begins from tail and follows the previous link. Thus older Parent is drawn before later registered SelectMode/Sylinder children in the same container; simple Parent-over-Child overdraw theory is contradicted at this level.
+- Found concrete additional render eligibility bit: bit0x4 is required with bit0x2. Base constructor 0x1416D6820 initializes flags=2; visible setter 0x140E6B520 toggles bit0x2 and clears bit0x4 on a visibility transition unless bit0x100 is set. Exact bit0x4 semantics and setter are not yet proven.
+- Updated NEXT_TASKS and AI_CONTINUITY and added `reports/R188607/G01_Atelier_Child_Render_Traversal_and_Eligibility_2027-01-02.md`.
+- No Client, GUI resource, Server source, DB, or opcode map was modified; no build, repack, or live Client test was performed.
