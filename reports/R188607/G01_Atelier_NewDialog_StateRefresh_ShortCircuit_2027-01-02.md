@@ -69,3 +69,26 @@ A second pass over the GUI control implementation region (`0x1416D6000–0x14170
 - Recursive sync direct call sites remain self-recursion `0x1416D9553`, display-dimension update `0x14170441D`, screenshot capture `0x1418FC966`, plus the Manager-update tail-call at `0x1417039FF`. No direct Type47 navigation callsite to the recursive sync was found in this pass; indirect paths remain a proof boundary.
 
 This strengthens the missing-bit hypothesis but does not prove the running SelectMode Dialog's flags. The earlier wording “base flags start at zero” should be read as the constructor's first write; the constructor then normally changes the final value to `0x2` before returning.
+
+
+## Addendum — default viewport values and the post-load SetRect callback
+
+### Manager update's initial dimensions
+
+- The lazy initializer behind `0x14005AD20` creates the object used at global `0x142A8D228` through constructor `0x1419FFC90`.
+- The object stored at global+`0x8` is allocated at `0x1419FFD15`; constructor writes width `0x500` (1280) at context+`0x0C` and height `0x3C0` (960) at context+`0x10`.
+- The constructor then copies that packed width/height pair into context+`0x14`, +`0x1C`, +`0x24`, and +`0x2C`. In particular, the current pair read by Manager update at +`0x24/+0x28` begins equal to the baseline pair at +`0x0C/+0x10`.
+- `0x1417038F0` compares current +`0x24/+0x28` against baseline +`0x0C/+0x10`; equality reaches its early return at `0x141703924`. Thus on the default, unchanged 1280×960 context the new-Dialog materializer's call is expected to short-circuit. A runtime display/viewport change can alter the current pair and take the refresh path; whether that happened in the user's session is not available from Server logs.
+
+### SelectMode's geometry call does not supply the missing refresh
+
+- After its RoomInfo load/materialization branch, SelectMode initializer calls rectangle setter `0x1416D82D0` at `0x140D4E062` to apply Parent Frame geometry.
+- The setter finishes through the object's virtual slot+`0x110` (call at `0x1416D8444`). In the Dialog vtable at `0x141F613F0`, slot+`0x110` resolves to `0x140029BC0`, a no-op stub. It is not the viewport handler `0x141704200` and does not invoke recursive bit-state sync `0x1416D9470`.
+- Therefore this post-load rectangle adjustment does not independently rescue the child's render eligibility.
+
+### Refined conclusion and boundary
+
+- Confirmed static mechanism: with unchanged default viewport pair, a newly created nested Dialog can pass through visible flag setup (bit0x2) and the materializer's Manager update can return before the recursive state sync that sets bit0x4.
+- Confirmed no direct Type47 navigation call to `0x1416D9470` was found. The direct sync call paths remain the resize/viewport update at `0x14170441D`, screenshot capture at `0x1418FC966`, recursive self-call, and Manager-update tail path `0x1417039FF`.
+- `0x14191C3C0 -> 0x1418FBA60 -> 0x14191C920` is screenshot processing, not an Atelier navigation callback.
+- This remains a leading Client-side hypothesis. Server diagnostics cannot expose the live Client's context dimensions or Dialog flags; no runtime memory was captured. The separate RoomInfo local-file-open Boolean is still another independent gate.
