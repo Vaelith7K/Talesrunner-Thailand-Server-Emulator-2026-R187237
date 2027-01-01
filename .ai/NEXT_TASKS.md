@@ -1,3 +1,35 @@
+# CURRENT G01 NEXT ACTION — Prove new Atelier child Dialog render-state initialization (2027-01-02)
+
+**Primary goal:** resolve the R188607 Type47 2025 Atelier blank child content. Continue static Client EXE analysis; do not ask the user to install/run a debugger.
+
+## New leading hypothesis: render-eligibility bit is not restored on nested Dialog creation
+
+- Type47 SelectMode initializer calls generic GUI loader at `0x140D4DEFA` -> `0x1413E1CA0` -> descriptor materializer `0x1416DC600`.
+- New Dialog materialization calls `0x1417038F0(Manager, newDialog)` at `0x1416DD16F`.
+- Manager update returns at `0x141703924` when current dimension/state values match its cached pair. On a changed pair, the eligible Dialog path tail-calls recursive sync `0x1416D9470` at `0x1417039FF`.
+- Recursive sync sets control flags+0x18 bit0x4 unless lock bit0x100 is set. Renderer `0x1416D9580` requires mask0x6. Base flags are zero; visible setter establishes bit0x2 but clears bit0x4 on visibility transitions.
+- This is a leading hypothesis, not a proven runtime root cause; actual SelectMode child flags and alternate sync paths remain unobserved.
+- Detailed report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
+
+## Next static-only tasks
+
+1. Search every writer/setter for flags+0x18 and bit0x4, including indirect/virtual state sync paths; prove whether a newly created nested Dialog can acquire bit0x4 without `0x1416D9470`.
+2. Trace the exact Type47 Parent -> SelectMode creation sequence through `0x1416DC600`, factory `0x140194C60`, and Manager update `0x1417038F0`; record the resolved parent and Dialog+0x48/+0x4C state.
+3. Resolve the Manager's current-vs-cached dimension source and identify whether any ordinary event-channel navigation path updates it before/after the child Dialog is created. The screenshot listener path `0x14191C3C0` is not a navigation callback and must not be reused as evidence.
+4. Keep the independent RoomInfo Boolean gate bounded: `0x140D4A440 -> 0x14020A920 -> 0x141A093C0/0x141A09570 -> 0x1419C90E0`; it represents local mounted-file/open success, not a Server ACK. Only return to this gate after render-state initialization is resolved or contradicted.
+5. Do not change Server, SQL, ACK layout, broad opcode mappings, Parent SubDlgRoute strings, or GUI resources on the current evidence. No user debugger action is required.
+
+## Existing exclusions
+
+- PartyType148, useCompetitionEvent34, Schedule, PlayerCount, PartyInfo/TodayGame ACKs and broad opcode mappings were checked earlier; do not change absent contrary evidence.
+- TR Auction command4/command5 and SeasonPass are separate from initial Type47 render eligibility.
+- Type155 and other groups remain paused.
+- No build/live-client pass is claimed until actually observed.
+
+**No action is required from the user.**
+
+---
+
 # CURRENT G01 NEXT ACTION — Prove Atelier Type47 state refresh and RoomInfo load (2027-01-02)
 
 **Primary goal:** resolve the R188607 Type47 2025 Atelier blank page from the supplied Client executable. Continue static analysis only; do not ask the user to install/run a debugger.
