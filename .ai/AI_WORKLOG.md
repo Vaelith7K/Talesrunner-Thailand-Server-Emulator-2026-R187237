@@ -15322,3 +15322,14 @@ Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and v
 - Added this refinement to `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md` (commit `121920efae385af31f1beb377acc0a0ef7f116c1`).
 - No code, DB, opcode, GUI resource, or executable changed; no Release build or live Client test.
 - Next: trace external/indirect calls that could reach the sync path from Type47 activation and identify the actual viewport/cache update trigger. Do not patch until that path is excluded or confirmed.
+
+
+## 2027-01-02 — Atelier default viewport confirms Manager update can short-circuit; SetRect slot ruled out
+
+- Followed global GUI viewport context initializer from `0x14005AD20` into constructor `0x1419FFC90`. The object stored at global `0x142A8D228+0x8` initializes baseline width `0x500=1280` at +0x0C and height `0x3C0=960` at +0x10, then copies the packed pair into +0x14/+0x1C/+0x24/+0x2C. Current +0x24/+0x28 therefore starts equal to baseline +0x0C/+0x10.
+- Manager update `0x1417038F0` compares current +0x24/+0x28 against baseline +0x0C/+0x10 and returns early at `0x141703924` on equality. Thus, if the runtime context remains at its default unchanged 1280×960 dimensions, the new Dialog materializer's Manager update will short-circuit before recursive bit0x4 sync. A changed viewport can take another path; actual client session dimensions are not available in Server logs.
+- Checked the SelectMode post-load geometry adjustment: it calls rectangle setter `0x1416D82D0` at `0x140D4E062`; the setter invokes the Dialog vtable slot+0x110 at `0x1416D8444`, and the Dialog vtable `0x141F613F0` maps that slot to no-op `0x140029BC0`. This is not the viewport handler `0x141704200` and does not restore bit0x4.
+- Direct recursive sync call paths remain resize/viewport at `0x14170441D`, screenshot capture at `0x1418FC966`, recursive self-call, and Manager-update tail path `0x1417039FF`. The only direct caller of `0x1418FBA60` is the screenshot path; don't use it as a Type47 navigation trigger.
+- Updated detailed report `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md` (commit `f89d1298fb0b4e5aa1d47f116410eb2af5ff9cac`).
+- No code, DB, opcode, GUI resource, or Client EXE changed. Static disassembly only; no Release build or live Client test.
+- Next: map the vtable/OS event path for `0x141704200` (what event updates current viewport dimensions); trace alternate indirect routes to recursive sync from Type47; then test the separate RoomInfo VFS file-open gate from actual packaged resource evidence. Do not change Server/DB/ACK on current evidence.
