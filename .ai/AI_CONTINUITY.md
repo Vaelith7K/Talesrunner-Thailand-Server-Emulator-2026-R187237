@@ -3009,3 +3009,15 @@ Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_
 - Important proof boundary: 0x1418FBA60 has earlier conditional exits before 0x1418FC93A; no static proof yet shows every Type47 navigation reaches that late branch. Also the actual timing/call frequency of the update caller must be correlated with Type47 channel navigation.
 - Updated interpretation: bit0x4 remains a conditional render-eligibility hypothesis, but the Manager-wide sync is not disabled by default. If Type47 route reaches 0x1418FC966 after child Dialog creation, it should refresh the nested SelectMode/Sylinder subtree and this hypothesis becomes weak.
 - Next: trace the Type47 event-channel transition into 0x14191C3C0 / 0x1418FBA60 and prove whether the update reaches 0x1418FC966. If it does, stop prioritizing bit0x4 and return to the SelectMode RoomInfo Boolean/resource-resolution gate.
+
+
+## 2027-01-02 — Atelier new Dialog state-refresh short-circuit (supersedes screenshot-path assumption)
+
+- Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Type47 SelectMode path: `0x140D4DEFA -> 0x1413E1CA0 -> 0x1416DC600`; generic materializer creates new Dialog through `0x140194C60` and at `0x1416DD16F` invokes `0x1417038F0(Manager, newDialog)`.
+- Manager update is enabled by Manager+`0x355=1`, but returns immediately at `0x141703924` when the live/cached dimension values match. Only the change path reaches the recursive bit-state sync; for Dialog+0x48==2 the tail-call is at `0x1417039FF` to `0x1416D9470`.
+- Recursive sync `0x1416D9470` sets flags+0x18 bit0x4 across child Dialog controls except those locked by bit0x100. Renderer `0x1416D9580` requires mask0x6; base flags start 0 and visibility setter gives bit0x2 but clears bit0x4 on transition. Leading hypothesis: Type47 nested Dialogs can be left non-render-eligible if Manager update short-circuits on unchanged dimensions and no other sync path runs. Runtime child flags remain unobserved; do not call this proven root cause yet.
+- Correction: `0x14191C3C0 -> 0x1418FBA60 -> 0x14191C920` is tied to screenshot/capture listeners, not normal Type47 page navigation. The other root sync at `0x14170441D` belongs to display-dimension update. Do not use either as proof of a Type47 navigation refresh.
+- Independent RoomInfo gate: `0x140D4A440 -> 0x14020A920 -> 0x141A093C0/0x141A09570 -> 0x1419C90E0`; Boolean depends on locating/opening the local mounted `script/EventChannel/Winter2025/Atelier_roominfo.txt`. EXE contains the path string; package-level presence/open result is still not observed.
+- Detailed report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
+- No code/DB/opcode/GUI resource change, build, or live Client test.
