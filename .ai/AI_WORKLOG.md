@@ -14983,3 +14983,16 @@ Research parent blob `5282d6ebec169a4de6b76452642d3c81837b2216` still contains s
 - New report: `reports/R188607/G01_Atelier_TypeID47_Root_GUI_Load_and_Direct_Child_Controllers_2027-01-01.md`.
 - Current next action: capture actual Client loadGUI result for root, SelectMode and Sylinder separately; verify installed resource package before any reversible resource correction.
 - No Server source, Client resource, Client binary, SQL/DB, opcode or ACK changes. No Release build, Actions run, Client repack or live Client test.
+
+
+## 2027-01-01 — EventChannelListInfo → TypeID47 builder: owner handoff proven; pointer identity open
+
+- SHA-verified Client: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Research main revision: `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+- Research `script/EventChannelListInfo.txt` contains `2025Atelier,45,47`. Startup init `0x14123BB47` calls parser/load helper `0x141058AB0`; result is stored at global `0x142B40AD0) at `0x14123BB4D`. The parser flattens records into a `+0x40) vector, stride `0x28), TypeID at row+0 and control-name string at row+8; tree is at +0x58.
+- Generic builder `0x1410620D0` reads source object from builder+0x18, vector begin/end from source+0x40/+0x48, then resolves row+8, checks TypeID row+0 and calls factory `0x141059330`. TypeID47 maps to `0x14105ACA0` and constructor `0x14016BB50`; created control callback is invoked through vtable +0x08 at `0x1410623AE`.
+- **New exact bridge:** Lobby UI method at `0x14123CA00) loads `[owner+0x2D00]` at `0x14123CA65`, loads builder pointer `[owner+0x2C80]` at `0x14123CA6C`, and stores the source into `[builder+0x18]` at `0x14123CA78`. This proves the owner-to-builder handoff.
+- Cleanup routine `0x14123BC10` shows owner+0x2D00 references a 0x70-byte tree/vector object with vector+0x40 and tree+0x58; it releases the vector/tree and frees the object, then clears owner+0x2D00 at `0x14123BD70`.
+- Full objdump of the exact Client binary (8,896,249 lines) found only three direct references to global `0x142B40AD0`: initialization store `0x14123BB4D`, plus callback dispatches `0x141622198` → subobject+vtable+0x168 and `0x141636AD7` → subobject+vtable+0xD8. The latter two are not the generic builder. Explicit direct QWORD writes to a base object's +0x2D00 field yielded only cleanup null-store `0x14123BD70`; no non-null writer was located.
+- **Proof boundary:** parser output and builder record shape match; owner+2D00 is definitively copied to builder+18; exact identity `owner+2D00 == [0x142B40AD0]` and the non-null population route remain unproven. Bulk/indirect copy or helper write cannot be ruled out by the direct-store scan.
+- Detailed report: `reports/R188607/G01_Atelier_EventChannelListInfo_to_TypeID47_Builder_Dataflow_2027-01-01.md`.
+- Next discriminator: at Client runtime breakpoint `0x14123CA78`, compare RCX (owner+2D00 source), RAX (builder), and `[0x142B40AD0]`; then at `0x1410620D0` verify `[RCX+0x18]), and at `0x1410621B0` confirm TypeID47 / `2025Atelier`. No Server/DB/resource or source changes, build, repack, Actions run, or live Client test in this pass.
