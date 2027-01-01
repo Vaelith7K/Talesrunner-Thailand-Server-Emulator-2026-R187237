@@ -2663,3 +2663,17 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Important proof boundary: 0x1418FBA60 has earlier conditional exits before 0x1418FC93A; no static proof yet shows every Type47 navigation reaches that late branch. Also the actual timing/call frequency of the update caller must be correlated with Type47 channel navigation.
 - Updated interpretation: bit0x4 remains a conditional render-eligibility hypothesis, but the Manager-wide sync is not disabled by default. If Type47 route reaches 0x1418FC966 after child Dialog creation, it should refresh the nested SelectMode/Sylinder subtree and this hypothesis becomes weak.
 - Next: trace the Type47 event-channel transition into 0x14191C3C0 / 0x1418FBA60 and prove whether the update reaches 0x1418FC966. If it does, stop prioritizing bit0x4 and return to the SelectMode RoomInfo Boolean/resource-resolution gate.
+
+
+## Active G01 Atelier child render-state gate — 2027-01-02
+
+- Static Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Type47 SelectMode child creation path: `0x140D4DEFA -> 0x1413E1CA0 -> 0x1416DC600`; new Dialog materializer invokes Manager update `0x1417038F0` at `0x1416DD16F`.
+- GUI Manager viewport context constructor `0x1419FFC90` initializes base width/height 1280×960 at context+0x0C/+0x10 and current pair +0x24/+0x28 equal. Manager update `0x1417038F0` returns early at `0x141703924` when those pairs match; it reaches recursive sync `0x1416D9470` only on the changed-dimension path.
+- Base control constructor ends with flags+0x18 = 0x2. Visibility setters `0x140E6B520` / `0x1416FCD12` set/clear bit0x2 and clear bit0x4 on visibility transitions. GUI core scan found the bit0x4 setter at `0x1416D9503` inside recursive sync `0x1416D9470`; renderer requires mask0x6.
+- SelectMode post-load rectangle adjustment calls `0x1416D82D0`; Dialog vtable slot+0x110 resolves to no-op `0x140029BC0`, not the viewport updater. It does not independently restore bit0x4.
+- GUI Manager constructor `0x141702060` installs vtable `0x141F62C88` at global `0x142B642A0`; slot+0x30 is `0x141704200`, the viewport/dimension-change method. On a real size change it updates scale ratios and invokes recursive root sync at `0x14170441D`. The platform/window message dispatching this slot and whether Type47 navigation can trigger it remain unknown.
+- `0x14191C3C0 -> 0x1418FBA60` is screenshot capture, not Type47 navigation. Do not treat it as page-open refresh evidence.
+- Leading hypothesis only: a nested Atelier Dialog can remain at flags 0x2 after creation if viewport dimensions are unchanged and no other root sync follows. Actual runtime flags/dimensions are unknown. Keep independent RoomInfo VFS open gate (`0x140D4A440 -> 0x14020A920 -> 0x141A093C0/0x141A09570 -> 0x1419C90E0`) in view.
+- Do not change Server/DB/ACK/opcodes/GUI resources from this static hypothesis alone. No Release build or live Client test has been performed.
+- Detailed report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
