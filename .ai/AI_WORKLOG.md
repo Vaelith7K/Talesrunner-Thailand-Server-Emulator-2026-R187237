@@ -15216,3 +15216,16 @@ Client resource checks:
 - raw865/logical1464 traffic is COMMUNITY_SERVER_PROTOCOL and appears during ordinary login; ruled out as an Atelier-specific blocker.
 
 Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and visibility checks. No Server/DB/Client code or GUI resources were changed; no build or live Client debugger was run. Detailed reports were committed separately.
+
+## 2027-01-01 — Direct Atelier child GUI resource contract / parser gate audit
+
+- Re-read .ai/AI_PROJECT_CONTEXT.md, .ai/AI_WORKLOG.md, .ai/AI_CONTINUITY.md, and .ai/NEXT_TASKS.md. This work concerns Type47 child GUI loading and is distinct from the user's paused raw220 TypeSelect/TeamSelect investigation.
+- SHA-verified Client trgame_unpacked(1).exe: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- Exact native resource constants re-confirmed: Parent 0x141CD99D8, SelectMode 0x141CD9AB8, Sylinder 0x141CD9908. Type47 constructor passes SelectMode path, Atelier_roominfo.txt (0x141CD9AF0) and Atelier_mapDropList.data (0x141CD9B28) to constructor 0x140D4DA10; returned controller stored at owner+0x60.
+- Parent GUI has actual Frame controls Sylinder at file offset1265 and SelectMode at offset1587. Research Parent blob 5282d6ebec169a4de6b76452642d3c81837b2216.
+- SelectMode Research blob c6bdd72e24dea33d10919ac6c2435a5c26891358: version6, Dialog root 2025_Atelier_SelectModeDlg, Join_1–10, DisJoin_1–10, JoinMapTitle1–10. Root loader 0x140D3F510 invokes controller vtable+0xB8 at 0x140D3FB32; method 0x140D4DE80 calls generic loader at 0x140D4DEFA, storing RAX at controller+0x10.
+- Sylinder Research blob 11a812345b23471a2e1f31dc38959a283b0ac932: version6, Dialog root 2025_Atelier_Lobby_SylinderDlg, MyAtelierBtn/TierImg/TierName. Type47 callback explicitly looks up root control Sylinder at 0x14016CF34; null branches to 0x14016D074. If found, wrapper 0x1400C46F0 calls generic loader at 0x1400C4730; result stored owner+0x248. Null child also branches to 0x14016D074; a non-null child is bound and MyAtelierBtn is looked up at 0x14016D02B.
+- Generic loader 0x1413E1CA0 routes through resource resolution 0x1416EBC10 and parser 0x1416EBE70. Parser reads version at object+0x15C and rejects only when version >6 (cmp at 0x1416EBEA8, reject branch at 0x1416EBEAB). All three inspected GUI resources are version6 and pass this specific gate.
+- Static conclusion: direct paths, parent Frame names, child Dialog roots, child control families and version6 loader boundary align. This rules out a static path spelling/parent-name/unsupported-version/missing-control-family contradiction, but does not prove runtime resource resolution, child pointer success, attachment or visible state.
+- Updated .ai/NEXT_TASKS.md to make runtime return/lookup results the next discriminator. Exact breakpoints: SelectMode 0x140D3FB32, 0x140D4DEFA, return 0x140D4DEFF, controller+0x10; Sylinder lookup 0x14016CF34/return 0x14016CF39, generic loader 0x1400C4730, return 0x14016CF82, owner+0x248, MyAtelierBtn lookup return 0x14016D030.
+- No Client binary, GUI resource, Server source, database row, opcode map or reward data changed. No Release build or live Client debugger session was run. Detailed report committed separately.
