@@ -2677,3 +2677,8 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Leading hypothesis only: a nested Atelier Dialog can remain at flags 0x2 after creation if viewport dimensions are unchanged and no other root sync follows. Actual runtime flags/dimensions are unknown. Keep independent RoomInfo VFS open gate (`0x140D4A440 -> 0x14020A920 -> 0x141A093C0/0x141A09570 -> 0x1419C90E0`) in view.
 - Do not change Server/DB/ACK/opcodes/GUI resources from this static hypothesis alone. No Release build or live Client test has been performed.
 - Detailed report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
+
+
+## User scope correction — Atelier conditions only (2027-01-02)
+
+The user explicitly clarified that the R188607 Client and game files/resources are complete and correct. Read the Client executable only to extract business eligibility conditions, parsers and filters that determine which Atelier activity/cards are active or populated; compare those required fields/values to Server ACKs and DB/configuration. Do not diagnose the Client GUI/render/viewport/resource pipeline or suggest repacking/patching Client assets unless the user explicitly changes this instruction. The prior GUI render-bit/viewport hypothesis is an out-of-scope, unverified historical note, not an active root-cause claim. See `reports/R188607/G01_Atelier_Eligibility_Condition_Only_Direction_2027-01-02.md` and replace NEXT_TASKS with the condition-only investigation.
