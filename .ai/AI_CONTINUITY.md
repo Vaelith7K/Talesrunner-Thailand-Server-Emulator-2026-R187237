@@ -3021,3 +3021,14 @@ Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_
 - Independent RoomInfo gate: `0x140D4A440 -> 0x14020A920 -> 0x141A093C0/0x141A09570 -> 0x1419C90E0`; Boolean depends on locating/opening the local mounted `script/EventChannel/Winter2025/Atelier_roominfo.txt`. EXE contains the path string; package-level presence/open result is still not observed.
 - Detailed report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
 - No code/DB/opcode/GUI resource change, build, or live Client test.
+
+
+## 2027-01-02 — GUI control bit-writer scan refined the Atelier child render hypothesis
+
+- Base Control constructor `0x1416D6820` writes flags+0x18=0 then normally sets it to `0x2` at `0x1416D6949`; bit0x4 is absent.
+- Descriptor applicator `0x1416DCD73` sends descriptor visibility byte+0xD9 through virtual slot+0x8 and applies byte+0xD8 to bit0x1. It does not set bit0x4.
+- Visibility setters `0x140E6B520` / `0x1416FCD12` update bit0x2 and clear bit0x4 on transitions, absent lock bit0x100.
+- Within GUI core code `0x1416D6000–0x141700000`, the only bit0x4 set on control flags was found in `0x1416D9503` inside `0x1416D9470`. This makes the Manager-update early return more suspicious, but it is not runtime proof; external/indirect virtual routes and actual child flags remain unobserved.
+- No direct Type47 navigation call into recursive sync found. Remaining candidates for ordinary sync are the dimension-change path and Manager-update changed-size path; screenshot sync is not navigation evidence.
+- Refined report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
+- No app source, DB, opcode, resource, or Client binary changed; static analysis only.
