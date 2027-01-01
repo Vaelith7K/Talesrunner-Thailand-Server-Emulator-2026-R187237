@@ -1,3 +1,13 @@
+## G01 blocker correction — PartyType 148 already passes TypeID47 gate (2027-01-01)
+
+Do not change PartyUserInfo ACK, PartyType, opcode map, PlayerCount or Season Schedule for this gate.
+- TypeID47 writes lower/upper bounds 147/150 at owner+0x1EC/+0x1EE (DWORD value 0x00960093).
+- Client gate reads manager+0x9788, rejects <=147 (jle) and >=150 (jge); therefore only 148 and149 pass.
+- Existing server ACK evidence is PartyType=148/SubPartyType=0; Client parser reads that PartyType into the exact field that the gate checks. Gate is passed by current test value.
+- Next is Root loadGUI return and readiness, then SelectMode and Sylinder loader return/null outcomes. Follow `reports/R188607/G01_Atelier_TypeID47_Strict_PartyType_Window_Proven_2027-01-01.md` and `reports/R188607/G01_Atelier_Native_GUI_Load_Pipeline_and_Format_Gates_2027-01-01.md`.
+
+---
+
 ## CURRENT G01 NEXT ACTION — instrument Client Atelier GUI load gates (2027-01-01)
 
 **Do not patch Parent routes yet.** TypeID47 supplies Root, SelectMode and Sylinder paths directly in native code. The old Parent SubDlgRouteJ/N values to 2024 Nightmare are static facts, not confirmed causal for this path.
