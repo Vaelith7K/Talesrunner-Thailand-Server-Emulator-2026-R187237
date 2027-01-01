@@ -56,3 +56,16 @@ Do **not** change the Server, SQL, opcode mappings, or TodayGame ACK from this e
 - Static disassembly checked against the SHA above.
 - No source code, DB, resource pack, EXE, or opcode table changed.
 - No Release build or live Client test was performed.
+
+
+## Addendum — core control-flag writers bounded
+
+A second pass over the GUI control implementation region (`0x1416D6000–0x141700000`) refines the initial flag description:
+
+- Base control constructor `0x1416D6820` first initializes `flags+0x18=0` at `0x1416D6846`, then on the ordinary unlocked path writes `0x2` at `0x1416D6949`. Thus the effective initial state is bit `0x2` only; renderer-required bit `0x4` is absent.
+- Descriptor materialization at `0x1416DCD73` invokes virtual slot+0x8 with descriptor byte `+0xD9` (visibility). It later applies descriptor byte `+0xD8` to bit `0x1`; this property path does not set bit `0x4`.
+- Visibility setter `0x140E6B520` and equivalent core routine `0x1416FCD12` update bit `0x2`; when visibility changes and lock bit `0x100` is clear, both clear bit `0x4`. They do not set it.
+- Within the scanned GUI control implementation range, the only instruction sequence that sets bit `0x4` on the control flags field is `0x1416D9503` inside recursive sync `0x1416D9470`. Other flags writers in that range affect different bits (for example 0, 7, 10, 11, or 0x40).
+- Recursive sync direct call sites remain self-recursion `0x1416D9553`, display-dimension update `0x14170441D`, screenshot capture `0x1418FC966`, plus the Manager-update tail-call at `0x1417039FF`. No direct Type47 navigation callsite to the recursive sync was found in this pass; indirect paths remain a proof boundary.
+
+This strengthens the missing-bit hypothesis but does not prove the running SelectMode Dialog's flags. The earlier wording “base flags start at zero” should be read as the constructor's first write; the constructor then normally changes the final value to `0x2` before returning.
