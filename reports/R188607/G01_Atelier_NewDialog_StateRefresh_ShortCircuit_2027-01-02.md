@@ -92,3 +92,12 @@ This strengthens the missing-bit hypothesis but does not prove the running Selec
 - Confirmed no direct Type47 navigation call to `0x1416D9470` was found. The direct sync call paths remain the resize/viewport update at `0x14170441D`, screenshot capture at `0x1418FC966`, recursive self-call, and Manager-update tail path `0x1417039FF`.
 - `0x14191C3C0 -> 0x1418FBA60 -> 0x14191C920` is screenshot processing, not an Atelier navigation callback.
 - This remains a leading Client-side hypothesis. Server diagnostics cannot expose the live Client's context dimensions or Dialog flags; no runtime memory was captured. The separate RoomInfo local-file-open Boolean is still another independent gate.
+
+
+## Addendum — viewport refresh method identified as GUI Manager virtual slot
+
+- Global GUI Manager initialization starts at `0x141702060`; it installs primary vtable `0x141F62C88` at global object `0x142B642A0` and initializes the root Dialog at global+`0x90` with Dialog vtable `0x141F62FE8`.
+- The primary vtable's slot+`0x30` resolves to `0x141704200`. This function reads the GUI viewport context, compares old/current dimension pairs, recalculates scale ratios at context+`0x98..0xA4` when they differ, invokes the rendering backend through Manager root+`0x90`, and directly calls recursive eligibility sync `0x1416D9470` at `0x14170441D`. It then reapplies the root rectangle and marks Manager controls dirty.
+- This identifies `0x141704200` as the GUI Manager's viewport/dimension-change operation, distinct from Type47's SelectMode loader. It explains why a genuine viewport change can restore bit0x4 across the root subtree.
+- The event-source/OS message that dispatches this virtual slot remains unresolved. No direct Type47 callsite or Type47-specific size change was found in the inspected initialization route. The normal Type47 sequence still loads SelectMode, runs the local RoomInfo gate/materializer, and applies a rectangle through Dialog slot+0x110 no-op.
+- Keep the key conditional explicit: if an actual display/viewport change or another external path has already synchronized the root after child creation, the missing-bit hypothesis weakens. Server logs do not contain the Client's viewport generation or flags, so static proof cannot establish the live session state.
