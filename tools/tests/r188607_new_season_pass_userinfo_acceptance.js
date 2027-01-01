@@ -53,9 +53,11 @@ ok(userInfoHandler.includes('LoadNewSeasonPassRows(user != null ? user.UserNum :
    'UserInfo handler loads rows for the current account');
 ok(userInfoHandler.includes('Client.SendAsync(new NewSeasonPass_UserInfoAck(rows, last))'),
    'UserInfo handler sends the existing mapped ACK');
-ok(userInfoHandler.includes('R188607 SeasonPass UserInfo rows loaded') &&
-   userInfoHandler.includes('rowCount={RowCount}') && userInfoHandler.includes('rows.Select(row => string.Format'),
-   'R188607 diagnostics expose returned Kind/Group/flag/time rows without changing the ACK serializer');
+ok(userInfoHandler.includes('R188607DiagnosticLog.Write') &&
+   userInfoHandler.includes('"SEASONPASS_USERINFO_ROWS"') &&
+   userInfoHandler.includes('rowCount={1} rows=[{2}]') &&
+   userInfoHandler.includes('rows.Select(row => string.Format'),
+   'R188607 structured diagnostics expose Kind/Group/flag/time rows before the unchanged ACK');
 
 // Keep the UserInfo body byte order exact. Each row ends with a 32-bit
 // subCount (currently zero); the Client's nested entries are 3 bytes each.
