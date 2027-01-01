@@ -14,8 +14,8 @@
 ## Next static-only tasks
 
 1. GUI core scan is complete for direct bit0x4 writers: only `0x1416D9470` sets it; visibility setters clear it on transitions. Remaining proof boundary is external/indirect virtual routes into recursive sync from Type47 activation.
-2. The Type47 Parent -> SelectMode loader chain is confirmed through `0x1416DC600`, factory `0x140194C60`, and Manager update `0x1417038F0`; now verify whether any external navigation callback forces a refresh after the short-circuit.
-3. Resolve the Manager's current-vs-cached dimension source and trace the actual path that updates it. `0x14191C3C0` is screenshot handling, not a navigation callback.
+2. The Type47 Parent -> SelectMode loader chain and the post-load SetRect callback are confirmed. SetRect's Dialog slot+0x110 is a no-op. The Manager context begins at 1280x960 with current/base pairs equal, so its materializer update short-circuits unless viewport changes.
+3. Map the vtable/OS event path for `0x141704200` to learn what event updates current viewport dimensions; trace alternate indirect routes to `0x1416D9470`. `0x14191C3C0` is screenshot handling, not navigation.
 4. Keep the independent RoomInfo Boolean gate bounded: `0x140D4A440 -> 0x14020A920 -> 0x141A093C0/0x141A09570 -> 0x1419C90E0`; it represents local mounted-file/open success, not a Server ACK. Only return to this gate after render-state initialization is resolved or contradicted.
 5. Do not change Server, SQL, ACK layout, broad opcode mappings, Parent SubDlgRoute strings, or GUI resources on the current evidence. No user debugger action is required.
 
