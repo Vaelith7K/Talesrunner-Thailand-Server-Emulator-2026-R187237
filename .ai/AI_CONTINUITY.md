@@ -2925,3 +2925,15 @@ Current data cross-checks: roominfo has Join_1–Join_10 mapped to RoomKinds392�
 Detailed reports: `reports/R188607/G01_Atelier_Type47_RootReady_Packet_Correlation_and_Child_GUI_Failure_Boundary_2027-01-01.md` and `reports/R188607/G01_Atelier_Client_Resource_Schedule_and_Leaflet_Config_2027-01-01.md`.
 
 No Server, DB, opcode, Client binary or GUI resource was changed. No Release build or live Client debugger session was performed.
+
+## 2027-01-01 — Direct child GUI static contract checked; runtime pointers are next
+
+- Client SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- Parent GUI blob 5282d6ebec169a4de6b76452642d3c81837b2216 has actual Frame controls SelectMode (offset1587) and Sylinder (offset1265).
+- Exact native paths resolve to existing Research GUI blobs: SelectMode c6bdd72e24dea33d10919ac6c2435a5c26891358, Sylinder 11a812345b23471a2e1f31dc38959a283b0ac932. Both are TRGUIDescFile v6 with Dialog roots. SelectMode has Join/DisJoin/JoinMapTitle families for ten modes; Sylinder has MyAtelierBtn/TierImg/TierName.
+- SelectMode constructor is 0x140D4DA10, Type47 owner+0x60; Parent root loader invokes vtable+0xB8 at 0x140D3FB32; method 0x140D4DE80 calls generic loader 0x1413E1CA0 at 0x140D4DEFA, result stored controller+0x10.
+- Sylinder root-control lookup at 0x14016CF34; missing control skips to 0x14016D074. Child path wrapper 0x1400C46F0 invokes generic loader at 0x1400C4730, result stored owner+0x248; null also skips to 0x14016D074. If non-null, MyAtelierBtn lookup is at 0x14016D02B.
+- Parser 0x1416EBE70 rejects GUI version >6 only; all three current resources are version6. Static contract is consistent, but actual resource opening, parse outcome, child pointer, attachment and visibility are not established.
+- Next runtime checks: SelectMode return at 0x140D4DEFF / controller+0x10; Sylinder lookup return 0x14016CF39, loader return 0x14016CF82 / owner+0x248, MyAtelierBtn lookup return 0x14016D030. If both child pointers and bindings succeed, move to root/display activation/visibility instead of editing Server/DB.
+- Do not patch old Parent SubDlgRouteJ/N solely from static strings; Type47 supplies direct 2025 Atelier child paths. Detailed report: reports/R188607/G01_Atelier_Direct_Child_GUI_Resource_Contract_and_Loader_Gate_Audit_2027-01-01.md.
+- No Client/GUI/Server/DB/opcode changes, build, or live Client debugger performed.
