@@ -1,3 +1,20 @@
+## CURRENT G01 NEXT ACTION — validate the TR Auction command-5 data source (2027-01-01)
+
+- Latest runtime receives raw2170 with map=False and 7-byte decrypted payload at 01:30:55.989. This is expected special routing; do NOT map raw2170 into the shared table.
+- Client TypeID47 init calls `CNetClientManager::request_GetAuctionInfo` at 0x14016D07C. Builder 0x140759B70 emits outer raw2170 and nested command4 with no args. The common call is reached whether the Parent Sylinder child is absent or child setup succeeds.
+- Client expects ACK command5 parsed as: status:int32; optional int64 only for status1/6; state:int32; time:int64. Exact value semantics and time domain are not proven.
+- Server `TRAuctionR188607Handle` deliberately captures command4 without ACK5. This leaves Auction data uninitialized but is not proven to blank entire Atelier page.
+
+**Next**
+1. Run every result set in `database/diagnostics/G01_Atelier_TR_Auction_Data_Model_Discovery_ReadOnly.sql` against active DB in Navicat.
+2. Continue analysis of Client callback at vtable slot +0x3340 for status/state/time semantics.
+3. Implement only after the DB model and Client parser semantics agree; never guess status0/zero values.
+4. Next Client test must show raw2170 command4 capture and command5 response. Keep TypeID47 root/child GUI readiness checks separate.
+
+Report: `reports/R188607/G01_Atelier_TR_Auction_GetAuctionInfo_Runtime_and_Client_ACK_Contract_2027-01-01.md`.
+
+---
+
 ## G01 blocker correction — PartyType 148 already passes TypeID47 gate (2027-01-01)
 
 Do not change PartyUserInfo ACK, PartyType, opcode map, PlayerCount or Season Schedule for this gate.
