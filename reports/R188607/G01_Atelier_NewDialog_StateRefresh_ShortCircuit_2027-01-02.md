@@ -1,0 +1,58 @@
+# G01 — Atelier child Dialog state-refresh short-circuit (2027-01-02)
+
+## Scope and evidence
+
+- Target: TalesRunner R188607, Type47 / 2025 Atelier.
+- Client executable: `trgame_unpacked(1).exe`
+- SHA-256 verified in this pass: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Analysis is static disassembly only. No Client runtime memory, build, database, or Server source was changed.
+
+## Confirmed call chain
+
+1. Type47 SelectMode initialization calls the generic GUI loader at `0x140D4DEFA`.
+2. Generic loader `0x1413E1CA0` parses the GUI descriptor and calls materializer `0x1416DC600` at `0x1413E2079`.
+3. When the requested ControlID is not already materialized, `0x1416DC600` creates the Dialog via factory `0x140194C60` (call at `0x1416DC71A`) and marks the new-object path with local flag `[rbp-0x2c]=1` at `0x1416DC6E9`.
+4. After descriptor controls/children have been materialized, `0x1416DC600` checks that new-object flag at `0x1416DD15E` and calls `0x1417038F0` at `0x1416DD16F`, passing the GUI Manager and the newly created Dialog pointer.
+5. Manager update `0x1417038F0` first checks Manager+`0x355 == 1`. Manager constructor `0x141702060` initializes Manager+`0x354/+0x355` to `1/1`, so this gate is enabled by default.
+6. The update then compares the currently observed dimensions/state values against the cached values. If both pairs match, it returns at `0x141703924` before reaching the recursive render-state synchronization.
+7. If the dimensions differ, the update recalculates Dialog/viewport geometry. For a newly created Dialog with the expected state marker (`Dialog+0x48 == 2`) it tail-jumps to `0x1416D9470` at `0x1417039FF`.
+
+## Why this matters to the blank child UI
+
+- Renderer `0x1416D9580` traverses the Dialog subtree and invokes a control's draw routine only when `(flags+0x18 & 0x6) == 0x6`.
+- Base control constructor `0x1416D6820` initializes the flags field to zero. The materializer's visible setter sets bit `0x2`, but on a visibility transition it clears bit `0x4` (setter `0x140E6B520`).
+- Recursive synchronization `0x1416D9470` sets bit `0x4` unless lock bit `0x100` is set, then recurses over the child list at `+0x88`.
+- Therefore the new Dialog materializer does request a state refresh, but the refresh is conditional on a dimension/state change. If Type47 creates the child while the cached dimensions are already current, Manager update can short-circuit and leave controls with bit `0x2` but without the renderer-required bit `0x4`.
+
+This is a **leading, source-supported hypothesis** for the observed parent-shell/child-content split. The static evidence proves the short-circuit and the render mask; it does not yet prove the actual flags on the user's running SelectMode Dialog or exclude every indirect/virtual path that might synchronize it.
+
+## Corrected prior interpretation
+
+The earlier proposed route through `0x14191C3C0 -> 0x1418FBA60` is not evidence of an Atelier navigation refresh. The continuation reaches `0x14191C920`, whose log callsites identify `CTRGameApplication::doScreenCapture` and `CTRRhaonUserReportListenerList::fireOnCaptureScreenshotComplete`. This is a screenshot/capture path and must not be treated as a normal Type47 navigation callback.
+
+A separate display-dimension update path calls recursive sync on the Manager root at `0x14170441D`; it is relevant when dimensions change, not proof that opening Atelier triggers it. The screenshot continuation's sync at `0x1418FC966` is likewise not a navigation proof.
+
+## Independent RoomInfo resource gate
+
+- SelectMode's vtable+0x130 target `0x140D4A440` calls `0x14020A920` with the stored `Atelier_roominfo.txt` path and returns that helper's Boolean.
+- `0x14020A920` initializes a text-file object via `0x141A093C0`, then calls `0x141A09570`. That path attempts VFS/file lookup through `0x1419C90E0` (including the lower-level path resolver calls `0x140608F30` / `0x14060B450`).
+- The loader returns false when the file lookup yields no stream; on a found stream it reads the header/BOM and proceeds. This is a local mounted-resource/open gate, not a Server packet or DB gate.
+- The EXE embeds the path string `script/EventChannel/Winter2025/Atelier_roominfo.txt`. The executable alone does not prove that this exact file is present in the running client's mounted resource package, nor does the current static pass prove the runtime open result.
+
+## Decision
+
+Do **not** change the Server, SQL, opcode mappings, or TodayGame ACK from this evidence. The more direct candidate is the child Dialog render-state refresh short-circuit; RoomInfo file-open failure remains a separate possible stop before local Join-row materialization.
+
+## Next static actions
+
+1. Trace all writes to the control flags field `+0x18` and all indirect/virtual routes capable of restoring bit `0x4`; confirm whether a newly materialized nested Dialog can receive that bit without `0x1416D9470`.
+2. Trace the exact Type47 Parent/SelectMode creation sequence through `0x1416DC600` and the Manager update, preserving the resolved Parent pointer and Dialog state marker.
+3. Identify the cached-dimension source and whether any normal channel-navigation call updates those values before/after the child Dialog is materialized.
+4. Continue the RoomInfo file resolver at `0x1419C90E0` only after the render-state path is bounded; avoid speculative resource repacking.
+5. If the remaining static evidence confirms a missing bit-`0x4` initialization on new nested Dialogs, implement the smallest profile-neutral Client-side-independent Server change only if applicable; otherwise prepare a narrowly scoped Client resource/GUI load diagnosis. No Client patch is authorized by this report.
+
+## Verification boundary
+
+- Static disassembly checked against the SHA above.
+- No source code, DB, resource pack, EXE, or opcode table changed.
+- No Release build or live Client test was performed.
