@@ -1,3 +1,35 @@
+# CURRENT G01 FRONTIER — Atelier Parent routes versus native GUI loader outcomes (2027-01-01)
+
+Research main revision: `b3d8e191e06aadc5932c1b74cd3066180571bceb`. Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+**Exact Parent route evidence**
+- Parent `gui3/2025_atelier/lobby/2025_atelier_lobby.gui`, blob `5282d6ebec169a4de6b76452642d3c81837b2216`, size 16,238 bytes.
+- Sylinder route: `SubDlgRoute` key offset 1336, subkey N at 1347, path starts 1349 and points to `f:\\svn\\kr_trunk\\gui3\\2024_nightmare\\lobby\\2024_nightmare_lobby_sylinderdlg.gui` (trailing 0x03 marker).
+- SelectMode route: key offset 1660, subkey J at 1671, path starts 1673 and points to `f:\\svn\\kr_trunk\\gui3\\2024_nightmare\\lobby\\2024_nightmare_selectmodedlg.gui` (trailing 0x03 marker).
+- Dedicated Atelier children exist: SelectMode blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`, controls Join_1..Join_10; Sylinder blob `11a812345b23471a2e1f31dc38959a283b0ac932`, controls TierImg/TierName/MyAtelierBtn.
+
+**New native Client correlation**
+- Root GUI call `0x140D3F5AC -> 0x1413E1CA0`; result owner+0x30; ready helper `0x140D3FFF0` tests bit1 of root+0x18.
+- SelectMode direct GUI loader call `0x140D4DEFA -> 0x1413E1CA0`; return stored [r13+0x10] at 0x140D4DF02 and null-tested at 0x140D4DF06–0x140D4DF09.
+- Sylinder direct GUI loader call `0x1400C4730 -> 0x1413E1CA0`; routine returns retained loader pointer.
+- Thus Parent route mismatch is confirmed but is **not proven causal** for the TypeID47 child path; runtime call/return outcomes are still unknown.
+
+**Do not patch the Parent yet**
+- Public `arstacth/GUITool` source is incomplete; KnownKeys omits SubDlgRoute and its parser does not decode unknown-property values, while SaveGui reconstructs a new file.
+- Public TRTools 0.1.0 (announcement 2026-12-20) claims a GUI/PKG editor with byte-identical unchanged saves, but we did not download or validate the binary.
+- Complete Library pagination returned 413 items; no actual .gui or .pkg client resource was available. GameLauncher.zip is not the GUI pack.
+
+**Next exact action**
+1. In one fresh Client run, break at root loader call 0x140D3F5AC: capture RAX, owner+0x30 and ready result via 0x140D3FFF0.
+2. Capture SelectMode loader call 0x140D4DEFA and its RAX/null branch.
+3. Capture Sylinder loader call 0x1400C4730 and its return.
+4. Only patch Parent route metadata if runtime evidence shows those metadata fields are consumed. Use a byte-preserving editor/PKG workflow with untouched backup.
+5. After SelectMode is visible, verify Join_1..Join_10, click Join_1 and capture raw207. Keep RoomKind/MapInfo behind raw207.
+
+Detailed report: `reports/R188607/G01_Atelier_Parent_Route_Binary_Offsets_and_GUI_Loader_Proof_Boundary_2027-01-01.md`.
+
+---
+
 # CURRENT G01 FRONTIER — TypeID47 PartyType must be populated by Lobby bootstrap after LOGIN_OK (2027-01-01)
 
 Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
