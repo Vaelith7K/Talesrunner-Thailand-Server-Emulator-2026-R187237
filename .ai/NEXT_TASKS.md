@@ -2253,3 +2253,15 @@ Do not change Server/DB/Client resources yet. Server source confirms the R188607
 
 Do not repeat PlayerCount/Schedule work, edit raw2117, repurpose LOGIN_OK/HackAlarm bytes, or start QuickJoin/race work until the TypeID47 root is proven visible.
 Report: `reports/R188607/G01_Atelier_TypeID47_PartyUserInfo_Server_Path_and_Client_Gate_2027-01-01.md`.
+
+
+## ACTIVE G01 NEXT TASK — verify and correct Atelier GUI child routes (2027-01-01)
+
+Supersedes the immediate PartyType breakpoint task for now. Do not rewrite PartyUserInfo/PlayerCount/Schedule/opcodes: existing Jan 1 evidence has PartyType148/SubParty0 in raw327/logical358 ACK, PlayerCount cache45 including all Atelier RoomKinds392–400/402 Min1/Max8, schedule includes all ten, and no raw207 QuickJoin in the 64-entry packet history.
+
+1. Compare the installed Client's `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` bytes/hash with Research main blob `5282d6ebec169a4de6b76452642d3c81837b2216`.
+2. Inspect/validate the two existing child routes: SelectMode currently points to `gui3/2024_nightmare/lobby/2024_nightmare_selectmodedlg.gui` despite Atelier child `gui3/2025_atelier/lobby/2025_atelier_selectmodedlg.gui` (blob `c6bdd72e24dea33d10919ac6c2435a5c26891358`); Sylinder currently points to `gui3/2024_nightmare/lobby/2024_nightmare_lobby_sylinderdlg.gui` despite Atelier child `gui3/2025_atelier/lobby/2025_atelier_lobby_sylinderdlg.gui` (blob `11a812345b23471a2e1f31dc38959a283b0ac932`).
+3. If installed parent bytes match, create a reversible patched copy, change only these two route targets, repack/reload the GUI resource pack, and verify SelectMode visibly shows Join_1..Join_10. Do not overwrite official source files destructively.
+4. Click Join_1 only and capture raw207. Then proceed to QuickJoin, RoomKind and MapInfo server work. Keep MapInfo/mode DB changes blocked until raw207 reaches AgentServer.
+
+Report: `reports/R188607/G01_Atelier_GUI_Route_vs_PartyType_Gate_Priority_2027-01-01.md`.
