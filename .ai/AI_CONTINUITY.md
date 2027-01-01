@@ -3050,3 +3050,10 @@ Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_
 - This is a root-wide refresh triggered by viewport change, not a Type47-specific event. The platform/window message that dispatches the virtual method remains untraced; no Type47 callsite found.
 - Updated report: `reports/R188607/G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md`.
 - No application/Server/DB/GUI resource changes or build/live test.
+
+
+## 2027-01-02 — G01 Atelier scope correction: eligibility predicates only
+
+User clarified the Client EXE and game resources are complete/correct. Read Client code for business predicates and parser contracts only, to compare required inputs against Server ACK and DB/config values. Do not continue GUI render flags, viewport refresh, Dialog visibility, or resource-mount hypotheses. Prior report `G01_Atelier_NewDialog_StateRefresh_ShortCircuit_2027-01-02.md` is historical/off-scope and unverified, not an active root cause.
+
+Active next action: trace the Client's Type47 PartyInfo / TodayGame and Atelier activity/card consumers, record exact comparisons and offsets, then map the source fields to existing Server responses and DB/configuration. Identify the first false condition for each unavailable card. No Client changes or repacking. Scope note: `reports/R188607/G01_Atelier_Eligibility_Condition_Only_Direction_2027-01-02.md`.
