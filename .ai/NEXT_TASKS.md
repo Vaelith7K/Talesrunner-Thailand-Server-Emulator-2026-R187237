@@ -1,3 +1,11 @@
+## CONFIRMED GATE UPDATE — TypeID47 requires useCompetitionEvent=34 (2027-01-01)
+
+At Client predicate `0x141058C50`, TypeID47 takes the setting lookup branch at `0x141059022`, reads literal key `useCompetitionEvent` (VA `0x141CD8B38`) from `manager+0x93C8`, and accepts only value `0x22` = 34 at `0x141059287–0x14105928A`. Supplied runtime evidence already has `useCompetitionEvent=34`; this specific gate should pass. Do not spend more time treating this predicate as the likely blank-root cause. It proves only pre-factory TypeID47 eligibility, not successful Atelier root GUI/data loading.
+
+The remaining pointer identity issue is unchanged: at `0x14123CA78`, RCX (owner+0x2D00) is stored to builder+0x18, but it has not been proven equal to global `0x142B40AD0`.
+
+---
+
 ## CURRENT NEXT G01 ACTION — prove EventChannelListInfo owner pointer identity at runtime (2027-01-01)
 
 The Client-first trace now proves the handoff from Lobby UI owner to the generic Event Channel builder, but not the origin/identity of the owner source pointer.
