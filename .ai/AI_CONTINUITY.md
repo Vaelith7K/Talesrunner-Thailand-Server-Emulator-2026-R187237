@@ -2892,3 +2892,22 @@ The controlled Kind19 test has now reached the Server's live R188607 UserInfo se
 **Next:** inspect the exact R188607 Client receive parser for ACK raw1330/logical1723. Prove count and per-row field reads; find any post-parse filters on Kind/date/ticket/reward config and the callback/control which binds Kind19 to the Atelier SeasonPass UI. If parsing succeeds but the panel remains absent, proceed to the separate parent/child GUI route/readiness investigation. Do not populate speculative nullable DB columns or alter the ACK serializer without a Client-side contradiction.
 
 Report: `reports/R188607/G01_Atelier_Kind19_UserInfo_Runtime_Acceptance_2027-01-01.md`.
+
+## 2027-01-01 — G01 active frontier correction: Event Tab / TypeID47 root readiness
+
+The current blocker is Lobby Event → 2025 Atelier root page not opening / remaining blank. The Kind19 UserInfo experiment is a nested SeasonPass data test and must not displace root-page investigation.
+
+**Existing confirmed chain**
+- Normal Lobby EventChannelBtn → generic Event Channel chooser → 2025Atelier,45,47 → TypeID47 factory.
+- TypeID47 pre-factory setting predicate accepts useCompetitionEvent=34; supplied runtime already reports this ClientVisible value.
+- TypeID47 callback 0x14016CCC0 → root loader 0x140D3F510.
+- Root loader checks Client manager +0x9788 for PartyType 148/149, loads gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui through 0x1413E1CA0, and stores pointer at owner +0x30.
+- Readiness helper 0x140D3FFF0 requires non-null root and (rootUI+0x18) & 0x2 != 0. This is an independent post-load gate.
+- If root is ready, TypeID47 binds SelectMode and Sylinder; direct child loader callsites are 0x140D4DEFA and 0x1400C4730.
+- Server PartyType/PlayerCount/Schedule evidence is already present. No raw207 Join request has appeared; do not start QuickJoin diagnosis yet.
+- User confirms Client and GUI/resource set are complete official-server files. Do not ask for package again or treat missing files as leading cause.
+
+**Next decisive evidence**
+A fresh Client run must capture, in order: (1) PartyType word at manager+0x9788 before root load; (2) root load RAX and owner+0x30; (3) readiness helper return and DWORD rootUI+0x18; (4) continuation versus cleanup from 0x14016CCC0; and, only if root passes, (5) SelectMode and Sylinder child load return pointers. Interpret each failure independently. Do not modify Server/DB/opcodes/ACKs or patch SubDlgRouteJ/N before this runtime discriminator.
+
+The Kind19 test remains separate: it proves Server submits a 4-row SeasonPass UserInfo ACK, not that Event root opens. Keep reversible DB test row/ledger until that sub-UI test is concluded.
