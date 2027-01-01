@@ -1,3 +1,22 @@
+## CURRENT G01 NEXT ACTION — capture Atelier root and direct child GUI loader outcomes (2027-01-01)
+
+**Priority correction:** Parent route mismatch is byte-proven but its role in the TypeID47 runtime path is not. Do not patch `SubDlgRouteJ/N` solely from the static Research file.
+
+- Research Parent blob `5282d6ebec169a4de6b76452642d3c81837b2216`: `SubDlgRouteN` at key offset 1336 -> old 2024 Nightmare Sylinder path at 1349; `SubDlgRouteJ` at key offset 1660 -> old 2024 Nightmare SelectMode path at 1673. Both path payloads carry a trailing 0x03 marker.
+- Correct Atelier SelectMode blob `c6bdd72e24dea33d10919ac6c2435a5c26891358` has Join_1..Join_10 / DisJoin_1..DisJoin_10.
+- Correct Atelier Sylinder blob `11a812345b23471a2e1f31dc38959a283b0ac932` has TierImg, TierName and MyAtelierBtn.
+- Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`:
+  1. Root loadGUI call: 0x140D3F5AC -> 0x1413E1CA0. Inspect RAX, owner+0x30 and readiness helper 0x140D3FFF0 (bit1 of root+0x18).
+  2. SelectMode loadGUI call: 0x140D4DEFA -> 0x1413E1CA0. Inspect caller and RAX; its return is stored at [r13+0x10] and null-tested immediately after.
+  3. Sylinder loadGUI call: 0x1400C4730 -> 0x1413E1CA0. Inspect RAX / returned pointer.
+- Installed Parent bytes were not present in Library (full 413-item listing); Research blob is not proof of the exact installed Client file.
+- Do not use the incomplete public GUITool to rewrite a production GUI file: KnownKeys omits SubDlgRoute and SaveGui reconstructs a new file. TRTools 0.1.0 is a possible newer GUI/PKG editor, but its publisher claims have not been independently validated in this work.
+- Only after runtime proves a Parent route is consumed, prepare a reversible patch using a byte-preserving tool and compare output/untouched regions. Then verify SelectMode Join_1..Join_10; click Join_1 and capture raw207. Keep QuickJoin/RoomKind/MapInfo work after raw207.
+- No Server/DB/ACK/PartyType/PlayerCount/Schedule changes for this task.
+- Report: `reports/R188607/G01_Atelier_Parent_Route_Binary_Offsets_and_GUI_Loader_Proof_Boundary_2027-01-01.md`.
+
+---
+
 ## CURRENT NEXT G01 ACTION — correlate pre-Lobby raw957 with raw327 PartyType write (2027-01-01)
 
 Static PartyType path is decoded:
