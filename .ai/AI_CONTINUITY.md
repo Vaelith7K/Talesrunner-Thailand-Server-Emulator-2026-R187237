@@ -2982,3 +2982,6 @@ Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_
 - Next: trace bit0x4 writes, registration virtual slot+0x40 at 0x141703B30, generic loader parent argument, and nested control render traversal. Keep server/DB/opcode paths unchanged.
 - Detailed report: `reports/R188607/G01_Atelier_Child_Render_Traversal_and_Eligibility_2027-01-02.md`.
 - No Client/GUI/Server/DB/opcode changes, build, repack, or live Client test.
+
+
+- Follow-up static confirmation: generic materializer 0x1416DC600 calls Dialog factory 0x140194C60. If the ControlID lookup finds no existing Dialog, factory registers the new Dialog through 0x141703A10 with a null optional parent, selecting Manager+0x90 root container. Type47 SelectMode/Sylinder loader's RDX is a resource path string object, not a parent pointer. Runtime reuse of an existing ControlID remains unverified. See `reports/R188607/G01_Atelier_Child_Render_Traversal_and_Eligibility_2027-01-02.md`.
