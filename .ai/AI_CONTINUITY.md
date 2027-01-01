@@ -1,3 +1,33 @@
+# CURRENT G01 FRONTIER — EventChannelListInfo to TypeID47 builder handoff (2027-01-01)
+
+**New proven link:** Lobby UI owner `+0x2D00` is copied into generic channel builder `+0x18` at Client VA `0x14123CA78`. The builder at `0x1410620D0` then iterates 0x28-byte records, resolving control name at +0x08 and TypeID at +0x00. The TypeID47 record branch creates the TypeID47 control. Do not infer global pointer identity from matching layouts.
+
+Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Research main revision: `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+
+**Confirmed chain so far**
+1. Resource row: `script/EventChannelListInfo.txt` includes `2025Atelier,45,47`.
+2. Startup parser: `0x14123BB47 → 0x141058AB0 → 0x141057C20`; returned object stored at global `0x142B40AD0` by `0x14123BB4D`. Parser vector begins at object+0x40, uses 0x28-byte records, TypeID at row+0 and name string at row+8; tree at +0x58.
+3. UI source handoff: `0x14123CA65` loads `[owner+0x2D00]`; `0x14123CA6C` loads `[owner+0x2C80]`; `0x14123CA78` stores source to `[builder+0x18]`.
+4. Builder: `0x1410620D0` reads source+0x40/+0x48 and walks 0x28-byte rows; resolves name, tests TypeID and calls `0x141059330`. TypeID47 maps to `0x14105ACA0` / ctor `0x14016BB50`, followed by virtual slot+0x08 call at `0x1410623AE`.
+5. Cleanup `0x14123BC10` treats owner+0x2D00 as a 0x70-byte vector/tree object, tears down vector+0x40 and tree+0x58, then nulls field at `0x14123BD70`.
+
+**Important correction / open edge**
+- Direct global xrefs to `0x142B40AD0` in the complete binary are startup store `0x14123BB4D`, callback dispatch at `0x141622198` (subobject+0x30, vtable+0x168), and callback dispatch at `0x141636AD7` (subobject+0x30, vtable+0xD8). These last two are not the generic UI builder.
+- Full disassembly found no non-null direct QWORD store to owner+0x2D00; the one direct store is cleanup nulling at `0x14123BD70`. A bulk/indirect/helper write is still possible.
+- **Do not claim** `owner+0x2D00 == [0x142B40AD0]` or that the global parser pointer is passed directly to the builder. Matching object layout is evidence of compatible shape only, not identity.
+
+**Next exact discriminator**
+- Set a Client breakpoint at `0x14123CA78`. Compare RCX (owner+0x2D00), RAX (builder), and `[0x142B40AD0]`.
+- At builder entry `0x1410620D0), verify `[RCX+0x18]` is the same source pointer and inspect its vector+0x40/+0x48.
+- At `0x1410621B0`, confirm whether the row is TypeID47 with control string `2025Atelier`. Then follow the TypeID47 factory/callback.
+- Alternative static target is to find the non-null population/copy writer for owner+0x2D00. The direct-reference scan has not found it; a runtime pointer comparison is currently more decisive.
+
+Detailed report: `reports/R188607/G01_Atelier_EventChannelListInfo_to_TypeID47_Builder_Dataflow_2027-01-01.md`.
+
+No Server/DB/Client-resource/opcode change is authorized by this result. Existing runtime gates remain: no raw207 Join request yet; seven Atelier `tblMapInfo` rows remain missing, so do not Ready/start/GoalIn. Do not rework PartyType, PlayerCount, Schedule, or raw2117.
+
+---
+
 # CURRENT G01 FRONTIER — TypeID47 explicitly loads Atelier root and dedicated children (2027-01-01)
 
 **Supersedes the prior assumption that the stale parent SubDlgRouteJ/N strings are the likely active child paths.** R188607 TypeID47 code has explicit native GUI load calls for the Atelier root, SelectMode and Sylinder. The stale 2024 Nightmare paths in Research remain a static inconsistency, but are not yet proven to control the traced TypeID47 path.
