@@ -2969,3 +2969,16 @@ Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_
 - Next: trace successful child loader continuations, parent/child registration and visibility flags, then inspect GUI Manager render traversal. Continue ResourceManager path semantics only where they can explain a specific loader failure.
 - Detailed correction: `reports/R188607/G01_Atelier_ParentRoute_vs_NativeChildLoad_Correction_2027-01-02.md`.
 - No Client/GUI/Server/DB/opcode changes, build, repack, or live Client test were performed.
+
+
+## 2027-01-02 — Atelier native child and render traversal findings
+
+- Exact Client binary `trgame_unpacked(1).exe` was re-materialized from Library and SHA-256 verified as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- SelectMode initializer 0x140D4DE80 calls loadGUI at 0x140D4DEFA and stores result at controller+0x10. Null is a hard child-load failure. Non-null proceeds to vtable+0x130 RoomInfo load; only Boolean true proceeds to vtable+0x158 row materialization. Geometry applied at 0x140D4E062; child+0x208 receives parent/controller ID.
+- Sylinder path: Parent control lookup 0x14016CF34; loader wrapper 0x1400C46F0 calls loadGUI at 0x1400C4730; result stored owner+0x248. Null at 0x14016CFDC skips optional MyAtelierBtn binding, not the whole Parent callback.
+- Container render vtable 0x141F62FE8 slot+0xF8 points to 0x1416D9580. It traverses child controls, requires flags+0x18 mask 0x6, and invokes each eligible child's virtual+0xF8.
+- Registration at 0x141703A10 inserts new controls at the list head; render traversal starts at tail and follows previous links, so older Parent controls render before later registered children within the same container. This contradicts Parent-over-Child as the simple blank-page explanation at that container level.
+- Base control constructor 0x1416D6820 initializes flags+0x18 to 2; visible setter 0x140E6B520 toggles bit0x2 and clears bit0x4 on a visibility transition when bit0x100 is not set. Renderer requires both bits 0x2 and 0x4. Exact bit0x4 semantics/setter remain unknown and are the next concrete gate.
+- Next: trace bit0x4 writes, registration virtual slot+0x40 at 0x141703B30, generic loader parent argument, and nested control render traversal. Keep server/DB/opcode paths unchanged.
+- Detailed report: `reports/R188607/G01_Atelier_Child_Render_Traversal_and_Eligibility_2027-01-02.md`.
+- No Client/GUI/Server/DB/opcode changes, build, repack, or live Client test.
