@@ -2638,3 +2638,16 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - The proposed EventType34 seed inserts only PartyType148 in Essen + GameData, fdGroup=0 personal mode and rewardGroupID=0. It is a reviewed/manual SQL migration, not yet executed. No PartyType149, SubParty, fabricated reward or team aggregate.
 - RoomKinds392–400 and402 have resource-backed MapNum filters for existing-room QuickJoin. Empty-room creation remains blocked pending actual DB RoomKind/PlayerCount metadata; do not guess Channel/GameMode/PlayMode/caps.
 - The next tasks are DB seed review/application, PartyJoin/PartyUserInfo validation, raw1150 controlled test, then RoomKind data and consolidated Release build. Static source checks passed 27/27; build/live-client validation remains pending.
+
+
+## 2027-01-02 — Correction: Atelier Type47 children are nested Dialogs, not independent roots
+
+- Corrected the prior interpretation of the SelectMode/Sylinder GUI registration path. Type47 passes the Atelier Parent root ControlID to the child loader; the generic materializer resolves that ID to the Parent object.
+- Dialog factory 0x140194C60 allocates a new Dialog and passes the resolved Parent pointer to Manager registration 0x141703A10. The Manager writes child+0x80=Parent and inserts the Dialog into Parent+0x88; a null Parent would instead use Manager+0x90.
+- Dialog vtable 0x141F613F0 uses the same render traversal 0x1416D9580 at slot+0xF8. Nested Dialogs are drawn through the Parent's child traversal, subject to each control's (flags+0x18 & 0x6)==0x6 eligibility.
+- Corrected flags initialization: base constructor 0x1416D6820 initializes flags+0x18 to zero, not 2. Dialog factory sets 0x40/0x20; descriptor materializer calls Visible setter to set bit0x2; a visibility transition clears bit0x4.
+- Recursive state synchronizer 0x1416D9470 sets bit0x4 throughout a Dialog subtree. The Dialog materializer calls Manager layout/update 0x1417038F0 at 0x1416DD16F; Dialog factory sets +0x48/+0x4C to 2, which permits the state-sync tail when the layout update reaches it. But 0x1417038F0 can return early when cached and current viewport dimensions match.
+- Manager display-size path 0x14170441D and guarded UI transition path 0x1418FC966 can invoke recursive state synchronization on the Manager root; exact Type47 trigger and Manager+0x354 flag ownership remain unproven.
+- New detailed report: reports/R188607/G01_Atelier_ParentChild_Dialog_Nesting_and_Render_Path_2027-01-02.md.
+- This supersedes the prior .ai statements suggesting Type47 child Dialogs are independently rooted. Historical reports remain as a record but this correction is authoritative.
+- No Server, DB, opcode, Client, or GUI resource changes; no build, repack, or live Client test.

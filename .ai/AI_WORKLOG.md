@@ -15271,3 +15271,17 @@ Action: updated NEXT_TASKS to prioritize SelectMode/Sylinder child pointer and v
 
 
 - Additional trace: generic materializer 0x1416DC600 calls Dialog factory 0x140194C60. On a new ControlID, the factory calls 0x141703A10 with null optional parent, causing Manager+0x90 root-container registration. Type47 child's RDX loader argument is the resource path string object, not a parent Dialog pointer. This strengthens the same-root render-order analysis, subject to runtime ControlID reuse not being confirmed.
+
+
+## 2027-01-02 — Corrected Type47 Dialog nesting and traced bit0x4 reactivation
+
+- Revisited the generic GUI materializer after identifying that Type47 child loaders pass the Parent root ControlID, not a null parent ID.
+- Corrected the Dialog factory analysis: 0x140194C60 creates a distinct child Dialog but uses the resolved Parent object pointer as R8 to 0x141703A10. Registration stores child+0x80=Parent and inserts into Parent+0x88. The earlier claim of independent root registration for these children was incorrect.
+- Dialog vtable 0x141F613F0 slot+0xF8 maps to recursive container renderer 0x1416D9580. Root-list render order does not prove nested Dialog Z order.
+- Rechecked base constructor 0x1416D6820: flags+0x18 starts at zero. Dialog factory ORs 0x40/0x20. Materializer calls Visible setter from descriptor byte +0xD9; the setter establishes bit0x2 and clears bit0x4 when visibility changes.
+- 0x1416D9470 sets bit0x4 recursively through control child list +0x88; renderer requires mask0x6.
+- Materializer calls Manager update 0x1417038F0 at 0x1416DD16F after creating a new Dialog and its descriptor controls. Dialog factory supplies +0x48=2 and +0x4C=2; the Manager update can tail-call the recursive sync when it reaches the state tail, including for a nested Dialog with +0x48=2.
+- Important conditional: 0x1417038F0 returns early when its cached/current display dimensions match. Thus the materializer call alone does not prove bit0x4 is restored on every child load.
+- A display-size path at 0x14170441D and guarded transition path at 0x1418FC966 call the recursive sync on Manager root. The +0x354 flag ownership/Type47 trigger remains unresolved.
+- Corrected authoritative report: reports/R188607/G01_Atelier_ParentChild_Dialog_Nesting_and_Render_Path_2027-01-02.md; corrected the previous render-traversal report with a superseding note.
+- No code, Client, GUI resource, DB, or opcode changes. No build/repack/live test.

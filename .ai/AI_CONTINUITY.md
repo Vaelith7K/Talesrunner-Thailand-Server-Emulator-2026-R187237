@@ -2985,3 +2985,15 @@ Report: `reports/R188607/G01_Atelier_SelectMode_Local_Resource_Gates_and_Server_
 
 
 - Follow-up static confirmation: generic materializer 0x1416DC600 calls Dialog factory 0x140194C60. If the ControlID lookup finds no existing Dialog, factory registers the new Dialog through 0x141703A10 with a null optional parent, selecting Manager+0x90 root container. Type47 SelectMode/Sylinder loader's RDX is a resource path string object, not a parent pointer. Runtime reuse of an existing ControlID remains unverified. See `reports/R188607/G01_Atelier_Child_Render_Traversal_and_Eligibility_2027-01-02.md`.
+
+
+## 2027-01-02 — Authoritative correction: Type47 Parent/Child Dialog relationship
+
+- SelectMode/Sylinder native Type47 loaders pass the Atelier Parent root ControlID. Generic Dialog materializer resolves it to the Parent object; factory 0x140194C60 creates a new Dialog and Manager registration 0x141703A10 attaches it beneath Parent+0x88, storing Parent at child+0x80.
+- The previous “independent root Dialog” conclusion was incorrect. Parent/root list order does not determine nested Dialog draw order.
+- Dialog vtable 0x141F613F0 slot+0xF8 uses recursive renderer 0x1416D9580. Each control must satisfy (flags+0x18 & 0x6)==0x6.
+- Base constructor flags start zero. Dialog factory sets 0x40/0x20; materializer's visible setter establishes bit0x2 and clears bit0x4 on visibility transition. 0x1416D9470 recursively restores bit0x4; it skips controls protected by lock bit0x100.
+- New Dialog materializer calls Manager update 0x1417038F0 after creating controls. Factory sets Dialog+0x48/+0x4C=2; this allows state-sync tail when reached. However Manager update can early-return if display dimensions match cache. A resize path 0x14170441D and guarded transition path 0x1418FC966 can apply recursive state sync from Manager root.
+- Current leading suspect: a newly materialized child Dialog may have visible bit0x2 but lack bit0x4 if the immediate Manager update short-circuits and no subsequent Manager-wide sync runs on Type47 navigation. This is a candidate, not proven; trace Manager+0x354 ownership/transition and correlate the Type47 route before implementation.
+- Detailed report: reports/R188607/G01_Atelier_ParentChild_Dialog_Nesting_and_Render_Path_2027-01-02.md.
+- Do not alter stale Parent SubDlgRouteJ/N, Server, DB, opcode map or GUI resources without further proof. No runtime debugger task for the user.

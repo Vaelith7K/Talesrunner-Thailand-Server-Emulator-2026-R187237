@@ -93,3 +93,10 @@ The generic loader's control materializer at `0x1416DC600` dispatches the Dialog
 The Type47 SelectMode/Sylinder loaders pass a ControlID and resource path string to this generic loader; the RDX argument is the resource-path string object, not a parent Dialog pointer. This supports treating newly created Type47 Parent/child Dialogs as separately registered root controls unless an existing ControlID lookup reuses an object. Their registration/render order can therefore be compared in the same Manager root list when IDs are distinct.
 
 This confirms the generic factory path but does not prove the runtime ControlIDs are distinct or that every loader call created a fresh Dialog. Those remain static/runtime boundaries.
+
+
+## 2027-01-02 correction — Type47 Dialogs are Parent children
+
+The previous additional-confirmation section above inferred root registration when the Manager lookup result was null, but did not follow the actual Type47 loader argument. Further tracing shows Type47 supplies the Parent root ControlID to the generic materializer. The factory resolves that ID to the Parent object and passes the Parent pointer to registration. The normal Type47 new-child path is therefore nested under Parent+0x88, not Manager+0x90. The root-render-order observation in the earlier section cannot be used to infer nested Dialog order. See the authoritative report reports/R188607/G01_Atelier_ParentChild_Dialog_Nesting_and_Render_Path_2027-01-02.md.
+
+The base control constructor note is also corrected: 0x1416D6820 initializes flags+0x18 to zero. Dialog factory adds 0x40/0x20; the descriptor Visible setter sets bit0x2 and clears bit0x4 when visibility changes. The recursive 0x1416D9470 state synchronizer restores bit0x4 through the child list. Generic materialization calls Manager update 0x1417038F0, but that method can return early when viewport dimensions already match the cache. The Manager resize path 0x14170441D and guarded transition path 0x1418FC966 can run the recursive synchronizer from the Manager root. Whether Type47 reliably reaches one of these post-load sync paths remains unresolved.
