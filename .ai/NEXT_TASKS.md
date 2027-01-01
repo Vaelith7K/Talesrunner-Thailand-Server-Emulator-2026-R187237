@@ -1,3 +1,27 @@
+## CURRENT G01 NEXT ACTION — instrument Client Atelier GUI load gates (2027-01-01)
+
+**Do not patch Parent routes yet.** TypeID47 supplies Root, SelectMode and Sylinder paths directly in native code. The old Parent SubDlgRouteJ/N values to 2024 Nightmare are static facts, not confirmed causal for this path.
+
+Research resource facts:
+- Parent blob `5282d6ebec169a4de6b76452642d3c81837b2216`; SelectMode `c6bdd72e24dea33d10919ac6c2435a5c26891358`; Sylinder `11a812345b23471a2e1f31dc38959a283b0ac932`.
+- All are TRGUIDescFile version6 at file offset0x34; root names at0x4A; first control type Dialog. SelectMode contains Join_1..10 / DisJoin_1..10; Sylinder contains TierImg, TierName, MyAtelierBtn.
+
+Native failure gates in Client SHA256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`:
+- Outer GUI loader 0x1413E1CA0 -> 0x1416EBC10.
+- Description loader checks TRGUIDescFile and rejects version >6 (message VA 0x141F61310).
+- Control/root validation 0x1416EC020 distinguishes no controls (diag0x2A / VA0x141F612B0) from not a dialog (diag0x2B / VA0x141F612E0); parser wrapper VA0x141F61338.
+- Outer UI error `CTRUserInterface::loadGUI failed! %s` VA0x141F1B0A8.
+- TypeID47 direct calls: Root 0x140D3F5AC (then inspect owner+0x30 and ready helper0x140D3FFF0); SelectMode 0x140D4DEFA (inspect RAX/null branch at 0x140D4DF06..09); Sylinder 0x1400C4730 (inspect RAX / owner+0x248).
+
+Next test: one Client run with breakpoints/log capture at those 3 calls; record return pointer, storage/null branch, Root readiness, and any three parser error messages. If a loader fails, compare the exact installed GUI/package resource bytes before any change. After all dialogs ready, click Join_1 and capture raw207; then and only then unblock QuickJoin/RoomKind/MapInfo.
+
+No DB/ACK/PartyType/PlayerCount/Schedule edits for this task. Do not use public GUITool for binary resource rewriting; it does not preserve unknown properties.
+
+Detailed report: `reports/R188607/G01_Atelier_Native_GUI_Load_Pipeline_and_Format_Gates_2027-01-01.md`.
+Previous Parent route offsets report: `reports/R188607/G01_Atelier_Parent_Route_Binary_Offsets_and_GUI_Loader_Proof_Boundary_2027-01-01.md`.
+
+---
+
 ## CURRENT G01 NEXT ACTION — capture Atelier root and direct child GUI loader outcomes (2027-01-01)
 
 **Priority correction:** Parent route mismatch is byte-proven but its role in the TypeID47 runtime path is not. Do not patch `SubDlgRouteJ/N` solely from the static Research file.
