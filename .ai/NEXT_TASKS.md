@@ -15,8 +15,8 @@
 
 1. GUI core scan is complete for direct bit0x4 writers: only `0x1416D9470` sets it; visibility setters clear it on transitions. Remaining proof boundary is external/indirect virtual routes into recursive sync from Type47 activation.
 2. The Type47 Parent -> SelectMode loader chain and the post-load SetRect callback are confirmed. SetRect's Dialog slot+0x110 is a no-op. The Manager context begins at 1280x960 with current/base pairs equal, so its materializer update short-circuits unless viewport changes.
-3. Map the vtable/OS event path for `0x141704200` to learn what event updates current viewport dimensions; trace alternate indirect routes to `0x1416D9470`. `0x14191C3C0` is screenshot handling, not navigation.
-4. Keep the independent RoomInfo Boolean gate bounded: `0x140D4A440 -> 0x14020A920 -> 0x141A093C0/0x141A09570 -> 0x1419C90E0`; it represents local mounted-file/open success, not a Server ACK. Only return to this gate after render-state initialization is resolved or contradicted.
+3. `0x141704200` is confirmed as GUI Manager primary-vtable slot+0x30, the viewport/dimension-change method; it updates scale and calls recursive bit0x4 sync on root at `0x14170441D`. Remaining: identify the platform/window event dispatching this slot and whether Type47 navigation reaches it. `0x14191C3C0` is screenshot handling, not navigation.
+4. If no Type47 viewport refresh path is found, return to the independent RoomInfo Boolean gate: `0x140D4A440 -> 0x14020A920 -> 0x141A093C0/0x141A09570 -> 0x1419C90E0`; it represents local mounted-file/open success, not a Server ACK. Only return to this gate after render-state initialization is resolved or contradicted.
 5. Do not change Server, SQL, ACK layout, broad opcode mappings, Parent SubDlgRoute strings, or GUI resources on the current evidence. No user debugger action is required.
 
 ## Existing exclusions
