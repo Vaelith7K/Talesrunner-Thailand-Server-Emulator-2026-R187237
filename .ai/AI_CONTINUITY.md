@@ -3235,3 +3235,17 @@ Next: user must build/restart RoomServer from this branch, then test normal/Park
 - Detailed exclusion: `reports/R188607/G01_Atelier_Raw1453_TodayGame_Renewal_Manager_Scope_Exclusion_2027-01-03.md`, commit `b2d082be79272997795c569fc4faffff51bcd501`.
 - User has shut down Servers. Do not ask for a new test or restart now. Next coherent test, when user is ready: build/restart RoomServer from current branch; run one generic Atelier room entry; verify raw888 payloadBytes=81 (old sample=65) and correlate RoomServer room/inner logs. Then validate Farm Kind75/76 separately. AgentServer does not need rebuilding solely for this RoomServer serializer check.
 - No source behavior or DB rows were changed in this static/log-analysis pass. No build, JS test, Server restart, or live Client test was performed.
+
+
+## 2027-01-03 — Public Farm Agent→Room PRF1 envelope defect fixed
+
+- Read the current Room/Farm source call graph and found one profile-envelope producer gap. New Public Farm creation uses AgentServer `FarmHandle.Handle_CreatePublicFarm` → `RM_CreatePublicFarmRoom_Player` → internal `RM_EnterPublicFarm_PlayerInfo_REQ` → RoomServer dispatch `FarmHandle.Handle_CreatePublicFarm` → shared `GameRoomHandle.EnterRoomGetUserInfo`.
+- The shared parser requires UInt32 marker `0x31465250` (`PRF1`), UInt16 byte-length profile ID, supported profile, and equality with `RoomServer.Conf.ClientProfileId`. Before this fix the Public Farm producer wrote `FarmUniqueNum` immediately after AvatarLock. It therefore failed the shared parser before reading the Public Farm fields.
+- The other three shared-parser producers were correct: normal Room create/QuickJoin `RM_SendPlayerInfo`, existing Room/Farm entry `RM_PlayerEnterRoom`, and Private/Guild Farm create `RM_CreateFarmRoom_PlayerInfo`.
+- Added PRF1 + `User.Connection.Profile.ProfileId` immediately after AvatarLock and before FarmUniqueNum in `RM_CreatePublicFarmRoom_Player.cs`. Existing Public Farm payload fields/order after FarmUniqueNum remain unchanged.
+- Verified RoomServer routes `RM_EnterPublicFarm_PlayerInfo_REQ` to `FarmHandle.Handle_CreatePublicFarm`; private-farm and public-farm handlers both call the same parser. All four producer sequences read back with marker/profile in the correct location.
+- Added `tools/tests/r188607_agent_room_profile_context_acceptance.js`, source commit `9275909e8e4d9e5ce82e6c55e072954a595e056c`; production source commit `d45572c5e0dad572ae33c67417a92ac37d66d877`. In-memory GitHub readback assertions passed 10/10. Script not executed, no C# Release build or runtime test.
+- Existing RoomServer `SendFarmInfo` path still writes the R188607 four-zero-DWORD 16-byte extension immediately after PosWeight and before the Farm-specific block; both create and existing Farm entry paths use it for RoomKind75/76.
+- Detailed report: `reports/R188607/G01_R188607_PublicFarm_PRF1_ProfileEnvelope_Fix_2027-01-03.md`, commit `c7f8610391c91741f6508282d205ee11dc0540e4`.
+- Updated `.ai/NEXT_TASKS.md` to a consolidated matrix: normal Atelier room (raw888 81 bytes), Private Farm75, Guild Farm76, new Public Farm create, then existing Public Farm join. Since AgentServer was changed for PRF1 and RoomServer owns the 16-byte ACK, the eventual test batch now requires both AgentServer and RoomServer to be built/restarted. The user has shut down Servers; do not ask for immediate testing/restart.
+- No DB mutation, Client/resource edit, GUI investigation, or unrelated feature change. Keep race/GoalIn disabled pending all seven Atelier MapInfo rows.
