@@ -12,67 +12,73 @@ namespace AgentServer.Packet
 	public static class GuildMatchR188607Handle
 	{
 		public static bool TryHandle(ClientConnection client, byte[] packet, byte last, int bodyBytes)
+		{
+			if (!string.Equals((client != null && client.Profile != null ? client.Profile.ProfileId : null), "R188607", StringComparison.OrdinalIgnoreCase)
+				|| packet == null || bodyBytes < 8 || ReadUInt64LE(packet, 2) != 6UL)
+			{
+				return false;
+			}
+
+			// Client tag-6 format: raw opcode (2 bytes), QWORD tag (8 bytes), then DWORD command.
+			// The command therefore starts at packet offset 10; offsets 8-9 are still part of tag=6.
+			if (bodyBytes < 12)
+			{
+				return false;
+			}
+
+			int subCommand = ReadInt32LE(packet, 10);
+			if (subCommand == 0 && bodyBytes == 12)
+			{
+				Log.Information("R188607 GuildMatch occupation rank my-guild request user={0} guild={1} headerTag=6 subCommand=0 rankKind=10", GetUserNum(client), GetGuildNum(client));
+				GuildMatchHandle.Handle_OccupationRankMyGuild(client, last);
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_MY_GUILD", 561, bodyBytes, "headerTag=6;subCommand=0;rankKind=10;ackLogical=1668;ackRaw=280");
+				return true;
+			}
+
+			if (subCommand == 1 && bodyBytes == 20)
+			{
+				int startRank = ReadInt32LE(packet, 14);
+				int count = ReadInt32LE(packet, 18);
+				if (startRank >= 1 && count >= 1 && count <= 10 && startRank <= int.MaxValue - count + 1)
 				{
-					if (!string.Equals((client != null && client.Profile != null ? client.Profile.ProfileId : null), "R188607", StringComparison.OrdinalIgnoreCase)
-						|| bodyBytes < 10 || packet == null || packet[2] != 6 || packet[3] != 0
-						|| ReadInt32LE(packet, 4) != 0)
-					{
-						return false;
-					}
-		
-					int subCommand = ReadInt32LE(packet, 8);
-					if (subCommand == 0 && bodyBytes == 10)
-					{
-						Log.Information("R188607 GuildMatch occupation rank my-guild request user={0} guild={1} headerTag=6 subCommand=0 rankKind=10", GetUserNum(client), GetGuildNum(client));
-						GuildMatchHandle.Handle_OccupationRankMyGuild(client, last);
-						GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_MY_GUILD", 561, bodyBytes, "headerTag=6;headerAux=0;subCommand=0;rankKind=10;ackLogical=1668;ackRaw=280");
-						return true;
-					}
-		
-					if (subCommand == 1 && bodyBytes == 18)
-					{
-						int startRank = ReadInt32LE(packet, 12);
-						int count = ReadInt32LE(packet, 16);
-						if (startRank >= 1 && count >= 1 && count <= 10 && startRank <= int.MaxValue - count + 1)
-						{
-							Log.Information("R188607 GuildMatch occupation rank range request user={0} guild={1} start={2} count={3}", GetUserNum(client), GetGuildNum(client), startRank, count);
-							GuildMatchHandle.Handle_OccupationRankRange(client, startRank, count, last);
-							GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_RANGE", 561, bodyBytes, "headerTag=6;headerAux=0;subCommand=1;rankKind=10;start=" + startRank + ";count=" + count + ";ackLogical=1002;ackRaw=1781");
-						}
-						else
-						{
-							Log.Warning("R188607 GuildMatch occupation rank range rejected user={0} guild={1} start={2} count={3}", GetUserNum(client), GetGuildNum(client), startRank, count);
-							GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_RANGE_REJECTED", 561, bodyBytes, "reason=invalid_range;start=" + startRank + ";count=" + count);
-						}
-						return true;
-					}
-		
-					if (subCommand == 2 && bodyBytes >= 16)
-					{
-						int searchNameBytes = packet[12] | (packet[13] << 8);
-						if (searchNameBytes <= 256 && bodyBytes == 16 + searchNameBytes)
-						{
-							int searchCount = ReadInt32LE(packet, 14 + searchNameBytes);
-							if (searchCount == 10)
-							{
-								// No GuildMatch search DB contract exists; do not fabricate a rank ACK.
-								Log.Warning("R188607 GuildMatch occupation-rank search withheld user={0} guild={1} searchNameBytes={2} count={3} reason=no_guildmatch_search_db", GetUserNum(client), GetGuildNum(client), searchNameBytes, searchCount);
-								GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_SEARCH_WITHHELD", 561, bodyBytes, "headerTag=6;headerAux=0;subCommand=2;searchNameBytes=" + searchNameBytes + ";count=10;dispatch=withheld_no_guildmatch_search_db");
-							}
-							else
-							{
-								Log.Warning("R188607 GuildMatch occupation-rank search rejected user={0} count={1}", GetUserNum(client), searchCount);
-							}
-						}
-						else
-						{
-							Log.Warning("R188607 GuildMatch occupation-rank search rejected user={0} bodyBytes={1} searchNameBytes={2}", GetUserNum(client), bodyBytes, searchNameBytes);
-						}
-						return true;
-					}
-		
-					return false;
+					Log.Information("R188607 GuildMatch occupation rank range request user={0} guild={1} start={2} count={3}", GetUserNum(client), GetGuildNum(client), startRank, count);
+					GuildMatchHandle.Handle_OccupationRankRange(client, startRank, count, last);
+					GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_RANGE", 561, bodyBytes, "headerTag=6;subCommand=1;rankKind=10;start=" + startRank + ";count=" + count + ";ackLogical=1002;ackRaw=1781");
 				}
+				else
+				{
+					Log.Warning("R188607 GuildMatch occupation rank range rejected user={0} guild={1} start={2} count={3}", GetUserNum(client), GetGuildNum(client), startRank, count);
+					GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_RANGE_REJECTED", 561, bodyBytes, "reason=invalid_range;start=" + startRank + ";count=" + count);
+				}
+				return true;
+			}
+
+			if (subCommand == 2 && bodyBytes >= 18)
+			{
+				int searchNameBytes = packet[14] | (packet[15] << 8);
+				if (searchNameBytes <= 256 && bodyBytes == 18 + searchNameBytes)
+				{
+					int searchCount = ReadInt32LE(packet, 16 + searchNameBytes);
+					if (searchCount == 10)
+					{
+						// No GuildMatch search DB contract exists; do not fabricate a rank ACK.
+						Log.Warning("R188607 GuildMatch occupation-rank search withheld user={0} guild={1} searchNameBytes={2} count={3} reason=no_guildmatch_search_db", GetUserNum(client), GetGuildNum(client), searchNameBytes, searchCount);
+						GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_SEARCH_WITHHELD", 561, bodyBytes, "headerTag=6;subCommand=2;searchNameBytes=" + searchNameBytes + ";count=10;dispatch=withheld_no_guildmatch_search_db");
+					}
+					else
+					{
+						Log.Warning("R188607 GuildMatch occupation-rank search rejected user={0} count={1}", GetUserNum(client), searchCount);
+					}
+				}
+				else
+				{
+					Log.Warning("R188607 GuildMatch occupation-rank search rejected user={0} bodyBytes={1} searchNameBytes={2}", GetUserNum(client), bodyBytes, searchNameBytes);
+				}
+				return true;
+			}
+
+			return false;
+		}
 
 		private static int GetUserNum(ClientConnection client)
 				{
