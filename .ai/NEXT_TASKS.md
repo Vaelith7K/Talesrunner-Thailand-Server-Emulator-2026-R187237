@@ -69,3 +69,26 @@ Join_7/8/9 deliberately reuse MapNum5314. The three similar thumbnails on the ri
 
 - Resolved: the `R187237 GuildMatch` prefix came from generic AgentServer RoomServer forwarding logs guarded only by `CurrentAccount.GuildNum > 0`; it did not identify the active profile or prove R187237 dispatch. The three statements now log neutral event names plus actual `Profile.ProfileId` and guild number. See `reports/R188607/G01_RoomServer_Forwarding_Log_Profile_Label_Clarification_2027-01-02.md`.
 - Keep current Atelier proof boundary unchanged: AgentServer forwarding submission is not proof of RoomServer handler completion. Obtain RoomServer logs for 15:46:30–15:46:34 and correlate room `1906928209` / inner opcodes 1435, 830, 1480. Do not reopen the unrelated GUI/render investigation or infer GuildMatch from the legacy prefix.
+
+
+# CURRENT R188607 ROOM-ENTRY FOLLOW-UP — Validate shared ENTER_ROOM_ACK extension (2027-01-02)
+
+The latest source correction targets the common room-entry failure reported by the user: R188607 creates/enters rooms but disconnects/crashes during Farm/Park/general room initialization, while R187237 Client previously entered Farm/Park normally.
+
+## Evidence and committed correction
+
+- R188607 raw888 ENTER_ROOM_ACK parser at Client VA 0x1407942E0 reads an unconditional 16-byte block immediately after PosWeight (0x140794578–0x14079458E), calls helper 0x14190B870, and only then parses RoomKind75/76 Farm-specific data. Helper copies the block to global 0x142A8BC90. Follow-on optional handling requires WORD@0 == 2 and DWORD@+4 != 0; four zero DWORDs are the neutral disabled form.
+- Existing RoomServer GameRoom_SendRoomInfo wrote only one byte after PosWeight. The observed RoomKind398 ACK was raw888/logical91, payloadBytes=65; it was missing the 16-byte shared block. Existing SendFarmInfo started Farm-specific data directly after PosWeight, but the R188607 parser expects the common 16 bytes before the Farm block.
+- R188607-only fix committed: four zero DWORDs added after PosWeight in GameRoom_SendRoomInfo and SendFarmInfo. Both generic create and join call sites pass the owning recipient's ProtocolProfileId. Farm serializer uses User.ProtocolProfileId. R187237 wire layout remains on its legacy path.
+- Source commits: 3432682d516bda1ab4f3d015782bc05f530008b6, 6348cf4eba3ccbe14b08d61f79ff89e20424cb25, 80519100308b402f9c127bfb477de642e68b33e3, 16a2c425c1532d8152f343690b6d5c3a029df8e9, ff07ac137e76551b04773b76ba56e6ce2c0faeb4.
+- Acceptance source added: tools/tests/r188607_room_enter_ack_extension_acceptance.js (commit 4c53dd69d1f0cdde31a108aee4f56ccf059f6917); not executed. Detailed report: reports/R188607/G01_R188607_EnterRoomACK_SharedExtension_16Byte_Contract_2027-01-02.md (commit f450d0fa2eae7650489b9c9a1cd5008a6d66fb7e).
+
+## Next test
+
+1. Build/restart RoomServer from this branch (the packet serializers are in RoomServer); AgentServer changes are not required for this packet-layout correction.
+2. Create one normal room / enter Park under R188607. Confirm raw888 ENTER_ROOM_ACK payloadBytes increases by exactly 16; for the previous RoomKind398 sample expect 65→81. Confirm Client stays connected and reaches the room.
+3. Enter Farm Kind75/76. Confirm SendFarmInfo bytes increases by 16 and the Farm parser fields follow the shared extension.
+4. Keep R187237 path byte-identical; perform compatibility test separately if available.
+5. If still failing, next trace raw461 NEW_ROOM_USER_ACK field lengths/order against GameRoom_SendPlayerInfo; do not blame the unrelated R187237 GuildMatch prefix.
+
+No Release build, acceptance script execution, RoomServer restart, live Client test, or R187237 regression test has been performed yet.
