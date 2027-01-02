@@ -188,3 +188,89 @@ Added `tools/tests/r188607_guildmatch_occupation_rank_raw561_contract_acceptance
 GitHub readback confirmed the updated source contains the full QWORD check, command offset 10, 12/20-byte body gates, and bounded command-2 parsing; the test file contains the corresponding assertions. This is source readback only: the JavaScript test was not executed, no C# build was run, and no live Client acceptance was performed. The running binaries have not been rebuilt or deployed.
 
 No DB, Client executable, resource, opcode table, profile registration or G01 Atelier code was changed. G01 Atelier remains the active implementation queue; QWORD2/QWORD4 GuildMatch semantics remain open.
+
+## 2027-01-02 — Corrected raw561 WORD2 layouts, QWORD4 mode selector, and raw1378 ordering
+
+### 1. Correction to the earlier QWORD2 description
+
+A full instruction-window recheck of the two non-tag-6 raw561 writers showed that neither is an eight-byte QWORD2-only body:
+
+| Writer VA | Exact bytes after raw561 opcode | Body size | Context |
+|---|---|---:|---|
+| `0x1411790C3` | WORD(2) followed by QWORD(2) | 10 | Party Channel room UI routine `0x1411788C0–0x141179240` |
+| `0x1415149DF` | WORD(2) followed by a 9-byte tail produced by a helper from an 8-byte source | 11 | Separate routine `0x141513A10–0x1415155DC`; exact meaning unresolved |
+
+This supersedes the earlier shorthand calling the first one “QWORD2-only” and the second one “QWORD2 + length-prefixed 8-byte payload”. The proven wire fact is the byte widths above; semantic names for the WORD and tail are not assigned.
+
+The first routine checks RoomKind values 143 and 185, constructs Party Channel player-row controls (including PlayerName/LevelIcon/Kick/Ready/RoomHostMark), and conditionally submits the WORD2/QWORD2 packet when its room-kind comparison is not 349. It is a Party Channel room-UI path, but the server-side consumer and expected response are still not proven.
+
+### 2. QWORD4 is the exact 11-byte raw561 packet from the diagnostic capture
+
+The R188607 Client writer at VA `0x1410FF61F`, inside `CTRGuildMatchLobbyUI::showDialog requestGuildMatchGetGuildInfo` (function range `0x1410FEE10–0x1410FF7E6`), writes:
+
+- two-byte raw opcode `0x231` (561);
+- an eight-byte little-endian value `4`;
+- then submits the packet.
+
+This is an 8-byte body and therefore an 11-byte decrypted frame including the two-byte opcode and trailing sequence byte.
+
+The same Client function first calls the opcode-only raw1378 sender at VA `0x140707E50` from callsite `0x1410FF5CC`, then writes the raw561/QWORD(4) request at `0x1410FF61F`. This is the same order and size as the supplied diagnostics:
+- 19:55:58.795 — raw1378, payloadBytes=3;
+- 19:55:58.802 — raw561, payloadBytes=11.
+
+Among the raw561 writer shapes identified in this R188607 executable, the observed 11-byte total frame is therefore the QWORD4 writer, not either WORD2 variant. The diagnostic did not retain body hex, but the complete Client writer inventory and exact frame size now disambiguate the writer.
+
+### 3. Why raw1378 did not reach raw1447 ACK submission
+
+Client raw1378 is confirmed opcode-only (empty body). The existing shared AgentServer GetGuildInfo core checks, in this order:
+
+1. Account exists and `GuildNum > 0`; otherwise reject as `account_has_no_guild`.
+2. Cached `GuildMatchType` is 4 or 9; otherwise reject as `mode_missing`.
+3. Cached `GuildInfo.guildNum` matches the account GuildNum and `guildName` is non-empty; otherwise attempt `GuildHandle.GetGuildInfo(account.NickName)` and revalidate.
+4. Submit raw ACK 1447 through `SendAsyncRaw`; only a successful queue submission sets `GuildMatchLobbyHandshakeReady`.
+
+The R188607 Account selector starts at the default integer value 0. Before this change the R188607 raw561 adapter only understood tag-6 Occupation Rank requests, so it did not cache the Client's QWORD4 selector. More importantly, the Client `showDialog` callsite sends raw1378 **before** raw561/QWORD(4). Thus, for a guild account with no prior cached mode, the first raw1378 reaches the core with mode 0 and is rejected before guild-data validation or ACK submission. The following QWORD4 packet was previously unhandled, so no later mode transition/retry occurred.
+
+This is the strongest source-backed explanation for the missing raw1447 in the supplied trace. It is conditional on the account having a guild; the no-guild and guild-data-missing gates remain independent possible rejection reasons.
+
+### 4. R188607 server correction applied
+
+The R188607 raw561 adapter now handles the exact 8-byte body LE64(4) as the lobby mode selector:
+
+- Cache `Account.GuildMatchType = 4`.
+- Increment `GuildMatchProtocolRevision`.
+- Record `R188607_GUILDMATCH_MODE_CACHED`.
+- Drain deferred raw1378 request sequence bytes and replay the empty-body GetGuildInfo core using ACK wire 1447 and each original request sequence.
+
+To preserve the Client's raw1378-before-selector order, the shared GetGuildInfo core now defers only R188607 requests that have a valid guild account but no cached mode. The pending sequence queue is bounded to four entries. The no-guild check remains before deferral, and the existing GuildInfo validation/load plus SendAsyncRaw result gate remain unchanged.
+
+Race handling: both mode publication/queue drain and the missing-mode recheck/enqueue use the same `GuildMatchWaitingRoomLock`. If mode 4 becomes ready before a request acquires the lock, the core immediately retries instead of enqueueing behind a completed drain. `LeaveRoomReset` clears pending sequence bytes. R187237 still follows its original immediate mode-missing rejection path.
+
+The two WORD2 variants are recognized only for bounded diagnostics and remain fail-closed/withheld. No response semantic or ACK was invented for them.
+
+### 5. Files and validation
+
+Source changes:
+- `AgentServer/AgentServer.Structuring/Account.cs` — per-account pending request sequence queue and reset.
+- `AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs` — R188607-only bounded deferral and same-lock mode recheck; R187237 behavior unchanged.
+- `AgentServer/AgentServer.Packet/GuildMatchR188607Handle.cs` — QWORD4 mode cache, deferred-request drain/replay, explicit WORD2-shape withholding, and generic unknown-packet trace.
+
+Static source acceptance:
+- `tools/tests/r188607_guildmatch_getguildinfo_mode_order_acceptance.js` added and then extended for the same-lock race condition.
+- `tools/tests/r188607_guildmatch_occupation_rank_raw561_contract_acceptance.js` retained for tag-6 Occupation Rank contracts; its scope comment now distinguishes the handled QWORD4 selector from unresolved WORD2 variants.
+- GitHub readback checks passed for: Account queue declaration/reset; core mode recheck and four-item bound; exact body8/LE64(4) mode cache; atomic mode publication/drain; deferred replay using the original raw1378 sequence; WORD2 body10/body11 withheld paths; and the prior tag-6 command offsets. Brace counts matched in all three modified C# files.
+
+Relevant source commits (in branch order):
+- Account queue: `f10f0c45ac96cd90670172fc4b7c1b12aba9ba02`
+- R188607 GetGuildInfo bounded deferral: `87900f287e44c3ac2191905050fef2eab2d09455`
+- R188607 mode selector + replay: `1df962e2e39395caf6c6f7bacf2347813bb056fb`
+- Namespace correction: `0a2e3b1c9186e4c1b585802b3093b93af76ec3f9`
+- Same-lock core recheck: `d4628326e45815720fd4fa7b2a71cfdefa832fa4`
+- Same-lock selector cache/drain: `bae99bb384e827c55127fffb136b5e048e0d0b5e`
+- Generic unknown raw561 trace: `4d213664ae8b24b8155fc55abe7b823a244d9ef5`
+- GetGuildInfo mode-order test: `6fa324462ad3ba9d3bee7c628f2b354f69926bb6`, race assertion update: `07c00e46502712c2f528cbbcda02b1315b17fea7`
+- Occupation Rank test scope comment: `ee6bf577a2b82eb706700fce8db23a5d48290c39`
+
+Validation boundary: GitHub source readback and structural assertions were performed. The JavaScript acceptance scripts have not been executed; no C# build, running AgentServer deployment, live Client test, ACK client-acceptance test, or database test is claimed. Rebuild AgentServer before the next runtime test. RoomServer is not part of this specific correction.
+
+G01 Atelier remains the active implementation priority. The GuildMatch changes are a separately saved compatibility side task.
