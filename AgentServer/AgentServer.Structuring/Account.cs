@@ -225,9 +225,12 @@ namespace AgentServer.Structuring
 
 		public int CurrentRoomId { get; set; }
 
-		/// <summary>Guards an in-flight Client-originated GuildMatch RoomKind79 MAKE_ROOM request until room entry, failure, or leave resolves.</summary>
+		/// <summary>Guards in-flight GuildMatch lobby/room handshake state and deferred Client request sequences.</summary>
 		public readonly object GuildMatchWaitingRoomLock = new object();
 		public bool GuildMatchWaitingRoomCreatePending { get; set; }
+
+		/// <summary>R188607 raw1378 GetGuildInfo requests received before the Client's raw561 mode selector.</summary>
+		public readonly Queue<byte> PendingGuildMatchGetGuildInfoSequences = new Queue<byte>();
 
 		/// <summary>Agent-reserved GuildMatchRoomID returned in ACK1991 and consumed by the subsequent RoomKind79 MAKE_ROOM.</summary>
 		public int PendingGuildMatchRoomID { get; set; }
@@ -329,7 +332,7 @@ namespace AgentServer.Structuring
 
 		public int GuildNum { get; set; } = -1;
 
-		/// <summary>Last observed selector value from the R187237 GUILDMATCH_PROTOCOL packet; semantic meaning is not yet verified.</summary>
+		/// <summary>GuildMatch lobby protocol mode selected by the Client's GuildMatch protocol packet.</summary>
 		public int GuildMatchType { get; set; }
 
 		/// <summary>Monotonic per-account count of raw Guild Match Protocol packets received; diagnostic only.</summary>
@@ -460,6 +463,7 @@ namespace AgentServer.Structuring
 			{
 				GuildMatchWaitingRoomCreatePending = false;
 				PendingGuildMatchRoomID = 0;
+				PendingGuildMatchGetGuildInfoSequences.Clear();
 				GuildMatchLobbyHandshakeReady = false;
 			}
 			InGame = false;
