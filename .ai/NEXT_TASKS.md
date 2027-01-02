@@ -1,6 +1,16 @@
-# CURRENT G01 NEXT ACTION — Validate the post-fix R188607 room-entry ACK (2027-01-03)
+# CURRENT G01 NEXT ACTION — Consolidated Room + Farm entry validation after PRF1 and 16-byte ACK fixes (2027-01-03)
 
 **Controlling instruction:** Treat R188607 Client and game resources as complete/correct. Read Client for business conditions/contracts only. Do not investigate GUI rendering/resource defects or modify Client assets.
+
+## Public Farm profile-envelope gap fixed in Source (2027-01-03)
+
+- Static trace found one Agent→Room producer that did not satisfy the required shared `PRF1` parser contract: `AgentServer/AgentServer.Packet.RoomServer/RM_CreatePublicFarmRoom_Player.cs` (new Public Farm create).
+- AgentServer `FarmHandle.Handle_CreatePublicFarm` sends that message as `RM_EnterPublicFarm_PlayerInfo_REQ`; RoomServer dispatches it to `FarmHandle.Handle_CreatePublicFarm`, which calls `GameRoomHandle.EnterRoomGetUserInfo`. The shared parser unconditionally requires marker `0x31465250`, a bounded profile string, a supported profile and a match with `RoomServer.Conf.ClientProfileId`. The old Public Farm producer skipped the marker and sent FarmUniqueNum immediately after AvatarLock, so it was rejected before the Farm fields were read.
+- Fixed by writing PRF1 and `User.Connection.Profile.ProfileId` after AvatarLock and before FarmUniqueNum. This matches the private-farm producer and leaves the remaining Public Farm fields/order intact.
+- The other three producers already carry the marker: `RM_SendPlayerInfo` (normal room create/QuickJoin create), `RM_PlayerEnterRoom` (existing room/Farm entry), and `RM_CreateFarmRoom_PlayerInfo` (Private/Guild Farm create).
+- Added `tools/tests/r188607_agent_room_profile_context_acceptance.js` to guard all four producers, shared parser validation, public-farm dispatch, and the Farm ACK extension placement.
+- Source commit `d45572c5e0dad572ae33c67417a92ac37d66d877`; test source commit `9275909e8e4d9e5ce82e6c55e072954a595e056c`; report `reports/R188607/G01_R188607_PublicFarm_PRF1_ProfileEnvelope_Fix_2027-01-03.md` commit `c7f8610391c91741f6508282d205ee11dc0540e4`.
+- GitHub readback checks passed 10/10. No Node execution, C# build, restart or runtime Farm test.
 
 ## Latest runtime result — QuickJoin crosswalk is verified for Join_7
 
@@ -52,10 +62,11 @@ Join_7/8/9 deliberately reuse MapNum5314. The three similar thumbnails on the ri
 ## Next actions
 
 1. The user has stopped all Servers. No action is required from the user now; do not ask for another Client test until ready.
-2. The immediate validation target is the already-committed R188607 shared `ENTER_ROOM_ACK` extension in RoomServer. When testing resumes, build/restart RoomServer from this branch; AgentServer need not be rebuilt solely for the ACK serializer change.
-3. Enter one ordinary Atelier stage (Join_7 / RoomKind398 is already proven to request MapNum5314 and create MapNum5314). Check that generic raw888 payloadBytes is 81 (previous pre-patch sample was 65), that RoomServer processes the room messages for room `1906928209` or the new test's room ID, and that the Client accepts the room-entry ACK.
-4. If generic room entry succeeds, test Farm Kind75/76 separately; their `SendFarmInfo` serializer places the same 16-byte extension before the Farm-specific block. Capture its serialized byte count and RoomServer log.
-5. Keep normal race/GoalIn disabled until the seven Atelier `tblMapInfo` rows for maps 5314, 5315, 80301, 80302, 5316, 5317 and 5318 are independently confirmed. No map seed or DB mutation follows from the QuickJoin trace.
+2. Before the consolidated validation batch, build/restart **both AgentServer and RoomServer** from this branch. AgentServer now contains the Public Farm PRF1 envelope fix; RoomServer contains the generic/Farm 16-byte R188607 ENTER_ROOM_ACK extensions. The old advice to rebuild RoomServer only applied before the Public Farm AgentServer correction.
+3. Enter one ordinary Atelier stage (Join_7 / RoomKind398 is already proven to request MapNum5314 and create MapNum5314). Check generic raw888 payloadBytes=81 (the previous pre-patch sample was 65), RoomServer completion of the room messages, and Client acceptance.
+4. Test Private Farm Kind75 and Guild Farm Kind76: confirm the internal PRF1 envelope is accepted and `SendFarmInfo` puts the 16-byte extension before the Farm-specific block.
+5. Create a new Public Farm, then join it as a separate case. Confirm the `Missing Agent->Room profile context marker` rejection is gone and the Farm ACK sequence reaches `SendFarmInfo`.
+6. Keep normal race/GoalIn disabled until the seven Atelier `tblMapInfo` rows for maps 5314, 5315, 80301, 80302, 5316, 5317 and 5318 are independently confirmed. No map seed or DB mutation follows from the QuickJoin trace.
 
 ## Keep separate
 
