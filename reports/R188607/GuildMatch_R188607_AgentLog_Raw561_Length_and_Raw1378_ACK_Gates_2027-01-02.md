@@ -91,3 +91,81 @@ Do not patch by merely lowering the minimum length or blindly changing offsets. 
 - The previous Agent-only capture still does not prove any Agent→Room handoff or RoomServer PRF1 result.
 - Next source-only action: map callers/meaning of raw561 QWORD2 and QWORD4 writers, and verify the tag-6 parser against the Client writer lengths/offsets. For raw1378, inspect existing AgentServer logs persisted on disk only if available; otherwise collect the specific rejection log on the next ordinary test cycle.
 - No code, DB, Client or resource changes were made in this follow-up. G01 Atelier remains the active implementation queue.
+
+## Client caller cross-reference — raw561 QWORD families and Occupation Rank (2027-01-02)
+
+This pass followed the previously identified Client writer addresses into their containing functions and callers. It remains a static Client/source comparison; the server is shut down and no runtime body bytes were collected.
+
+### 1. Tag-6 is the Occupation Rank request family
+
+The tag-6 writers are used by the Client method identified by its embedded symbol string as `GUILD_MATCH_UI::CTRGuildMatchLobbyUI::_bindBtnOpenOccupationRankUI` (containing/caller VA `0x141100A50`).
+
+When the Occupation Rank UI is opened, the caller sends the range query first and the my-guild query second:
+
+| Client writer VA | Packet body after raw561 | Body bytes | Meaning established by caller |
+|---|---|---:|---|
+| `0x140709B20` | QWORD 6, DWORD command 1, DWORD startRank 1, DWORD count 10 | 20 | Fetch Occupation Rank positions 1–10 |
+| `0x140709940` | QWORD 6, DWORD command 0 | 12 | Fetch current guild's Occupation Rank |
+
+The callback/symbol and call order establish these as Occupation Rank operations, not generic GuildMatch initialization. Existing Server methods `Handle_OccupationRankRange` and `Handle_OccupationRankMyGuild` already provide the corresponding rank queries, using rankKind 10.
+
+#### Exact parser mismatch
+
+The QWORD tag occupies packet offsets 2–9 (after the two-byte opcode). Therefore the command DWORD begins at packet offset 10, not offset 8.
+
+- Current R188607 adapter reads command from offset 8. For QWORD 6 this reads the high DWORD of the tag itself (zero), not the command.
+- Current command-0 condition expects bodyBytes 10; Client sends 12.
+- Current command-1 condition expects bodyBytes 18; Client sends 20.
+- For command 1, current start/count reads at offsets 12/16 are two bytes early; Client fields are at offsets 14/18.
+- The command-2 branch's string-length read at offsets 12–13 is also two bytes early; the DWORD command occupies offsets 10–13, with the string field following it.
+
+This is not a reason to reduce the minimum length. The adapter needs to parse the full eight-byte tag first, then read the command and any subcommand fields with explicit remaining-length checks.
+
+The tag-6 command-2 writer at `0x140709DC0` writes command 2, a length-prefixed search string and trailing DWORD 10. No direct caller was found in this pass. This is an unresolved caller/feature boundary, not proof that the writer is unused. The Server currently withholds this search path because it has no proven GuildMatch search DB contract; retain that safe behavior until the request's live consumer and response contract are established.
+
+### 2. QWORD 4 — lobby initialization path
+
+The QWORD-4 raw561 writer at `0x1410FF61F` is inside the Client function whose string table identifies `CTRGuildMatchLobbyUI::showDialog requestGuildMatchGetGuildInfo` (function range `0x1410FEE10–0x1410FF7E6`).
+
+Within this function:
+1. The Client calls the raw1378 writer at `0x140707E50`, which submits only the two-byte opcode (empty request body).
+2. It then writes raw561 followed by QWORD 4 and submits that separate packet.
+
+The ordering matches the supplied diagnostic capture: raw1378 with payloadBytes 3 at 19:55:58.795, followed by raw561 with payloadBytes 11 at 19:55:58.802. The pairing makes QWORD 4 the leading explanation for the captured 11-byte raw561 frame. However, the logger did not preserve the body bytes, so the specific captured value is not directly proven.
+
+QWORD 4's server-side semantic and expected response remain unproven. Do not map it to GetLatestMatch: Client GetLatestMatch is a separate raw1521 writer that emits raw1521 plus an Int16 matchType. The Client opcode table identifies raw420 as its GetLatestMatch ACK.
+
+### 3. QWORD 2 — Party Channel UI path, semantics still open
+
+The QWORD-2-only raw561 writer at `0x1411790C3` sits inside a function range `0x1411788C0–0x141179240` containing Party Channel UI symbols/resources, including:
+- `map_lobby\\mapdata_event_groupmatch_party.trv`
+- `gui2\\2021_EmotionIsland\\gameroom\\gameroom_Group_2021_EmotionIsland.gui`
+- `GUILD_MATCH_UI::CTRGameRoomUIChannelParty::...`
+
+The containing routine builds/updates party-room UI elements such as PlayerName, LevelIcon, Kick, Close, ReadyImg, Girl and RoomHostMark, then sends raw561 + QWORD 2 on a path guarded by a value comparison (`EBX != 0x15d`). It subsequently calls `0x14117C980`.
+
+This firmly places the writer in the Party Channel room-UI path, but the request's exact semantic and expected response are not yet proven. The nearby Client string `CTRGameRoomUIChannelParty::onRecvGuildMatchSearchingPartyStartACK` is only a callback name; co-location does not establish that QWORD 2 is that callback's request. Do not route it to SearchingPartyStart on this evidence alone.
+
+There is another, distinct raw561 writer at `0x1415149DF` that writes QWORD 2 followed by a length-prefixed 8-byte payload. It is not the QWORD-2-only packet above. Its containing function and direct callers differ; keep the two packet shapes separate.
+
+### 4. Consolidated raw561 writer inventory / evidence boundary
+
+| Writer | Shape after raw561 | Callsite/context | Status |
+|---|---|---|---|
+| `0x140709940` | QWORD 6 + DWORD 0 | Occupation Rank UI open | Confirmed my-guild rank request |
+| `0x140709B20` | QWORD 6 + DWORD 1 + start 1 + count 10 | Occupation Rank UI open | Confirmed rank range 1–10 |
+| `0x140709DC0` | QWORD 6 + DWORD 2 + length-prefixed string + DWORD 10 | No direct caller located | Writer contract known; caller/response unresolved |
+| `0x1410FF61F` | QWORD 4 | GuildMatch lobby `showDialog`, after raw1378 | Context confirmed; QWORD-4 semantics unresolved |
+| `0x1411790C3` | QWORD 2 | Party Channel room UI update | Context confirmed; semantics unresolved |
+| `0x1415149DF` | QWORD 2 + length-prefixed 8-byte payload | Separate function/callers | Distinct packet variant; semantics unresolved |
+
+The 11-byte raw561 frame in the user capture is compatible with either the QWORD-2-only or QWORD-4-only form. The temporal adjacency to raw1378 and the matching `showDialog` writer make QWORD 4 more likely, but the exact raw body was not captured. This pass does not identify it conclusively.
+
+### 5. Server disposition / next safe implementation boundary
+
+- Correct the R188607 tag-6 adapter only after implementing explicit checks for the full 8-byte tag, DWORD command at offset 10, body lengths 12/20 for the two confirmed commands, and their field positions. Preserve bounded parsing and the existing rankKind 10 core calls.
+- Keep command 2 fail-closed/withheld until its caller and DB-backed search response are proven; do not fabricate a rank-search ACK.
+- Keep QWORD 2 and QWORD 4 unhandled for now. Their callsites are now localized, but no matching Server request/ACK contract has been proven.
+- Do not treat raw1378 + raw561 as evidence of a GetLatestMatch request; raw1521 is separate.
+- No Server code, DB, Client binary, resource, opcode map, or configuration was changed in this pass. No build, automated test execution, deployment or live Client acceptance is claimed.
+- G01 Atelier remains the active implementation queue; this GuildMatch protocol work remains a separate side investigation.
