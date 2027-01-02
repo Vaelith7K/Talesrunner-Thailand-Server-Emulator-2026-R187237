@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 {
 	public sealed class GameRoom_SendRoomInfo : NetPacket
 	{
-		public GameRoom_SendRoomInfo(NormalRoom room, byte last, byte roompos = 0)
+		public GameRoom_SendRoomInfo(NormalRoom room, string profileId, byte last, byte roompos = 0)
 		{
 			int roomKindID = room.RoomKindID;
 			string name = PackedAsciiName(room.Name);
@@ -44,6 +44,17 @@ namespace RoomServer.Packet.Send
 			ns.Write((byte)0);
 			ns.Write(Utility.CurrentTimeMilliseconds());
 			ns.Write(room.PosWeight);
+			// R188607 ENTER_ROOM_ACK unconditionally consumes a 16-byte shared
+			// room extension after PosWeight. Four zero DWORDs mean no optional
+			// extension (the Client only activates it for WORD=2 and DWORD@+4 != 0).
+			// R187237 keeps its original one-byte tail and must not receive this block.
+			if (profileId == "R188607")
+			{
+				ns.Write(0);
+				ns.Write(0);
+				ns.Write(0);
+				ns.Write(0);
+			}
 			ns.Write((byte)0);
 			// Kind 0 (and 1, 2, 20-22, 24, 25) then reads an int count. This create was kind 0
 			// and overpopped 79 80 4. Count 0 skips the id loop.
