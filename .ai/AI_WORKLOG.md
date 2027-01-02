@@ -15424,3 +15424,13 @@ Correct method: extract the exact Type47/2025 Atelier business predicates (IDs, 
 - Detailed report reports/R188607/G01_R188607_EnterRoomACK_SharedExtension_16Byte_Contract_2027-01-02.md (commit f450d0fa2eae7650489b9c9a1cd5008a6d66fb7e).
 - Expected next runtime discriminator: for the already observed RoomKind398 generic ACK, raw888 payloadBytes should increase from 65 to 81; Farm SendFarmInfo bytes should increase by 16. Confirm Client stays connected and enters Park/Farm. No Release build, RoomServer restart, live Client test, or R187237 regression test has been performed.
 - If R188607 still disconnects after this alignment, next inspect NEW_ROOM_USER_ACK at raw461 field-by-field; do not revisit the unrelated GuildMatch log prefix as a cause.
+
+
+## 2027-01-02 — R188607 GuildMatch AgentServer trace triage (separate from G01)
+
+- Reviewed user capture `diagnostics-20270102(5).log`: AgentServer only, profile R188607; connection closed with login=true, inGame=false, room=0. No RoomServer, raw824, PRF1, or room ACK evidence, so it cannot validate the previous room-entry serializer changes.
+- Corrected interpretation: raw561 and raw1378 have map=False because they are explicit raw-dispatch routes in ClientConnection, not because they were dropped. raw561 dispatches to GuildMatchR188607Handle.HandleProtocol; raw1378 dispatches to Handle_GetGuildInfoRequest.
+- raw561 is recorded as payloadBytes=11, corresponding to an 8-byte body after removing 2-byte opcode and sequence. Current TryHandle rejects bodyBytes<10 before parsing, so a handler length/Client contract mismatch is likely. Need AgentServer application log confirmation and Client writer disassembly before changing validation.
+- raw1378 is an empty-body request, but no TX raw1447 ACK appears in the recent packet window. Current core ACK gate requires guild membership, GuildMatchType 4/9, and matching non-empty GuildInfo. Exact runtime rejection condition remains unknown without AgentServer Serilog output.
+- Farm raw1886 traffic maps and elicits raw1105 TX, but this alone does not prove a Farm room join. No successful GuildMatch room entry or room server handoff is shown.
+- Detailed report: `reports/R188607/GuildMatch_R188607_AgentLog_Raw561_Length_and_Raw1378_ACK_Gates_2027-01-02.md` (commit fdb782ca047d6d94ad8fe695fdf3276d340c78a9). No DB, Client, resources, opcode maps, or handler code changed. G01 Atelier remains active.
