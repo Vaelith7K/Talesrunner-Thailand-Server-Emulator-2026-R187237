@@ -3249,3 +3249,10 @@ Next: user must build/restart RoomServer from this branch, then test normal/Park
 - Detailed report: `reports/R188607/G01_R188607_PublicFarm_PRF1_ProfileEnvelope_Fix_2027-01-03.md`, commit `c7f8610391c91741f6508282d205ee11dc0540e4`.
 - Updated `.ai/NEXT_TASKS.md` to a consolidated matrix: normal Atelier room (raw888 81 bytes), Private Farm75, Guild Farm76, new Public Farm create, then existing Public Farm join. Since AgentServer was changed for PRF1 and RoomServer owns the 16-byte ACK, the eventual test batch now requires both AgentServer and RoomServer to be built/restarted. The user has shut down Servers; do not ask for immediate testing/restart.
 - No DB mutation, Client/resource edit, GUI investigation, or unrelated feature change. Keep race/GoalIn disabled pending all seven Atelier MapInfo rows.
+
+## 2027-01-03 — Public Farm PRF1 test class-name correction and final readback
+
+- The source filename is RM_CreatePublicFarmRoom_Player.cs; its actual declared type/constructor is RM_CreatePublicFarmRoom_PlayerInfo. The AgentServer callsite is new RM_CreatePublicFarmRoom_PlayerInfo(currentAccount, roomsetting, FarmUniqueNum, last). Corrected the new acceptance test assertion and report wording; no production code changed for this naming correction.
+- Acceptance test correction commit: 4836e39324e3729b188ece64e86455c2b9ddea0a. Final report commit: 6fde2ae77c3cc792eefafddf862576919b1125ff. NEXT_TASKS updated with exact class/commit and final readback result.
+- Repeated in-memory GitHub readback checks against all four producers, actual AgentServer public-farm callsite/opcode, RoomServer shared parser, public-farm dispatch, Farm handler, Farm ACK serializer, test file and report: 14/14 pass. This is not execution of the committed Node script.
+- Node test, C# Release build, AgentServer/RoomServer restart, and live Room/Farm tests remain outstanding. User's Servers remain shut down; do not request restart yet.
