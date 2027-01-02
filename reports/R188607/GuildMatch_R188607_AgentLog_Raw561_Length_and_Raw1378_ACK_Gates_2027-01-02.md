@@ -169,3 +169,22 @@ The 11-byte raw561 frame in the user capture is compatible with either the QWORD
 - Do not treat raw1378 + raw561 as evidence of a GetLatestMatch request; raw1521 is separate.
 - No Server code, DB, Client binary, resource, opcode map, or configuration was changed in this pass. No build, automated test execution, deployment or live Client acceptance is claimed.
 - G01 Atelier remains the active implementation queue; this GuildMatch protocol work remains a separate side investigation.
+
+## R188607 tag-6 parser correction applied (2027-01-02)
+
+Based on the Client caller proof above, the R188607-only `GuildMatchR188607Handle.TryHandle` adapter was corrected for the two confirmed Occupation Rank commands:
+
+- Validates the full QWORD tag at packet offset 2 with `ReadUInt64LE(packet, 2) == 6`; it no longer treats the two-byte opcode plus partial tag bytes as separate header fields.
+- Reads the command DWORD at packet offset 10.
+- Command 0 now requires bodyBytes 12 and dispatches to the existing my-guild Occupation Rank core.
+- Command 1 now requires bodyBytes 20 and reads startRank/count at packet offsets 14/18 before dispatching to the existing range core.
+- Command 2 now reads its UInt16 string length at offsets 14/15, requires bodyBytes `18 + searchNameBytes`, and reads the trailing count at `16 + searchNameBytes`. It remains withheld because no GuildMatch search DB/response contract is established.
+- Non-tag-6 raw561 variants (including the QWORD2/QWORD4 forms) remain unrecognized and fail-closed. No response semantics were invented for them.
+
+Source commit: `57d33ac2d01f81f97d5dc74f659bf9d6099740e0`.
+
+Added `tools/tests/r188607_guildmatch_occupation_rank_raw561_contract_acceptance.js` for static source-contract assertions over the tag, offsets, exact lengths, search-string bounds, and withheld search behavior. Test-file commit: `0d1a5859a830d90881ae7b105c98c78acae384ba`.
+
+GitHub readback confirmed the updated source contains the full QWORD check, command offset 10, 12/20-byte body gates, and bounded command-2 parsing; the test file contains the corresponding assertions. This is source readback only: the JavaScript test was not executed, no C# build was run, and no live Client acceptance was performed. The running binaries have not been rebuilt or deployed.
+
+No DB, Client executable, resource, opcode table, profile registration or G01 Atelier code was changed. G01 Atelier remains the active implementation queue; QWORD2/QWORD4 GuildMatch semantics remain open.
