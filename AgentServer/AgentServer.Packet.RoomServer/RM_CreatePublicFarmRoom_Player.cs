@@ -126,6 +126,10 @@ namespace AgentServer.Packet.RoomServer
 			}
 			ns.Write(User.TopRank);
 			User.avatarLock.encode(ns);
+			// Internal Agent->Room profile context; Handle_CreatePublicFarm shares the
+			// same validated envelope parser as private-farm and normal-room entry.
+			ns.Write(0x31465250); // 'PRF1' profile-context marker
+			ns.WriteAnsiFixed_intSize(User.Connection.Profile.ProfileId);
 			ns.Write(FarmUniqueNum);
 			ns.Write(roomsetting.RoomKindID);
 			ns.WriteAnsiFixed_intSize(roomsetting.Name);
