@@ -63,7 +63,7 @@ Added `tools/tests/r188607_agent_room_profile_context_acceptance.js`:
 
 Test source commit (initial): `9275909e8e4d9e5ce82e6c55e072954a595e056c`; class-name correction: `4836e39324e3729b188ece64e86455c2b9ddea0a`.
 
-GitHub readback assertions across the modified producer, the other three producers, parser, RoomServer dispatch, Farm handler, Farm ACK serializer and test file passed **10/10**. This was an in-memory source/readback assertion only. The Node acceptance script has not been executed.
+Final GitHub readback assertions across the modified producer, the other three producers, AgentServer public-farm sender, parser, RoomServer dispatch, Farm handler, Farm ACK serializer, test source and report passed **14/14**. The acceptance test was corrected to use the actual class name `RM_CreatePublicFarmRoom_PlayerInfo` (the source file is `RM_CreatePublicFarmRoom_Player.cs`). This was an in-memory source/readback assertion only. The Node acceptance script has not been executed.
 
 ## Verification boundary
 
