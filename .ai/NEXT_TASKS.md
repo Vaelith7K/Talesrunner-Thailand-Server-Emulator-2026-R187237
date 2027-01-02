@@ -102,12 +102,14 @@ The latest source correction targets the common room-entry failure reported by t
 - Source commits: 3432682d516bda1ab4f3d015782bc05f530008b6, 6348cf4eba3ccbe14b08d61f79ff89e20424cb25, 80519100308b402f9c127bfb477de642e68b33e3, 16a2c425c1532d8152f343690b6d5c3a029df8e9, ff07ac137e76551b04773b76ba56e6ce2c0faeb4.
 - Acceptance source added: tools/tests/r188607_room_enter_ack_extension_acceptance.js (commit 4c53dd69d1f0cdde31a108aee4f56ccf059f6917); not executed. Detailed report: reports/R188607/G01_R188607_EnterRoomACK_SharedExtension_16Byte_Contract_2027-01-02.md (commit f450d0fa2eae7650489b9c9a1cd5008a6d66fb7e).
 
-## Next test
+## Next consolidated test batch (do not run yet)
 
-1. Build/restart RoomServer from this branch (the packet serializers are in RoomServer); AgentServer changes are not required for this packet-layout correction.
-2. Create one normal room / enter Park under R188607. Confirm raw888 ENTER_ROOM_ACK payloadBytes increases by exactly 16; for the previous RoomKind398 sample expect 65→81. Confirm Client stays connected and reaches the room.
-3. Enter Farm Kind75/76. Confirm SendFarmInfo bytes increases by 16 and the Farm parser fields follow the shared extension.
-4. Keep R187237 path byte-identical; perform compatibility test separately if available.
-5. If still failing, next trace raw461 NEW_ROOM_USER_ACK field lengths/order against GameRoom_SendPlayerInfo; do not blame the unrelated R187237 GuildMatch prefix.
+1. User has shut down Servers. No immediate restart, build, SQL or Client test is requested; finish the source review first.
+2. When the consolidated test is ready, build/restart **both AgentServer and RoomServer** from this branch. AgentServer is needed for the new Public Farm PRF1 envelope; RoomServer is needed for the shared R188607 room/Farm ACK extensions.
+3. Normal Atelier Join_7 / RoomKind398: confirm requested/created MapNum5314 remains unchanged, generic raw888 payloadBytes is 81 (pre-patch sample was65), and correlate RoomServer completion with Client entry.
+4. Private Farm Kind75 and Guild Farm Kind76: confirm PRF1 envelope accepted, then `SendFarmInfo` sends the four-DWORD extension before Farm-specific data.
+5. New Public Farm create: confirm `RM_EnterPublicFarm_PlayerInfo_REQ` reaches `FarmHandle.Handle_CreatePublicFarm`, there is no `Missing Agent->Room profile context marker` rejection, and the same 16-byte extension precedes the Farm block.
+6. Join an already-created Public Farm separately to exercise `RM_PlayerEnterRoom` rather than the new-public-farm producer.
+7. Keep normal race/GoalIn disabled until all seven Atelier `tblMapInfo` rows are independently confirmed. Preserve R187237's legacy one-byte room tail and test compatibility separately.
 
 No Release build, acceptance script execution, RoomServer restart, live Client test, or R187237 regression test has been performed yet.
