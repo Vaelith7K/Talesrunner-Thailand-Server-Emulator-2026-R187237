@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using AgentServer.Network;
 using AgentServer.Network.Connections;
+using AgentServer.Structuring;
 using Serilog;
 
 namespace AgentServer.Packet
