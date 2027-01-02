@@ -3154,3 +3154,23 @@ Active next action: trace the Client's Type47 PartyInfo / TodayGame and Atelier 
 ## 2027-01-02 — Room forwarding prefix clarified
 
 The `R187237 GuildMatch` strings were hard-coded labels on generic AgentServer RoomServer forwarding paths, triggered for any account with `GuildNum > 0`. They were not profile-specific and did not prove an R187237 GuildMatch handler was selected. The three messages now include the real `Profile.ProfileId` and guild number under neutral names. Source commit `7529ab6659010d247ad14fa03c661753de89eebd`; report `reports/R188607/G01_RoomServer_Forwarding_Log_Profile_Label_Clarification_2027-01-02.md`. Remaining proof boundary: RoomServer-side handling and Client response for the 15:46:32 Atelier trace are unverified; request RoomServer logs around 15:46:30–15:46:34, room `1906928209`, opcodes 1435/830/1480.
+
+
+## 2027-01-02 — R188607 room entry parser requires shared 16-byte extension
+
+The user's broader symptom is now the active issue: R188607 Client crashes/disconnects while creating rooms or entering Farm/Park, although R187237 Client entered Farm/Park on the server.
+
+Client contract (SHA-verified trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4): raw888 ENTER_ROOM_ACK parser 0x1407942E0 reads 16 bytes after PosWeight at 0x140794578–0x14079458E, passes them to 0x14190B870 at 0x1407945D5, then for RoomKind75/76 invokes the Farm-specific parser 0x1406BAD20. Helper 0x14190B870 copies the block to 0x142A8BC90; optional path 0x14190B6F9 is active only when first WORD=2 and DWORD@+4 is nonzero. Four zero DWORDs are therefore a neutral disabled extension that still satisfies the unconditional parser read.
+
+Server mismatch confirmed in two serializers:
+- GameRoom_SendRoomInfo wrote only one byte after PosWeight; runtime for Atelier RoomKind398 showed raw888/logical91 ENTER_ROOM_ACK payloadBytes=65, 16 bytes short at this shared structure position.
+- SendFarmInfo began its Farm-specific fields immediately after PosWeight. The R188607 Client consumes the shared 16-byte extension before invoking the Farm parser, so the Farm-specific parser was also shifted 16 bytes early.
+
+Correction committed on the active branch, guarded by the recipient session ProtocolProfileId:
+- Generic room ACK now writes four zero DWORDs after PosWeight only for R188607; create/join paths pass User/Client.ProtocolProfileId.
+- Farm ACK now writes four zero DWORDs after PosWeight and before the Farm block only for R188607; R187237 keeps old byte layout.
+- Source commits: 3432682d516bda1ab4f3d015782bc05f530008b6, 6348cf4eba3ccbe14b08d61f79ff89e20424cb25, 80519100308b402f9c127bfb477de642e68b33e3, 16a2c425c1532d8152f343690b6d5c3a029df8e9, ff07ac137e76551b04773b76ba56e6ce2c0faeb4.
+- Acceptance test tools/tests/r188607_room_enter_ack_extension_acceptance.js added (commit 4c53dd69d1f0cdde31a108aee4f56ccf059f6917); test not executed.
+- Detailed report reports/R188607/G01_R188607_EnterRoomACK_SharedExtension_16Byte_Contract_2027-01-02.md (commit f450d0fa2eae7650489b9c9a1cd5008a6d66fb7e).
+
+Next: user must build/restart RoomServer from this branch, then test normal/Park room and Farm once. For the prior RoomKind398 case, expect raw888 ENTER_ROOM_ACK TX payloadBytes 65→81. Farm SendFarmInfo bytes should increase by 16. No Release build, Server restart, live Client verification, or R187237 regression test has been performed. If failure remains after this alignment, inspect NEW_ROOM_USER_ACK raw461 vs GameRoom_SendPlayerInfo serializer next.
