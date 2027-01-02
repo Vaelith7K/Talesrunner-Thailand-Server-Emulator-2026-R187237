@@ -2682,3 +2682,10 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 ## User scope correction — Atelier conditions only (2027-01-02)
 
 The user explicitly clarified that the R188607 Client and game files/resources are complete and correct. Read the Client executable only to extract business eligibility conditions, parsers and filters that determine which Atelier activity/cards are active or populated; compare those required fields/values to Server ACKs and DB/configuration. Do not diagnose the Client GUI/render/viewport/resource pipeline or suggest repacking/patching Client assets unless the user explicitly changes this instruction. The prior GUI render-bit/viewport hypothesis is an out-of-scope, unverified historical note, not an active root-cause claim. See `reports/R188607/G01_Atelier_Eligibility_Condition_Only_Direction_2027-01-02.md` and replace NEXT_TASKS with the condition-only investigation.
+## G01 R188607 Schedule status contract — 2027-01-02 update
+
+- Client raw381 first DWORD is the Schedule row selector stored at Manager+0x9700; SelectMode compares it to raw2117 parsed Schedule row+0x60 before invoking per-room status update. Keep those IDs identical.
+- Client per-room updater splits Schedule row string #2 by comma and checks the plain numeric RoomKindID token. R188607 raw2117 row layout on Server must therefore be `rowId, Start, numeric RoomKind CSV, End`; other profiles keep the established legacy order.
+- `MapImg1`…`MapImg10` are local Join-index control names, not `MapImg{RoomKindID}` values. Do not synthesize MapImg392 etc. The proven membership gate uses plain numeric RoomKind tokens.
+- Server source now uses `SEASON_CHANNEL_SCHEDULE_ACK.GetR188607PrimaryRowId()` for raw381, resolving the first override row ID or the same default ID1. R188607 Schedule writer retains numeric RoomKind tokens in string #2 and End in string #3.
+- Focused source readback: 14/14 assertions passed. No C# build, JS test execution, deployed restart or live Client proof is claimed. See `reports/R188607/G01_Atelier_SeasonSchedule_Client_JoinState_Contract_2027-01-02.md` and active `.ai/NEXT_TASKS.md`.
