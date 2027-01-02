@@ -54,6 +54,18 @@ namespace RoomServer.Packet.Send
 			ns.Write(Utility.CurrentTimeMilliseconds());
 			ns.Write(room.PosWeight);
 
+			// R188607 ENTER_ROOM_ACK consumes this common 16-byte extension
+			// before entering the RoomKind 75/76 Farm-specific parser.
+			// All-zero disables the optional extension; R187237 retains its
+			// original direct transition from PosWeight to the Farm block.
+			if (User.ProtocolProfileId == "R188607")
+			{
+				ns.Write(0);
+				ns.Write(0);
+				ns.Write(0);
+				ns.Write(0);
+			}
+
 			// Farm block, 0x140684130. No flag byte between PosWeight and this:
 			// one extra byte here put the farm name length at offset 93 while the
 			// client read it at 92, popped 5376 bytes out of 171 and crashed
