@@ -153,20 +153,23 @@ namespace AgentServer.Packet
 					return;
 				}
 
-				int previousMode = account.GuildMatchType;
-				account.GuildMatchType = 4;
-				int protocolRevision = ++account.GuildMatchProtocolRevision;
-				Log.Information("R188607 GuildMatch mode cached user={0} guild={1} previousMode={2} mode=4 protocolRevision={3}", account.UserNum, account.GuildNum, previousMode, protocolRevision);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "R188607_GUILDMATCH_MODE_CACHED", 561, bodyBytes, "protocolValue=4;previousMode=" + previousMode + ";protocolRevision=" + protocolRevision);
-
+				int previousMode;
+				int protocolRevision;
 				List<byte> pendingSequences = new List<byte>();
 				lock (account.GuildMatchWaitingRoomLock)
 				{
+					// Mode publication and pending-queue drain are atomic with the core's
+					// mode recheck/enqueue, so no request can be stranded behind the drain.
+					previousMode = account.GuildMatchType;
+					account.GuildMatchType = 4;
+					protocolRevision = ++account.GuildMatchProtocolRevision;
 					while (account.PendingGuildMatchGetGuildInfoSequences.Count > 0)
 					{
 						pendingSequences.Add(account.PendingGuildMatchGetGuildInfoSequences.Dequeue());
 					}
 				}
+				Log.Information("R188607 GuildMatch mode cached user={0} guild={1} previousMode={2} mode=4 protocolRevision={3}", account.UserNum, account.GuildNum, previousMode, protocolRevision);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "R188607_GUILDMATCH_MODE_CACHED", 561, bodyBytes, "protocolValue=4;previousMode=" + previousMode + ";protocolRevision=" + protocolRevision);
 				foreach (byte pendingLast in pendingSequences)
 				{
 					Log.Information("R188607 GuildMatch replay deferred GetGuildInfo user={0} guild={1} requestSequence={2} mode=4", account.UserNum, account.GuildNum, pendingLast);
