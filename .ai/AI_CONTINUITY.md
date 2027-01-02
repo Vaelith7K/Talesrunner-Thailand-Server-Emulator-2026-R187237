@@ -3103,3 +3103,14 @@ Active next action: trace the Client's Type47 PartyInfo / TodayGame and Atelier 
 - Added report `reports/R188607/G01_Atelier_RoomInfo_Entry_Eligibility_Conditions_2027-01-02.md` (commit `3c7eb27d77d7865df0c68dd38c7a25ba5ae8881e`). Updated `.ai/NEXT_TASKS.md` (commit `fb89291842b9de83b37c08e962757d20add8d984`) to resume the Server-backed Type47 stage-state predicates and park raw1015 ranking/search.
 - No production Server behavior or DB data changed in this pass; no C# build, service restart or live Client test claimed.
 - Next: continue from the raw2117 Schedule receiver and recover the exact Client-side business comparisons that set Atelier stage state, keeping TodayGame raw1453 on its distinct +0x48 callback path and RoomList raw1015 out of the Atelier task.
+## 2027-01-02 — raw1463/raw350 reclassified as Royal Rumble, not Atelier
+
+- Traced raw1463/logical1811 sender `0x1407296B0` to its only direct caller `0x140D0890F` in `CTRCompetitionChannelRoomModeUI`.
+- RTTI confirms class `CTRCompetitionChannelRoomModeUI`. Its openUI routine uses Royal Rumble resources: `gui/lobby/RoyalRumble/Lobby_RoyalRumble_Main.gui`, MapListDlg, MapButtonDlg and RoyalRumbleGuideDlg. It resolves controls `RumbleTime`, `CompetitionChannelMapListDlg`, `QuickJoinButton`, `MapTitle`, `NextRoomList`, and `PrevRoomList`.
+- Client request grammar is Int32 count followed by count Int32 IDs from the event/competition ID tree at `CNetClientManager+0x97E8`; it is not a Type47 RoomKind list.
+- raw350 ACK parser `0x14079DEC0` reads status Int32; status0 success reads exactly two Int64 time fields into manager +0x96D0/+0x96D8 and calls event receiver vslot +0x2008; nonzero uses failure vslot +0x2018 without consuming time values.
+- Current AgentServer `Handle_GetOfficialCompetitionOpenTime` reads only one DWORD and ignores the ID array. `GetOfficialCompetitionOpenTime_ACK` sends status1 and three zero DWORDs, so Client takes failure callback. Both are confirmed mismatches for the Royal Rumble Official Competition path.
+- No direct dependency to TypeID47 Atelier is established. Do not use raw350/1463 to explain blank Atelier stage cards or alter its timestamps/DB. Park this as separate compatibility work.
+- Added `reports/R188607/R188607_RoyalRumble_ChannelInfo_Request_ACK_Contract_2027-01-02.md` (commit `80dbb60b4baaa9c89b4df4f227c3d36b766fc2eb`) and appended parked-issue note to `.ai/NEXT_TASKS.md` (commit `c3b0d14a0b47bdc763bb5ce088784049eceeab03`).
+- No Server source, DB row, Client binary/resource or opcode mapping changed. No build/deployment/live Client test performed.
+- G01 remains: recover the Client-derived TypeID47 stage availability predicates and the specific Server/DB fields they consume. Keep raw2117 Schedule, raw1453 TodayGame, raw1409 PartyInfo, raw694 PlayerCount and raw207 QuickJoin separate unless direct caller/consumer evidence links them. No DB mutation is justified from this Royal Rumble trace.
