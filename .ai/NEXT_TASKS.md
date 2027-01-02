@@ -40,6 +40,15 @@
   - \`reports/R188607/G01_R188607_ROOM_LIST_Client_Request_Wire_Contract_2027-01-02.md\` (ranking/search path, unrelated to Atelier)
 - Do not ask for duplicate tests/logs until a specific missing field is identified.
 
+## PartyUserInfo update — confirmed TypeID47 point input, nested state is separate
+
+- raw327/logical358 first collection is keyed by EventType and carries point/accPoint. TypeID47 method `0x14016E940` reads selected EventType from `this+0x1E8`, looks it up in `CNetClientManager+0x96F0`, and uses the first DWORD as its displayed point value. With `useCompetitionEvent=34`, a row keyed EventType34 is the point input for Atelier.
+- Header PartyType/SubPartyType is read before rows; PartyType148 passes the strict TypeID47 gate when the Client receives the ACK.
+- The separate callback `CTRNetEventHandler` slot `+0x2158` resolves to wrapper `0x141625C40`; it conditionally invokes an optional CTRLobbyUI listener and independently merges the second map/footer values into Client global state. It also posts MissionMsgDispatcher type-1 pairs `(48,1),(27,1),(28,1),(93,1)`. Those IDs belong to Client mission/condition state, not RoomKinds.
+- Current populated Server serializer is structurally incompatible after the first three row fields: it writes rewardLevel as nestedCount and does not emit the nested BYTE-pair list / trailing BYTE / second map grammar. The empty branch's three DWORD zeros match the two footer DWORDs plus zero second-list count only. The affected user's actual procedure rowCount/value is not known from a currently available live payload.
+- This is a confirmed point/reward/mission-state contract issue, but no direct evidence makes it the visibility/eligibility gate for Join_1…Join_10. Do not patch the serializer with guessed zero counts/pairs and do not insert IDs48/27/28/93 as RoomKinds.
+- Detailed update: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md` §27 (commit `f258ce5b3cf895557154dc708f4310a769b7cd10`).
+
 ## Explicitly out of scope
 
 - GUI Manager render flags, viewport sync, Z-order, Dialog visibility, resource mounting/integrity.
