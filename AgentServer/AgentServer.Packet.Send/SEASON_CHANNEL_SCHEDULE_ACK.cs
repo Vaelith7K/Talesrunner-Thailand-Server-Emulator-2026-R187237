@@ -62,9 +62,10 @@ namespace AgentServer.Packet.Send
 				ns.WriteAnsiFixed_intSize(entry.Start);
 				if (useR188607WireLayout)
 				{
-					// R188607 SelectMode splits string #2 by comma and searches for
-					// MapImg{RoomKindID} keys. EndDate belongs in string #3.
-					ns.WriteAnsiFixed_intSize(BuildR188607MapImageKeys(entry.Kinds));
+					// R188607 SelectMode splits string #2 by comma and checks the
+					// plain RoomKindID token. Preserve the configured numeric IDs.
+					// MapImg{JoinIndex} is a separate per-control key, not RoomKindID.
+					ns.WriteAnsiFixed_intSize(entry.Kinds);
 					ns.WriteAnsiFixed_intSize(entry.End);
 				}
 				else
@@ -103,46 +104,6 @@ namespace AgentServer.Packet.Send
 		}
 
 		private const string AtelierRoomKinds = "392,393,394,395,396,397,398,399,400,402";
-
-		private static string BuildR188607MapImageKeys(string roomKinds)
-		{
-			List<string> values = new List<string>();
-			HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-			if (string.IsNullOrWhiteSpace(roomKinds))
-			{
-				return string.Empty;
-			}
-
-			foreach (string token in roomKinds.Split(','))
-			{
-				string value = token.Trim();
-				if (value.Length == 0)
-				{
-					continue;
-				}
-
-				string mapImageKey;
-				if (value.StartsWith("MapImg", StringComparison.Ordinal))
-				{
-					mapImageKey = value;
-				}
-				else if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int roomKindId))
-				{
-					mapImageKey = "MapImg" + roomKindId.ToString(CultureInfo.InvariantCulture);
-				}
-				else
-				{
-					// Preserve nonnumeric operator tokens; do not silently discard data.
-					mapImageKey = value;
-				}
-
-				if (seen.Add(mapImageKey))
-				{
-					values.Add(mapImageKey);
-				}
-			}
-			return string.Join(",", values);
-		}
 
 		private static string AppendRoomKinds(string current, string additional)
 		{
