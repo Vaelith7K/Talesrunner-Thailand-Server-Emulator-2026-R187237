@@ -66,8 +66,9 @@ namespace RoomServer.Packet.Send
 				ns.Write(0);
 			}
 
-			// Farm block, 0x140684130. No flag byte between PosWeight and this:
-			// one extra byte here put the farm name length at offset 93 while the
+			// Farm block, 0x140684130. After the shared R188607 extension, no extra
+			// flag byte belongs before this block: one byte here put the Farm name
+			// length at offset 93 while the
 			// client read it at 92, popped 5376 bytes out of 171 and crashed
 			// (Overpop packet (popRawData) 94 171 5376 909).
 			ns.Write(Utility.PackFarmUnique(FarmUniqueNum));
