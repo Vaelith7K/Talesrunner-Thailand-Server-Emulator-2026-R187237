@@ -3174,3 +3174,14 @@ Correction committed on the active branch, guarded by the recipient session Prot
 - Detailed report reports/R188607/G01_R188607_EnterRoomACK_SharedExtension_16Byte_Contract_2027-01-02.md (commit f450d0fa2eae7650489b9c9a1cd5008a6d66fb7e).
 
 Next: user must build/restart RoomServer from this branch, then test normal/Park room and Farm once. For the prior RoomKind398 case, expect raw888 ENTER_ROOM_ACK TX payloadBytes 65→81. Farm SendFarmInfo bytes should increase by 16. No Release build, Server restart, live Client verification, or R187237 regression test has been performed. If failure remains after this alignment, inspect NEW_ROOM_USER_ACK raw461 vs GameRoom_SendPlayerInfo serializer next.
+
+
+## 2027-01-02 — GuildMatch Agent-only trace from diagnostics-20270102(5).log (side issue; G01 remains active)
+
+- AgentServer R188607 connection `2c3f9c0a-000001` / session `632422862` ends at 19:56:11.095 with login=true, inGame=false, room=0. This capture has no RoomServer events, raw824 room envelope, PRF1 result, or ENTER_ROOM_ACK; it cannot validate previous RoomServer rebuild/marker/16-byte ACK changes.
+- Important: raw561 and raw1378 showing `map=False` is not a failed-map dispatch. ClientConnection has explicit R188607 raw routes for both. raw561→GuildMatchR188607Handle.HandleProtocol; raw1378→Handle_GetGuildInfoRequest.
+- raw561 capture has payloadBytes=11; frame rule gives 8-byte body. Current GuildMatchR188607Handle.TryHandle rejects any body<10 before checking its 6/0 header and subcommand. Likely body-length contract mismatch, but no runtime warning in this diagnostic file. Verify AgentServer Serilog and Client raw561 writer before patching.
+- raw1378 capture is 3 bytes / empty body. No raw1447 TX appears. Shared core sends ACK only if account has guild, GuildMatchType is 4 or9, and GuildInfo is matching/nonempty. Need application log to identify exact gate.
+- Farm raw1886 requests are translated and raw1105 responses are submitted; this is not proof of a room join. There is no raw824 in recent packets.
+- Report: `reports/R188607/GuildMatch_R188607_AgentLog_Raw561_Length_and_Raw1378_ACK_Gates_2027-01-02.md` (commit fdb782ca047d6d94ad8fe695fdf3276d340c78a9); WORKLOG commit 5af14db73b27b9ef57b9d8b17480ea3a30cc1a30.
+- Next evidence: AgentServer application log for 19:55:58.7–19:56:00 and RoomServer log for 19:55:45–19:56:15. Keep this separate from G01 Atelier; do not change DB or packet parser without Client writer evidence.
