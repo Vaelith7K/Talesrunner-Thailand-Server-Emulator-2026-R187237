@@ -10,6 +10,7 @@ function ok(value, message) {
 }
 
 const packet = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_NextGameInfo.cs');
+const schedule = read('AgentServer/AgentServer.Packet.Send/SEASON_CHANNEL_SCHEDULE_ACK.cs');
 const login = read('AgentServer/AgentServer.Holders/LoginTrafficManager.cs');
 const actor = read('AgentServer/AgentServer.Holders/LoginTrafficActor.cs');
 const utility = read('AgentServer/LocalCommons.Utilities/Utility.cs');
@@ -91,6 +92,36 @@ ok(ansiWriter.includes('TRAnsi.Encoding.GetBytes(value).Length') && ansiWriter.i
    'length-prefixed strings write a UInt16 byte length before TRAnsi bytes');
 ok(netPacket.includes('PacketWriter.CreateInstance(2048, LittleEndian: true);'),
    'NetPacket writes little-endian payload fields');
+
+const primaryIdHelperStart = schedule.indexOf('public static int GetR188607PrimaryRowId()');
+const primaryIdHelperEnd = schedule.indexOf('private const string AtelierRoomKinds', primaryIdHelperStart);
+const primaryIdHelper = schedule.slice(primaryIdHelperStart, primaryIdHelperEnd);
+ok(primaryIdHelperStart >= 0 && primaryIdHelper.includes('LoadOverride()') &&
+   primaryIdHelper.includes('entries[0].Id : 1'),
+   'raw381 primary row ID comes from the first serialized override row or the same default ID 1');
+const rowLoopStart = schedule.indexOf('foreach (ScheduleEntry entry in entries)');
+const rowLoopEnd = schedule.indexOf('Log.Information(', rowLoopStart);
+const rowLoop = schedule.slice(rowLoopStart, rowLoopEnd);
+ok(rowLoop.includes('ns.Write(entry.Id);') &&
+   rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.Start);') &&
+   rowLoop.includes('BuildR188607MapImageKeys(entry.Kinds)') &&
+   rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.End);'),
+   'R188607 raw2117 row wire order is row ID, Start, MapImg-key CSV, End');
+ok(rowLoop.includes('if (useR188607WireLayout)') &&
+   rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.End);') &&
+   rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.Kinds);'),
+   'legacy raw2117 profiles retain their original Start/End/Kinds string order');
+const mapKeyStart = schedule.indexOf('private static string BuildR188607MapImageKeys');
+const mapKeyEnd = schedule.indexOf('private static string AppendRoomKinds', mapKeyStart);
+const mapKeyBuilder = schedule.slice(mapKeyStart, mapKeyEnd);
+ok(mapKeyBuilder.includes('roomKinds.Split(\',\')') &&
+   mapKeyBuilder.includes('"MapImg" + roomKindId.ToString(CultureInfo.InvariantCulture)') &&
+   mapKeyBuilder.includes('value.StartsWith("MapImg", StringComparison.Ordinal)') &&
+   mapKeyBuilder.includes('seen.Add(mapImageKey)'),
+   'R188607 RoomKind IDs are normalized into unique MapImg{RoomKindID} Client lookup keys');
+ok(login.includes('SEASON_CHANNEL_SCHEDULE_ACK.GetR188607PrimaryRowId()') &&
+   login.includes('new CompetitionEvent_NextGameInfo(last, scheduleRowId, scheduleStart, scheduleEnd)'),
+   'raw381 and raw2117 use the same primary schedule row ID source');
 const expectedPayloadBytes = 2 + (3 * 4) + (2 * 8) + 2 + 4 + 2 + 1 + 4;
 ok(expectedPayloadBytes === 43,
    'empty-list raw381 response payload is 43 bytes including its two-byte opcode');
