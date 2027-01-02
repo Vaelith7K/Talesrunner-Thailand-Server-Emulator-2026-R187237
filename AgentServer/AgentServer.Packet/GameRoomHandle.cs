@@ -790,6 +790,16 @@ namespace AgentServer.Packet
 				RoomKindID = roomkindid,
 				roomkindinfo = value
 			};
+			if (IsR188607AtelierRoomKind(Client, roomkindid))
+			{
+				R188607DiagnosticLog.Write("ATELIER_QUICKJOIN_CREATE_ROOM",
+					string.Format("connection={0} userNum={1} roomKind={2} createdMapNum={3} channel={4} minUser={5} maxUser={6}",
+						Client.ConnectionId, currentAccount.UserNum, roomkindid, mapNum, value.Channel,
+						RoomHolder.RoomKindPlayerNum.TryGetValue(roomkindid, out var playerCount)
+							? playerCount.MinUser : -1,
+						RoomHolder.RoomKindPlayerNum.TryGetValue(roomkindid, out playerCount)
+							? playerCount.MaxUser : -1));
+			}
 			Log.Information(
 				"Creating quick-join room kind={0} map={1} userNum={2}",
 				roomkindid, mapNum, currentAccount.UserNum);
