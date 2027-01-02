@@ -11,7 +11,7 @@ The internal Agent→Room envelope used to create a new Public Farm omitted the 
 
 ### Exact route
 
-1. AgentServer `FarmHandle.Handle_CreatePublicFarm` creates a new public-farm request using `RM_CreatePublicFarmRoom_Player`.
+1. AgentServer `FarmHandle.Handle_CreatePublicFarm` creates a new public-farm request using `RM_CreatePublicFarmRoom_PlayerInfo`.
 2. That serializer emits the existing player/avatar/farm fields and, before the fix, proceeded from `User.avatarLock.encode(ns)` directly to `FarmUniqueNum`. It did not write the PRF1 marker or ClientProfileId.
 3. RoomServer `RoomServer/RoomServer/AgentServer.cs` dispatches `RM_EnterPublicFarm_PlayerInfo_REQ` to `FarmHandle.Handle_CreatePublicFarm`.
 4. That handler calls `GameRoomHandle.EnterRoomGetUserInfo`, the same shared parser used by normal room creation, normal room entry, and private/guild farm creation.
@@ -25,7 +25,7 @@ The internal Agent→Room envelope used to create a new Public Farm omitted the 
 | Normal room create / QuickJoin empty-room create | `RM_SendPlayerInfo` | Yes | Already correct |
 | Existing room / existing Farm join | `RM_PlayerEnterRoom` | Yes | Already correct |
 | Private Farm / Guild Farm create | `RM_CreateFarmRoom_PlayerInfo` | Yes | Already correct |
-| New Public Farm create | `RM_CreatePublicFarmRoom_Player` | No, before this fix | Fixed in this checkpoint |
+| New Public Farm create | `RM_CreatePublicFarmRoom_PlayerInfo` | No, before this fix | Fixed in this checkpoint |
 
 ## Minimal source correction
 
@@ -61,7 +61,7 @@ Added `tools/tests/r188607_agent_room_profile_context_acceptance.js`:
 - verifies the Public Farm internal opcode reaches the handler using that common parser;
 - verifies the Farm ACK still places the 16-byte R188607 extension between PosWeight and the Farm block.
 
-Test source commit: `9275909e8e4d9e5ce82e6c55e072954a595e056c`.
+Test source commit (initial): `9275909e8e4d9e5ce82e6c55e072954a595e056c`; class-name correction: `4836e39324e3729b188ece64e86455c2b9ddea0a`.
 
 GitHub readback assertions across the modified producer, the other three producers, parser, RoomServer dispatch, Farm handler, Farm ACK serializer and test file passed **10/10**. This was an in-memory source/readback assertion only. The Node acceptance script has not been executed.
 
