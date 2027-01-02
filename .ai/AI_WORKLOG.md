@@ -15434,3 +15434,11 @@ Correct method: extract the exact Type47/2025 Atelier business predicates (IDs, 
 - raw1378 is an empty-body request, but no TX raw1447 ACK appears in the recent packet window. Current core ACK gate requires guild membership, GuildMatchType 4/9, and matching non-empty GuildInfo. Exact runtime rejection condition remains unknown without AgentServer Serilog output.
 - Farm raw1886 traffic maps and elicits raw1105 TX, but this alone does not prove a Farm room join. No successful GuildMatch room entry or room server handoff is shown.
 - Detailed report: `reports/R188607/GuildMatch_R188607_AgentLog_Raw561_Length_and_Raw1378_ACK_Gates_2027-01-02.md` (commit fdb782ca047d6d94ad8fe695fdf3276d340c78a9). No DB, Client, resources, opcode maps, or handler code changed. G01 Atelier remains active.
+
+
+## 2027-01-02 — Client GuildMatch writer contract cross-check
+
+- Reopened attached Client executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` (ImageBase `0x140000000`). Raw1378 writer VA `0x140707E50` writes only the two-byte opcode before submit; this matches observed frame length 3 and confirms empty-body request contract.
+- Raw561 has multiple Client writer variants. Tag-6 writers at VAs `0x140709940`, `0x140709B20`, and `0x140709DC0` write an 8-byte value-6 header before the command; command DWORD begins at packet offset 10. Current Agent `GuildMatchR188607Handle.TryHandle` reads command at offset 8 and exact lengths 10/18, apparently two bytes early/short for those Client writer shapes. Search writer command path has the same two-byte field shift.
+- Separate raw561 writer variants at VAs `0x1410FF61F` and `0x1411790C3` send an 8-byte value-4/value-2 body; either can explain 11-byte total frame length. The diagnostic capture did not preserve body bytes, so exact variant at 19:55:58.802 remains unknown.
+- Do not simply lower the minimum length. Map all raw561 variant callsites and correct the parser to bounded, explicit body contracts. No code or DB changes yet. Detailed addendum appended to `reports/R188607/GuildMatch_R188607_AgentLog_Raw561_Length_and_Raw1378_ACK_Gates_2027-01-02.md` (commit 68127cad01d114c15a0beeb2df2f5143ef292e2a).
