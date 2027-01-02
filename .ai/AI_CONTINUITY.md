@@ -3067,3 +3067,16 @@ Active next action: trace the Client's Type47 PartyInfo / TodayGame and Atelier 
 - Exact business meanings and whether +0x2178 gates Atelier cards remain unknown. Don't guess nestedCount correction; trace receiver and match to official Client data.
 - Detailed report: `reports/R188607/G01_Atelier_TodayGame_ACK_Client_Condition_Contract_2027-01-02.md`.
 - No Client/GUI/resources/DB/Server/opcode changed; no build/live test.
+
+
+## 2027-01-02 — G01 R188607 RoomList request/ACK contract checked
+
+- Confirmed raw1015/logical1513 dispatches to \`GameRoomHandle.Handle_GetRoomList\`, which reads \`Int32 roomKind, Int32 reserved, Int32 page, BYTE getCount\` and filters only the current in-memory \`Rooms.RoomList\` by exact RoomKind (with the existing RoomKind79 guild-only filter).
+- Client raw991/logical436 type-0 room-row parser \`0x140762BA0\` reads the same type-0 field widths/order emitted by \`GameRoom_GetRoomList\`: Int32 ID, two length-prefixed strings, password/open flag, PlayerCount byte, SlotCount byte, playing/step/item flags, MapNum, ItemType, team/GM/reserved metadata, BuffType and ItemNum. Header is three Int32s plus BYTE count. No RoomList serializer rewrite is justified.
+- ROOM_LIST is a room-browser response. It is separate from Atelier QuickJoin raw207 and is not proven as a condition for showing the ten SelectMode entries. The Jan 2 raw1015 request trace has no body, so its requested RoomKind remains unknown.
+- Added R188607-only \`ROOM_LIST_REQUEST\` diagnostic to GameRoomHandle (request fields, candidate count and compact candidate metadata; no room names) and \`ROOM_LIST_ACK_TX\` payload-hex trace to ClientConnection after Tcp.Write submission.
+- Added report \`reports/R188607/G01_Atelier_RoomList_REQ_ACK_Client_Contract_2027-01-02.md\`; active \`.ai/NEXT_TASKS.md\` now keeps ROOM_LIST, raw207 QuickJoin, raw2117 SeasonChannelSchedule, raw1453 TodayGame and raw1409 PartyInfo as separate protocol paths unless a direct data dependency is proven.
+- GitHub commits: GameRoomHandle \`4bfe36376427c5a82737d458494d4d78f8092d25\`; ClientConnection trace \`ae99e7d5f66a25ae465e3bf0f26ff0e0cda2f\` (reported by tool: \`ae99e7d5f66a25ae4650da1632652e2a67ff0f26\`); report \`3d40f1c0d05087d6ac711f79e7343253282eb7af\`; NEXT_TASKS \`39d089d1f4b08706a0bb4ac53a05191630e2c30c\`.
+- Current GitHub readback source assertions: 11/12 passed. No C# Release build, server restart, live raw1015 request-body capture or Client test claimed.
+- Next runtime discriminator: same-connection \`ROOM_LIST_REQUEST roomKind=...\` and \`ROOM_LIST_ACK_TX logical=436 raw=991 payloadHex=...\`. Only proceed with this path for Atelier if request RoomKind is actually 392–400/402.
+
