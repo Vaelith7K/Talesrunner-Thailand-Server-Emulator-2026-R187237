@@ -2,6 +2,13 @@
 
 **Controlling instruction:** Treat R188607 Client and game resources as complete/correct. Read Client for business conditions/contracts only. Do not investigate GUI rendering/resource defects or modify Client assets.
 
+## raw461 NEW_ROOM_USER_ACK audit frontier (2027-01-03)
+
+- `GameRoom_SendPlayerInfo.cs` is the RoomServer writer for logical `eServer_NEW_ROOM_USER_ACK` (observed wire raw461/logical1936). The source writer's order was re-read, together with all main create/join/Farm call chains. Normal room create sends Begin ACK → generic Room ACK → player ACK. Existing Room/Farm join sends Begin ACK → generic/Farm ACK → player ACK after adding the player. New Farm create sends Begin ACK → Farm item positions → Farm ACK → player ACK.
+- The supplied Client hash remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Client string `eServer_NEW_ROOM_USER_ACK` is at VA `0x141D72CC8`. `onRecvAddNewClient` string is at VA `0x141F56148`, with its downstream consumer at `0x141653CB0`; this consumes an already-decoded user record and copies it into room-player state. `CTRNetEventHandler::onRecvEnterRoom` at `0x1415EFF30` is likewise a higher-level room callback. Neither function is the raw461 socket-buffer parser.
+- The old Join_7 trace in `diagnostics-20270102(2).log`, connection `5d9e1316-000001` / room `1906928209`, sent raw888 payloadBytes=65 at 15:46:32.767 and raw461 payloadBytes=2243 at 15:46:32.771, then submitted several subsequent packets before the Client closed at 15:46:33.455. This is pre-16-byte-ACK-patch evidence; 65 bytes is the old raw888 layout, not a post-fix result. 2243 bytes is one account/sample only, not a universal expected size.
+- Proof boundary: no reliable Client data/call edge from the raw461 symbol to a complete field-by-field network parser was identified. The downstream `onRecvAddNewClient` structure is not sufficient to infer wire field widths/order. Do not change `GameRoom_SendPlayerInfo` based on this partial trace. Detailed report: `reports/R188607/G01_R188607_NEW_ROOM_USER_ACK_raw461_ClientConsumer_Trace_2027-01-03.md`, commit `99780d0d77969e9a9d14e15900c7aa254741c13e`.
+- Next discriminator: after the already-planned both-server rebuild, first verify raw888 becomes 81 bytes and the Client stays connected through the raw461 ACK and following room initialization. Only if it still closes after the 81-byte raw888 should raw461 parser/field-order tracing resume using that fresh session's exact diagnostics. Do not treat the old 2243-byte sample as a failure by itself.
 ## Public Farm profile-envelope gap fixed in Source (2027-01-03)
 
 - Static trace found one Agent→Room producer that did not satisfy the required shared `PRF1` parser contract: `AgentServer/AgentServer.Packet.RoomServer/RM_CreatePublicFarmRoom_Player.cs` (new Public Farm create).
@@ -106,10 +113,11 @@ The latest source correction targets the common room-entry failure reported by t
 
 1. User has shut down Servers. No immediate restart, build, SQL or Client test is requested; finish the source review first.
 2. When the consolidated test is ready, build/restart **both AgentServer and RoomServer** from this branch. AgentServer is needed for the new Public Farm PRF1 envelope; RoomServer is needed for the shared R188607 room/Farm ACK extensions.
-3. Normal Atelier Join_7 / RoomKind398: confirm requested/created MapNum5314 remains unchanged, generic raw888 payloadBytes is 81 (pre-patch sample was65), and correlate RoomServer completion with Client entry.
+3. Normal Atelier Join_7 / RoomKind398: confirm requested/created MapNum5314 remains unchanged, generic raw888 payloadBytes is 81 (pre-patch sample was65), and correlate RoomServer completion with Client entry. Also confirm the Client remains connected through raw461 NEW_ROOM_USER_ACK and the following room initialization; the old 2243-byte raw461 sample is pre-patch and is not a universal length target.
 4. Private Farm Kind75 and Guild Farm Kind76: confirm PRF1 envelope accepted, then `SendFarmInfo` sends the four-DWORD extension before Farm-specific data.
 5. New Public Farm create: confirm `RM_EnterPublicFarm_PlayerInfo_REQ` reaches `FarmHandle.Handle_CreatePublicFarm`, there is no `Missing Agent->Room profile context marker` rejection, and the same 16-byte extension precedes the Farm block.
 6. Join an already-created Public Farm separately to exercise `RM_PlayerEnterRoom` rather than the new-public-farm producer.
-7. Keep normal race/GoalIn disabled until all seven Atelier `tblMapInfo` rows are independently confirmed. Preserve R187237's legacy one-byte room tail and test compatibility separately.
+7. If raw888 is 81 bytes but the Client still closes after raw461, resume the raw461 parser/field-order trace from that fresh session. Do not alter `GameRoom_SendPlayerInfo` using only the old pre-patch log or the downstream Client `onRecvAddNewClient` consumer.
+8. Keep normal race/GoalIn disabled until all seven Atelier `tblMapInfo` rows are independently confirmed. Preserve R187237's legacy one-byte room tail and test compatibility separately.
 
 No Release build, acceptance script execution, RoomServer restart, live Client test, or R187237 regression test has been performed yet.
