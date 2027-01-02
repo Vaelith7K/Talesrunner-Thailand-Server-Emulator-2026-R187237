@@ -64,6 +64,32 @@ namespace AgentServer.Packet
 			int protocolRevisionAtAck = account.GuildMatchProtocolRevision;
 			if (matchType != 4 && matchType != 9)
 			{
+				if (string.Equals(profileName, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					bool queued = false;
+					lock (account.GuildMatchWaitingRoomLock)
+					{
+						// The R188607 Client's showDialog sends raw1378 before raw561/QWORD(4).
+						// Retain the original request sequence until the following mode packet arrives.
+						if (account.PendingGuildMatchGetGuildInfoSequences.Count < 4)
+						{
+							account.PendingGuildMatchGetGuildInfoSequences.Enqueue(last);
+							queued = true;
+						}
+					}
+					if (queued)
+					{
+						Log.Information("R188607 GuildMatch GET_GUILD_INFO_REQ deferred user={0} guild={1} mode={2} protocolRevision={3} awaitingRaw561Mode=4", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck);
+						GuildMatchProtocolTrace.Event(client.ConnectionId, "GET_GUILD_INFO_ACK_DEFERRED", requestWire, bodyBytes, "reason=client_mode_selector_follows_request;mode=" + matchType + ";awaitingRaw561Mode=4;pendingLimit=4");
+					}
+					else
+					{
+						Log.Warning("R188607 GuildMatch GET_GUILD_INFO_REQ deferred queue full user={0} guild={1}", account.UserNum, account.GuildNum);
+						GuildMatchProtocolTrace.Event(client.ConnectionId, "GET_GUILD_INFO_ACK_REJECTED", requestWire, bodyBytes, "reason=pending_mode_queue_full;pendingLimit=4");
+					}
+					return;
+				}
+
 				Log.Warning("{0} GuildMatch GET_GUILD_INFO_REQ has no cached protocol mode user={1} guild={2} mode={3} protocolRevision={4}", profileName, account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck);
 				GuildMatchProtocolTrace.Event(client.ConnectionId, "GET_GUILD_INFO_ACK_REJECTED", requestWire, bodyBytes, "reason=mode_missing;mode=" + matchType + ";protocolRevision=" + protocolRevisionAtAck);
 				return;
