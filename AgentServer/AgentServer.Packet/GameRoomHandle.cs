@@ -376,7 +376,7 @@ namespace AgentServer.Packet
 		{
 			Account User = Client.CurrentAccount;
 			int roomkindid = reader.ReadLEInt32();
-			reader.ReadLEInt32();
+			int reserved = reader.ReadLEInt32();
 			int page = reader.ReadLEInt32();
 			byte getCount = reader.ReadByte();
 			List<NormalRoom> list = Rooms.RoomList.Values.Where((NormalRoom room) => room.RoomKindID == roomkindid).ToList();
@@ -388,6 +388,16 @@ namespace AgentServer.Packet
 					User.GuildInfo.guildNum == User.GuildNum
 					? list.Where((NormalRoom room) => room.GuildNum > 0 && room.GuildNum != User.GuildNum).ToList()
 					: new List<NormalRoom>();
+			}
+			if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				string roomCandidates = string.Join(",", list.OrderBy(room => room.ID).Take(16)
+					.Select(room => string.Format("{0}:{1}:{2}:{3}/{4}:{5}", room.ID, room.RoomKindID,
+						room.MapNum, room.PlayerCount, room.SlotCount, room.isPlaying ? 1 : 0)));
+				R188607DiagnosticLog.Write("ROOM_LIST_REQUEST",
+					string.Format("connection={0} userNum={1} roomKind={2} reserved={3} page={4} requestedCount={5} candidateCount={6} firstCandidates=[{7}] last={8}",
+						Client.ConnectionId, User != null ? User.UserNum : 0, roomkindid, reserved, page,
+						getCount, list.Count, roomCandidates, last));
 			}
 			Client.SendAsync(new GameRoom_GetRoomList(list, roomkindid, page, getCount, last));
 		}
