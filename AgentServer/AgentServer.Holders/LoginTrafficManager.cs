@@ -279,10 +279,11 @@ namespace AgentServer.Holders
 				segment = "NextHour";
 			}
 
-			Client.SendAsync(new CompetitionEvent_NextGameInfo(last, scheduleStart, scheduleEnd));
+			int scheduleRowId = SEASON_CHANNEL_SCHEDULE_ACK.GetR188607PrimaryRowId();
+			Client.SendAsync(new CompetitionEvent_NextGameInfo(last, scheduleRowId, scheduleStart, scheduleEnd));
 			Log.Information(
-				"R188607_NEXT_GAMEINFO userNum={UserNum} segment={Segment} start={Start:yyyy-MM-dd HH:mm:ss.fff} end={End:yyyy-MM-dd HH:mm:ss.fff} ack=raw381",
-				Client.CurrentAccount.UserNum, segment, scheduleStart, scheduleEnd);
+				"R188607_NEXT_GAMEINFO userNum={UserNum} scheduleRowId={ScheduleRowId} segment={Segment} start={Start:yyyy-MM-dd HH:mm:ss.fff} end={End:yyyy-MM-dd HH:mm:ss.fff} ack=raw381",
+				Client.CurrentAccount.UserNum, scheduleRowId, segment, scheduleStart, scheduleEnd);
 		}
 
 		public static void Logout(int session, string strID, bool bSendToAllAgentServer)
