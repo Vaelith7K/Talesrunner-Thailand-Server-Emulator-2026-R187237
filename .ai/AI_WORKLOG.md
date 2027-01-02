@@ -15480,3 +15480,16 @@ Correct method: extract the exact Type47/2025 Atelier business predicates (IDs, 
 - New scope-exclusion report commit b2d082be79272997795c569fc4faffff51bcd501.
 - User has shut down Servers. No restart/test request now. Next validation when testing resumes: rebuild/restart RoomServer only for the ACK serializer check; generic raw888 should be 81 bytes. Correlate RoomServer processing and Client entry. Farm Kind75/76 is a separate subsequent check. No GoalIn/race until MapInfo rows are confirmed.
 - No source behavior, Client or DB data changed. No automated test, C# build, restart, or live runtime acceptance was performed.
+
+
+## 2027-01-03 — G01 Public Farm Agent→Room profile marker gap fixed
+
+- Source trace found that `AgentServer/AgentServer.Packet/FarmHandle.Handle_CreatePublicFarm` sends a new public-farm envelope using `RM_CreatePublicFarmRoom_Player` with inner opcode `RM_EnterPublicFarm_PlayerInfo_REQ`. RoomServer dispatches that request to `FarmHandle.Handle_CreatePublicFarm`, which calls `GameRoomHandle.EnterRoomGetUserInfo`.
+- The common `EnterRoomGetUserInfo` parser unconditionally consumes UInt32 `PRF1` marker `0x31465250`, UInt16 profile string length, supported profile ID and checks it equals RoomServer configured ClientProfileId. Prior Public Farm serializer had no marker; after AvatarLock it wrote FarmUniqueNum. It was rejected before public-farm fields/creation were read.
+- Compared every relevant producer for the shared parser: normal room create/QuickJoin `RM_SendPlayerInfo`, existing room/Farm join `RM_PlayerEnterRoom`, Private/Guild Farm create `RM_CreateFarmRoom_PlayerInfo` all already emit marker + `User.Connection.Profile.ProfileId` after AvatarLock. Public Farm was the only missing path.
+- Fixed `RM_CreatePublicFarmRoom_Player.cs` by adding the same two fields between AvatarLock and FarmUniqueNum; no subsequent public-farm field order changed. Commit `d45572c5e0dad572ae33c67417a92ac37d66d877`.
+- Added acceptance source `tools/tests/r188607_agent_room_profile_context_acceptance.js` commit `9275909e8e4d9e5ce82e6c55e072954a595e056c`. It checks all four producers, common parser profile guards, public-farm dispatch, and extension-before-Farm-block. GitHub in-memory source checks passed 10/10; the committed Node test was not run.
+- Confirmed current `SendFarmInfo` writes four zero DWORDs after PosWeight for R188607 before the Farm-specific block. Both new farm create and existing RoomKind75/76 enter paths use this serializer. RoomKind75 private/public and RoomKind76 guild farm are separate test cases.
+- Detailed report: `reports/R188607/G01_R188607_PublicFarm_PRF1_ProfileEnvelope_Fix_2027-01-03.md`, commit `c7f8610391c91741f6508282d205ee11dc0540e4`.
+- `.ai/NEXT_TASKS.md` updated; consolidated future test batch needs **both AgentServer and RoomServer** due this AgentServer correction plus RoomServer ACK serializers. Sequence: Join_7 ordinary room/raw888 81 bytes → Private Farm75 → Guild Farm76 → new Public Farm create → join existing Public Farm.
+- User's Servers remain shut down. No test/restart/build request now. No SQL or DB changes, no Client/resource modifications, no GoalIn test. No build, Node script execution, or live runtime acceptance was performed.
