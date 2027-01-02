@@ -197,7 +197,7 @@ namespace AgentServer.Packet
 			if (TryHandle(client, packet, last, bodyBytes)) return;
 			Log.Warning("R188607 GuildMatch protocol packet not recognized user={0} guild={1} bodyBytes={2}; legacy profile parser bypassed", GetUserNum(client), GetGuildNum(client), bodyBytes);
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
-				"R188607_OCCUPATION_RANK_UNHANDLED", 561, bodyBytes, "reason=profile_parser_no_match;legacy_fallback=blocked");
+				"R188607_GUILDMATCH_PROTOCOL_UNHANDLED", 561, bodyBytes, "reason=profile_parser_no_match;legacy_fallback=blocked");
 		}
 
 		private static bool IsR188607(ClientConnection client)
