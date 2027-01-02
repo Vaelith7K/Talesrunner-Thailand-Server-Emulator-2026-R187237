@@ -2689,3 +2689,11 @@ The user explicitly clarified that the R188607 Client and game files/resources a
 - `MapImg1`…`MapImg10` are local Join-index control names, not `MapImg{RoomKindID}` values. Do not synthesize MapImg392 etc. The proven membership gate uses plain numeric RoomKind tokens.
 - Server source now uses `SEASON_CHANNEL_SCHEDULE_ACK.GetR188607PrimaryRowId()` for raw381, resolving the first override row ID or the same default ID1. R188607 Schedule writer retains numeric RoomKind tokens in string #2 and End in string #3.
 - Focused source readback: 14/14 assertions passed. No C# build, JS test execution, deployed restart or live Client proof is claimed. See `reports/R188607/G01_Atelier_SeasonSchedule_Client_JoinState_Contract_2027-01-02.md` and active `.ai/NEXT_TASKS.md`.
+## G01 runtime map correlation frontier — 2027-01-02
+
+- Latest user `diagnostics-20270102(1).log`: corrected raw2117 payload confirmed in runtime with rowId1, string #2 numeric CSV `392,393,394,395,396,397,398,399,400,402`, string #3 EndDate; PlayerCount Min1/Max8 for all ten.
+- User's deliberate Join click produced raw207/logical63, server entered `inGame=True` and emitted room packets, followed by remote Client close; user says this was intentional. The log does not include raw207 body or chosen MapNum.
+- Official RoomInfo map pairs are 392→5314,393→5315,394→80301,395→80302,396→5316,397→5317,398→5314,399→5314,400→5314,402→5318. Server crosswalk matches all ten. Repeated thumbnails for Join7–9 map5314 can be expected.
+- No raw381 row-key TX event appears in that diagnostics file. New code emits `NEXT_GAMEINFO_ACK_TX` with first DWORD rowId and payload hex. New R188607-only QuickJoin trace emits request RoomKind/MapNum and selected/created room MapNum.
+- Next step: Release build/restart current branch, then one click on the stage whose map appears mismatched and compare `NEXT_GAMEINFO_ACK_TX`, `ATELIER_QUICKJOIN_REQUEST` and selected/created room MapNum. No DB mutation/MapInfo seed based on screenshot alone.
+- Detailed report: `reports/R188607/G01_Atelier_Runtime_Map_Assignment_and_QuickJoin_Trace_2027-01-02.md`.
