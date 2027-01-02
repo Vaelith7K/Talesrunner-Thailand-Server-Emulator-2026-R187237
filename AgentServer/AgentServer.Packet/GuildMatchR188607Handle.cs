@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using AgentServer.Network;
 using AgentServer.Network.Connections;
 using Serilog;
@@ -90,6 +91,11 @@ namespace AgentServer.Packet
 					return client != null && client.CurrentAccount != null ? client.CurrentAccount.GuildNum : 0;
 				}
 		
+				private static ushort ReadUInt16LE(byte[] packet, int offset)
+				{
+					return (ushort)(packet[offset] | (packet[offset + 1] << 8));
+				}
+				
 				private static int ReadInt32LE(byte[] packet, int offset)
 				{
 					uint value = (uint)packet[offset]
@@ -133,6 +139,57 @@ namespace AgentServer.Packet
 		{
 			if (!IsR188607(client)) return;
 			int bodyBytes = GetBodyLength(packet);
+
+			// R188607 Client showDialog emits raw1378 GetGuildInfo first, then raw561 + LE64(4).
+			// Cache this lobby selector and replay only the matching deferred request sequences.
+			if (bodyBytes == 8 && packet != null && ReadUInt64LE(packet, 2) == 4UL)
+			{
+				Account account = client.CurrentAccount;
+				if (account == null)
+				{
+					Log.Warning("R188607 GuildMatch mode selector ignored: account missing");
+					GuildMatchProtocolTrace.Event(client.ConnectionId, "R188607_GUILDMATCH_MODE_REJECTED", 561, bodyBytes, "reason=account_missing;protocolValue=4");
+					return;
+				}
+
+				int previousMode = account.GuildMatchType;
+				account.GuildMatchType = 4;
+				int protocolRevision = ++account.GuildMatchProtocolRevision;
+				Log.Information("R188607 GuildMatch mode cached user={0} guild={1} previousMode={2} mode=4 protocolRevision={3}", account.UserNum, account.GuildNum, previousMode, protocolRevision);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "R188607_GUILDMATCH_MODE_CACHED", 561, bodyBytes, "protocolValue=4;previousMode=" + previousMode + ";protocolRevision=" + protocolRevision);
+
+				List<byte> pendingSequences = new List<byte>();
+				lock (account.GuildMatchWaitingRoomLock)
+				{
+					while (account.PendingGuildMatchGetGuildInfoSequences.Count > 0)
+					{
+						pendingSequences.Add(account.PendingGuildMatchGetGuildInfoSequences.Dequeue());
+					}
+				}
+				foreach (byte pendingLast in pendingSequences)
+				{
+					Log.Information("R188607 GuildMatch replay deferred GetGuildInfo user={0} guild={1} requestSequence={2} mode=4", account.UserNum, account.GuildNum, pendingLast);
+					GuildMatchR187237Handle.Handle_GetGuildInfoRequestCore(client, new byte[3], pendingLast, 1378, 1447, "R188607");
+				}
+				return;
+			}
+
+			// These other Client writer shapes begin with WORD(2), but their consumers and
+			// response contracts are unresolved. Recognize their bounded shapes for diagnostics;
+			// never reinterpret them as the LE64 mode selector or fabricate an ACK.
+			if (bodyBytes == 10 && packet != null && ReadUInt16LE(packet, 2) == 2 && ReadUInt64LE(packet, 4) == 2UL)
+			{
+				Log.Warning("R188607 GuildMatch WORD2/QWORD2 Party Channel request withheld user={0} guild={1} bodyBytes={2} reason=consumer_contract_unresolved", GetUserNum(client), GetGuildNum(client), bodyBytes);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "R188607_GUILDMATCH_WORD2_QWORD2_WITHHELD", 561, bodyBytes, "wordTag=2;qwordValue=2;dispatch=withheld_unresolved_consumer");
+				return;
+			}
+			if (bodyBytes == 11 && packet != null && ReadUInt16LE(packet, 2) == 2)
+			{
+				Log.Warning("R188607 GuildMatch WORD2/9-byte-tail request withheld user={0} guild={1} bodyBytes={2} reason=consumer_contract_unresolved", GetUserNum(client), GetGuildNum(client), bodyBytes);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "R188607_GUILDMATCH_WORD2_TAIL9_WITHHELD", 561, bodyBytes, "wordTag=2;tailBytes=9;dispatch=withheld_unresolved_consumer");
+				return;
+			}
+
 			if (TryHandle(client, packet, last, bodyBytes)) return;
 			Log.Warning("R188607 GuildMatch protocol packet not recognized user={0} guild={1} bodyBytes={2}; legacy profile parser bypassed", GetUserNum(client), GetGuildNum(client), bodyBytes);
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
