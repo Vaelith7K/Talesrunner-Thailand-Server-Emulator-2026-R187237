@@ -104,21 +104,20 @@ const rowLoopEnd = schedule.indexOf('Log.Information(', rowLoopStart);
 const rowLoop = schedule.slice(rowLoopStart, rowLoopEnd);
 ok(rowLoop.includes('ns.Write(entry.Id);') &&
    rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.Start);') &&
-   rowLoop.includes('BuildR188607MapImageKeys(entry.Kinds)') &&
+   rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.Kinds);') &&
    rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.End);'),
-   'R188607 raw2117 row wire order is row ID, Start, MapImg-key CSV, End');
+   'R188607 raw2117 row wire order is row ID, Start, numeric RoomKind CSV, End');
 ok(rowLoop.includes('if (useR188607WireLayout)') &&
    rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.End);') &&
    rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.Kinds);'),
    'legacy raw2117 profiles retain their original Start/End/Kinds string order');
-const mapKeyStart = schedule.indexOf('private static string BuildR188607MapImageKeys');
-const mapKeyEnd = schedule.indexOf('private static string AppendRoomKinds', mapKeyStart);
-const mapKeyBuilder = schedule.slice(mapKeyStart, mapKeyEnd);
-ok(mapKeyBuilder.includes('roomKinds.Split(\',\')') &&
-   mapKeyBuilder.includes('"MapImg" + roomKindId.ToString(CultureInfo.InvariantCulture)') &&
-   mapKeyBuilder.includes('value.StartsWith("MapImg", StringComparison.Ordinal)') &&
-   mapKeyBuilder.includes('seen.Add(mapImageKey)'),
-   'R188607 RoomKind IDs are normalized into unique MapImg{RoomKindID} Client lookup keys');
+ok(rowLoop.includes('if (useR188607WireLayout)') &&
+   rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.Kinds);') &&
+   rowLoop.includes('ns.WriteAnsiFixed_intSize(entry.End);'),
+   'R188607 field two preserves numeric RoomKind tokens for the Client RoomKind-key lookup');
+ok(!schedule.includes('BuildR188607MapImageKeys') &&
+   !rowLoop.includes('MapImg{RoomKindID}'),
+   'MapImg keys are not incorrectly synthesized from RoomKindID; Client MapImg suffix is the Join row index');
 ok(login.includes('SEASON_CHANNEL_SCHEDULE_ACK.GetR188607PrimaryRowId()') &&
    login.includes('new CompetitionEvent_NextGameInfo(last, scheduleRowId, scheduleStart, scheduleEnd)'),
    'raw381 and raw2117 use the same primary schedule row ID source');
