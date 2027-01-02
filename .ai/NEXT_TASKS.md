@@ -9,8 +9,8 @@
 - Fixed by writing PRF1 and `User.Connection.Profile.ProfileId` after AvatarLock and before FarmUniqueNum. This matches the private-farm producer and leaves the remaining Public Farm fields/order intact.
 - The other three producers already carry the marker: `RM_SendPlayerInfo` (normal room create/QuickJoin create), `RM_PlayerEnterRoom` (existing room/Farm entry), and `RM_CreateFarmRoom_PlayerInfo` (Private/Guild Farm create).
 - Added `tools/tests/r188607_agent_room_profile_context_acceptance.js` to guard all four producers, shared parser validation, public-farm dispatch, and the Farm ACK extension placement.
-- Source commit `d45572c5e0dad572ae33c67417a92ac37d66d877`; test source commit `9275909e8e4d9e5ce82e6c55e072954a595e056c`; report `reports/R188607/G01_R188607_PublicFarm_PRF1_ProfileEnvelope_Fix_2027-01-03.md` commit `c7f8610391c91741f6508282d205ee11dc0540e4`.
-- GitHub readback checks passed 10/10. No Node execution, C# build, restart or runtime Farm test.
+- Source commit `d45572c5e0dad572ae33c67417a92ac37d66d877`; test source initial commit `9275909e8e4d9e5ce82e6c55e072954a595e056c`, class-name correction `4836e39324e3729b188ece64e86455c2b9ddea0a`; final report `reports/R188607/G01_R188607_PublicFarm_PRF1_ProfileEnvelope_Fix_2027-01-03.md` commit `6fde2ae77c3cc792eefafddf862576919b1125ff`.
+- Final GitHub readback checks passed 14/14, including the corrected class name `RM_CreatePublicFarmRoom_PlayerInfo`. The static acceptance script now contains the AgentServer sender-call assertion. No Node execution, C# build, restart or runtime Farm test.
 
 ## Latest runtime result — QuickJoin crosswalk is verified for Join_7
 
