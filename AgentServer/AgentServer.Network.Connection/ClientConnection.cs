@@ -316,9 +316,10 @@ namespace AgentServer.Network.Connections
 						? (ushort)(packet[4] | (packet[5] << 8))
 						: (ushort)(packet[0] | (packet[1] << 8));
 					Log.Information(
-						"R187237 GuildMatch ROOM_FORWARD_RECEIVED user={0} connection={1} packetKind={2} opcode={3} bytes={4} room={5} inGame={6}",
-						CurrentAccount.UserNum, ConnectionId, isRoomInnerEnvelope ? "inner" : "outer",
-						receivedOpcode, packet.Length, CurrentAccount.CurrentRoomId, CurrentAccount.InGame);
+						"ROOM_FORWARD_RECEIVED profile={0} user={1} guild={2} connection={3} packetKind={4} opcode={5} bytes={6} room={7} inGame={8}",
+						Profile.ProfileId, CurrentAccount.UserNum, CurrentAccount.GuildNum, ConnectionId,
+						isRoomInnerEnvelope ? "inner" : "outer", receivedOpcode, packet.Length,
+						CurrentAccount.CurrentRoomId, CurrentAccount.InGame);
 				}
 				if (isRoomInnerEnvelope)
 				{
@@ -510,8 +511,9 @@ namespace AgentServer.Network.Connections
 						packet.Length, array.Length);
 					if (CurrentAccount.GuildNum > 0)
 					{
-						Log.Information("R187237 GuildMatch ROOM_SOCKET_WRITE_SUBMITTED user={0} connection={1} packetKind=inner opcode={2} bytes={3}",
-							CurrentAccount.UserNum, ConnectionId, opcode, packet.Length);
+						Log.Information("ROOM_SOCKET_WRITE_SUBMITTED profile={0} user={1} guild={2} connection={3} packetKind=inner opcode={4} bytes={5}",
+							Profile.ProfileId, CurrentAccount.UserNum, CurrentAccount.GuildNum,
+							ConnectionId, opcode, packet.Length);
 					}
 				}
 			}
@@ -561,8 +563,9 @@ namespace AgentServer.Network.Connections
 					}
 					if (CurrentAccount.GuildNum > 0)
 					{
-						Log.Information("R187237 GuildMatch ROOM_SOCKET_WRITE_SUBMITTED user={0} connection={1} packetKind=outer opcode={2} bytes={3}",
-							CurrentAccount.UserNum, ConnectionId, opcode, packet.Length);
+						Log.Information("ROOM_SOCKET_WRITE_SUBMITTED profile={0} user={1} guild={2} connection={3} packetKind=outer opcode={4} bytes={5}",
+							Profile.ProfileId, CurrentAccount.UserNum, CurrentAccount.GuildNum,
+							ConnectionId, opcode, packet.Length);
 					}
 				}
 			}
