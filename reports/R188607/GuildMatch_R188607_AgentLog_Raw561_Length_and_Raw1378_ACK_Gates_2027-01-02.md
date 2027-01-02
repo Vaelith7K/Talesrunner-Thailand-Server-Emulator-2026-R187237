@@ -55,3 +55,39 @@ The resolver's `map=False` only says there is no ordinary table translation for 
 3. For the raw561 parser mismatch, re-open the R188607 Client writer/callsite for `eServer_GUILDMATCH_PROTOCOL` and compare the exact 8-byte body captured against the current 10-byte minimum. Do not relax validation speculatively.
 
 G01 Atelier remains the active implementation queue; this is a separately recorded GuildMatch side investigation, not a priority change.
+
+
+## Client executable re-check — raw561 and raw1378 packet writers
+
+Re-opened the attached `/mnt/data/files/trgame_unpacked(1).exe` used in the previous Client analysis. SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; ImageBase `0x140000000`.
+
+### raw1378 is confirmed opcode-only
+
+- Client writer at VA `0x140707E50` writes raw opcode `0x562` (decimal 1378) at the current packet offset, advances the buffer by exactly two bytes, and immediately submits the packet.
+- There is no body field written by this routine. With the normal trailing sequence byte this yields the observed 3-byte decrypted frame.
+- This matches the Agent log at 19:55:58.795 (`raw=1378 payloadBytes=3`) and the server handler's empty-body expectation. The no-ACK question is therefore narrowed to the AgentServer's account/mode/GuildInfo preconditions or a runtime dispatch/deployment discrepancy, not a missing Client request body.
+
+### raw561 is a multiplexed protocol; the current R188607 parser has an apparent +2-byte contract error for its tag-6 family
+
+The disassembly contains several distinct writer paths using raw opcode `0x231` (decimal 561):
+
+- VA `0x140709940`: writes a 2-byte opcode, then an 8-byte value `6`, then a 4-byte zero. For the tag-6 family, the next command DWORD begins at packet offset 10 (after the 2-byte opcode plus 8-byte tag/header).
+- VA `0x140709B20`: writes the same 8-byte value `6`, then DWORD `1`, a DWORD argument, and DWORD `10`. This is the rank-range-shaped writer.
+- VA `0x140709DC0`: writes the same 8-byte value `6`, then DWORD `2`, a variable string field, and DWORD `10`. This is the search-shaped writer.
+- In contrast, VA `0x1410FF61F` writes raw561 followed by an 8-byte value `4`, and VA `0x1411790C3` writes raw561 followed by an 8-byte value `2`. These are distinct 8-byte-body variants. Either shape is consistent with a total 11-byte frame (2-byte opcode + 8-byte body + 1-byte sequence); the metadata-only runtime capture does not preserve the body, so it cannot distinguish which value was sent at 19:55:58.802.
+
+The active AgentServer `GuildMatchR188607Handle.TryHandle` currently:
+- checks `packet[2] == 6`, `packet[3] == 0`, and DWORD at packet offset 4 == 0;
+- reads the command at packet offset 8;
+- validates command 0 with `bodyBytes == 10`, command 1 with `bodyBytes == 18`, and command 2 using name-length bytes at packet offsets 12–13.
+
+For the Client tag-6 writers above, the 8-byte tag/header occupies packet offsets 2–9; the command DWORD therefore starts at packet offset 10, not offset 8. The Client writer shapes also carry two more body bytes than the server's exact command 0/1 body-length checks imply (12 vs 10; 20 vs 18). The command-2 string-length and payload offsets are likewise shifted by two bytes relative to the writer's 8-byte header. This is strong static evidence of a two-byte offset/length mismatch in the current tag-6 parser, independent of the 11-byte runtime variant.
+
+Do not patch by merely lowering the minimum length or blindly changing offsets. First map all tag-6 subcommands and their actual writer shapes, then implement explicit bounded parsing for those variants. The captured 11-byte frame is a separate raw561 variant until its body value can be observed or its callsite traced.
+
+## Updated proof boundary / practical next step
+
+- A new server run is not required to make this static finding; the user has shut the servers down.
+- The previous Agent-only capture still does not prove any Agent→Room handoff or RoomServer PRF1 result.
+- Next source-only action: map callers/meaning of raw561 QWORD2 and QWORD4 writers, and verify the tag-6 parser against the Client writer lengths/offsets. For raw1378, inspect existing AgentServer logs persisted on disk only if available; otherwise collect the specific rejection log on the next ordinary test cycle.
+- No code, DB, Client or resource changes were made in this follow-up. G01 Atelier remains the active implementation queue.
