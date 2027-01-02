@@ -64,3 +64,8 @@ Join_7/8/9 deliberately reuse MapNum5314. The three similar thumbnails on the ri
 - GUI/render flags, viewport, Z-order, resource mounting or integrity investigation.
 - Client EXE/resource modification or debugger setup.
 - Type155, Auction, SeasonPass and unrelated systems.
+
+## Diagnostic clarification — generic Room forwarding labels (2027-01-02)
+
+- Resolved: the `R187237 GuildMatch` prefix came from generic AgentServer RoomServer forwarding logs guarded only by `CurrentAccount.GuildNum > 0`; it did not identify the active profile or prove R187237 dispatch. The three statements now log neutral event names plus actual `Profile.ProfileId` and guild number. See `reports/R188607/G01_RoomServer_Forwarding_Log_Profile_Label_Clarification_2027-01-02.md`.
+- Keep current Atelier proof boundary unchanged: AgentServer forwarding submission is not proof of RoomServer handler completion. Obtain RoomServer logs for 15:46:30–15:46:34 and correlate room `1906928209` / inner opcodes 1435, 830, 1480. Do not reopen the unrelated GUI/render investigation or infer GuildMatch from the legacy prefix.
