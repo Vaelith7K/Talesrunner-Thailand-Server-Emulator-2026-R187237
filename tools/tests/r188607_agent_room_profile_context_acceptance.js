@@ -29,6 +29,7 @@ const roomParser = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
 const farmHandler = read('RoomServer/RoomServer.Packet/FarmHandle.cs');
 const roomAgent = read('RoomServer/RoomServer/AgentServer.cs');
 const farmInfo = read('RoomServer/RoomServer.Packet.Send/SendFarmInfo.cs');
+const agentFarmHandler = read('AgentServer/AgentServer.Packet/FarmHandle.cs');
 
 function orderedProfileEnvelope(source, label, nextField) {
   const avatarLock = source.indexOf('User.avatarLock.encode(ns);');
@@ -40,6 +41,9 @@ function orderedProfileEnvelope(source, label, nextField) {
 
 check('public-farm-create-envelope-carries-prf1-before-farm-fields',
   orderedProfileEnvelope(publicFarm, 'publicFarm', 'ns.Write(FarmUniqueNum);'));
+check('agent-public-farm-create-route-uses-public-farm-envelope-producer',
+  agentFarmHandler.includes('new RM_CreatePublicFarmRoom_Player(currentAccount, roomsetting, FarmUniqueNum, last)') &&
+  publicFarm.includes('ns.WriteOP(RMProtocol.RM_EnterPublicFarm_PlayerInfo_REQ);'));
 check('private-farm-create-envelope-carries-prf1-before-farm-fields',
   orderedProfileEnvelope(privateFarm, 'privateFarm', 'ns.Write(FarmUniqueNum);'));
 check('normal-room-create-envelope-carries-prf1-before-room-fields',
