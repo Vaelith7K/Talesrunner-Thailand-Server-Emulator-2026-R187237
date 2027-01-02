@@ -81,6 +81,17 @@ namespace AgentServer.Packet.Send
 			_ = last;
 		}
 
+		/// <summary>
+		/// Returns the ID of the first row that this serializer will emit. The R188607
+		/// raw381 NextGameInfo header uses this same key to select the corresponding
+		/// raw2117 Schedule row in the Client. Keep override/default resolution shared.
+		/// </summary>
+		public static int GetR188607PrimaryRowId()
+		{
+			List<ScheduleEntry> entries = LoadOverride();
+			return entries != null && entries.Count > 0 ? entries[0].Id : 1;
+		}
+
 		private const string AtelierRoomKinds = "392,393,394,395,396,397,398,399,400,402";
 
 		private static string AppendRoomKinds(string current, string additional)
