@@ -375,6 +375,54 @@ namespace AgentServer.Packet
 		public static void Handle_GetRoomList(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account User = Client.CurrentAccount;
+			bool isR188607 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			if (isR188607)
+			{
+				// Client writer 0x140720AB0: BYTE, UInt16-length string, DWORD, BYTE.
+				// Capture widths/values without logging the user-entered search text.
+				int requestStart = reader.Offset;
+				try
+				{
+					if (reader.Remaining >= 8)
+					{
+						byte fieldByte0 = reader.ReadByte();
+						ushort textLength = reader.ReadLEUInt16();
+						if (textLength <= reader.Remaining - 5)
+						{
+							_ = reader.ReadBig5StringSafe(textLength);
+							int fieldDword = reader.ReadLEInt32();
+						byte fieldByte1 = reader.ReadByte();
+						int exactRoomKindMatches = Rooms.RoomList.Values.Count(room => room.RoomKindID == fieldDword);
+						R188607DiagnosticLog.Write("ROOM_LIST_REQUEST_WIRE",
+							string.Format("connection={0} userNum={1} fieldByte0={2} searchTextBytes={3} fieldDword={4} fieldByte1={5} exactRoomKindMatchesForDword={6} remainingAfterParse={7}",
+								Client.ConnectionId, User != null ? User.UserNum : 0, fieldByte0, textLength,
+								fieldDword, fieldByte1, exactRoomKindMatches, reader.Remaining));
+						}
+						else
+						{
+							R188607DiagnosticLog.Write("ROOM_LIST_REQUEST_WIRE_MALFORMED",
+								string.Format("connection={0} userNum={1} fieldByte0={2} textLength={3} remaining={4}",
+									Client.ConnectionId, User != null ? User.UserNum : 0, fieldByte0, textLength, reader.Remaining));
+						}
+					}
+					else
+					{
+						R188607DiagnosticLog.Write("ROOM_LIST_REQUEST_WIRE_MALFORMED",
+							string.Format("connection={0} userNum={1} remaining={2}",
+								Client.ConnectionId, User != null ? User.UserNum : 0, reader.Remaining));
+					}
+				}
+				catch (Exception ex)
+				{
+					R188607DiagnosticLog.Write("ROOM_LIST_REQUEST_WIRE_ERROR",
+						string.Format("connection={0} userNum={1} error={2}",
+							Client.ConnectionId, User != null ? User.UserNum : 0, ex.GetType().Name));
+				}
+				finally
+				{
+					reader.Offset = requestStart;
+				}
+			}
 			int roomkindid = reader.ReadLEInt32();
 			int reserved = reader.ReadLEInt32();
 			int page = reader.ReadLEInt32();
@@ -389,15 +437,14 @@ namespace AgentServer.Packet
 					? list.Where((NormalRoom room) => room.GuildNum > 0 && room.GuildNum != User.GuildNum).ToList()
 					: new List<NormalRoom>();
 			}
-			if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			if (!isR188607)
 			{
+				// Legacy profiles continue to use the historical fixed-width request parse.
 				string roomCandidates = string.Join(",", list.OrderBy(room => room.ID).Take(16)
 					.Select(room => string.Format("{0}:{1}:{2}:{3}/{4}:{5}", room.ID, room.RoomKindID,
 						room.MapNum, room.PlayerCount, room.SlotCount, room.isPlaying ? 1 : 0)));
-				R188607DiagnosticLog.Write("ROOM_LIST_REQUEST",
-					string.Format("connection={0} userNum={1} roomKind={2} reserved={3} page={4} requestedCount={5} candidateCount={6} firstCandidates=[{7}] last={8}",
-						Client.ConnectionId, User != null ? User.UserNum : 0, roomkindid, reserved, page,
-						getCount, list.Count, roomCandidates, last));
+				Log.Debug("ROOM_LIST legacy parse roomKind={0} reserved={1} page={2} requestedCount={3} candidateCount={4}",
+					roomkindid, reserved, page, getCount, list.Count);
 			}
 			Client.SendAsync(new GameRoom_GetRoomList(list, roomkindid, page, getCount, last));
 		}
