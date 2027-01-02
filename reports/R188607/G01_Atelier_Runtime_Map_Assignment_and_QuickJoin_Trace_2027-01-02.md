@@ -90,3 +90,36 @@ After building/restarting the current branch, one Atelier Join click is enough. 
 3. One of `ATELIER_QUICKJOIN_SELECTED_ROOM` (selected existing room MapNum) or `ATELIER_QUICKJOIN_CREATE_ROOM` (created MapNum).
 
 If those three agree with RoomInfo, the remaining visual mismatch is not explained by the QuickJoin server MapNum mapping. Only then should the specific mismatched card be identified and traced to its Client-provided map/title association. Do not seed or change MapInfo from this screenshot alone.
+
+
+## 8. Second runtime trace — Join_7 QuickJoin map assignment verified (2027-01-02 15:46 local)
+
+Source: user Library `diagnostics-20270102(2).log`, corroborated by the appended copies in `diagnostics-20270102(3).log` and `diagnostics-20270102(4).log`.
+
+Same connection `5d9e1316-000001`:
+
+- `15:46:07.081 NEXT_GAMEINFO_ACK_TX`: raw381 / logical546, `scheduleRowId=1`.
+- `15:46:32.632 RX raw207 / logical63`: payloadBytes=18.
+- `15:46:32.636 ATELIER_QUICKJOIN_REQUEST`: `roomKind=398`, `requestedMapNum=5314`, flags `2/1/3`, tail=8, `roomKindInfo=1`, Channel=61, PlayerCount=1–8, and zero eligible existing rooms.
+- `15:46:32.638 ATELIER_QUICKJOIN_CREATE_ROOM`: `createdMapNum=5314`, Channel=61, Min=1, Max=8.
+- `15:46:32.649 ATELIER_QUICKJOIN_NO_MATCH`: no eligible existing room; empty-room creation submission was made.
+- The Agent connection subsequently recorded `inGame=True` and room ID `1906928209`. The corresponding raw888 ACK in this old build was `payloadBytes=65` at `15:46:32.767`. The user had already clarified that the deliberate stage click and following close were expected during this test; this is not classified as a lobby-page crash.
+
+RoomInfo crosswalk identifies RoomKind398 as Join_7 → MapNum5314. The request and create-room diagnostic therefore match the official Client's RoomKind/MapNum pair exactly. For this selected stage, AgentServer QuickJoin did not substitute another map and did not select a mismatched existing room: there were no eligible existing rooms, and the created room's MapNum was 5314.
+
+### Why the observed 65-byte raw888 does not invalidate the later ACK patch
+
+The four-zero-DWORD R188607 shared ENTER_ROOM_ACK extension was committed after this runtime sample:
+- source commit `3432682d516bda1ab4f3d015782bc05f530008b6` at 2027-01-02 09:15:47Z (16:15:47 Asia/Bangkok), changing `GameRoom_SendRoomInfo.cs`;
+- matching Farm serializer change `6348cf4eba3ccbe14b08d61f79ff89e20424cb25` at 09:15:51Z.
+
+The raw888 65-byte sample is from 15:46 Asia/Bangkok, before those commits. It is expected to reflect the old pre-extension build; the post-patch generic RoomKind398 ACK target is 81 bytes. No Release build or live test of that later patch has yet been performed.
+
+## 9. Updated proof boundary and next action
+
+- **Proven for Join_7:** Client raw207 request parsed as RoomKind398 / MapNum5314; Server metadata was present; no existing room qualified; the Server submitted creation using MapNum5314 / Channel61 / PlayerCount1–8; connection state advanced to `inGame=True` with a room ID.
+- **Not proven by that log:** completion of RoomServer's room creation/entry handler, Client receipt/acceptance of a valid post-patch raw888, or successful MapInfo loading / goal-time behavior.
+- **Next validation is now the already-committed RoomServer ACK extension**, not another QuickJoin map-crosswalk test. After the user chooses to resume testing, build/restart RoomServer from the current branch and enter one ordinary Atelier room. For the same generic room case, check raw888 increases from the old 65 bytes to 81 bytes; correlate RoomServer logs for the room and inner messages. Keep R187237's one-byte legacy tail unchanged.
+- Keep Farm Kind75/76 as a subsequent check because `SendFarmInfo` has its own R188607 extension placement before the Farm block. Do not begin a race/GoalIn test before MapInfo rows are independently validated.
+
+No current DB mutation is required by this Join_7 evidence. No new source behavior was changed in this diagnostic analysis.
