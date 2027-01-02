@@ -624,11 +624,12 @@ namespace AgentServer.Packet
 		{
 			Account currentAccount = Client.CurrentAccount;
 			int roomkindid = reader.ReadLEInt32();
-			reader.ReadByte();
-			reader.ReadByte();
-			reader.ReadByte();
+			byte requestFlag0 = reader.ReadByte();
+			byte requestFlag1 = reader.ReadByte();
+			byte requestFlag2 = reader.ReadByte();
 			int mapnum = reader.ReadLEInt32();
-			reader.ReadLEInt32();
+			int requestTail = reader.ReadLEInt32();
+			bool isR188607Atelier = IsR188607AtelierRoomKind(Client, roomkindid);
 			IEnumerable<NormalRoom> source = Rooms.RoomList.Values.Where((NormalRoom rm) => rm.RoomKindID == roomkindid && rm.PlayerCount < rm.SlotCount && !rm.isPlaying && !rm.HasPassword && !rm.hasAfreecaTV);
 			bool hasRoomKindInfo = RoomHolder.RoomKindInfos.TryGetValue(roomkindid, out var value);
 			if (hasRoomKindInfo && (value.Channel == 46 || value.Channel == 47))
@@ -652,15 +653,41 @@ namespace AgentServer.Packet
 			// that exact map constraint even when old DBs have no RoomKindInfo row yet.
 			// Other profiles keep the legacy behavior; team-parity filtering still
 			// requires explicit Server Channel metadata above.
-			if (mapnum > 0 && (hasRoomKindInfo || IsR188607AtelierRoomKind(Client, roomkindid)))
+			if (mapnum > 0 && (hasRoomKindInfo || isR188607Atelier))
 			{
 				source = source.Where((NormalRoom w) => w.MapNum == mapnum);
 			}
-			if (source.Count() == 0)
+			int eligibleRoomCount = source.Count();
+			if (isR188607Atelier)
+			{
+				int allRoomKindCount = Rooms.RoomList.Values.Count(rm => rm.RoomKindID == roomkindid);
+				int exactMapRoomCount = Rooms.RoomList.Values.Count(rm => rm.RoomKindID == roomkindid && rm.MapNum == mapnum);
+				bool hasPlayerCount = RoomHolder.RoomKindPlayerNum.TryGetValue(roomkindid, out var playerCountInfo);
+				string roomPreview = string.Join(",", Rooms.RoomList.Values
+					.Where(rm => rm.RoomKindID == roomkindid)
+					.OrderBy(rm => rm.ID).Take(8)
+					.Select(rm => string.Format("{0}:map={1}:players={2}/{3}:playing={4}",
+						rm.ID, rm.MapNum, rm.PlayerCount, rm.SlotCount, rm.isPlaying ? 1 : 0)));
+				R188607DiagnosticLog.Write("ATELIER_QUICKJOIN_REQUEST",
+					string.Format("connection={0} userNum={1} roomKind={2} requestedMapNum={3} flags={4}/{5}/{6} tail={7} last={8} roomKindInfo={9} channel={10} playerCount={11} roomKindRooms={12} exactMapRooms={13} eligibleRooms={14} readerRemaining={15} roomPreview=[{16}]",
+						Client.ConnectionId, currentAccount.UserNum, roomkindid, mapnum,
+						requestFlag0, requestFlag1, requestFlag2, requestTail, last,
+						hasRoomKindInfo ? 1 : 0, hasRoomKindInfo ? value.Channel : -1,
+						hasPlayerCount ? string.Format("{0}-{1}", playerCountInfo.MinUser, playerCountInfo.MaxUser) : "missing",
+						allRoomKindCount, exactMapRoomCount, eligibleRoomCount, reader.Remaining, roomPreview));
+			}
+			if (eligibleRoomCount == 0)
 			{
 				// Park (roomkind 74) always quick-joins. With no room up, auto-create
 				// instead of fail ACK bodies that left Remain 17 and froze the lobby.
-				if (TryCreateRoomForQuickJoin(Client, roomkindid, last))
+				bool createSubmitted = TryCreateRoomForQuickJoin(Client, roomkindid, last);
+				if (isR188607Atelier)
+				{
+					R188607DiagnosticLog.Write("ATELIER_QUICKJOIN_NO_MATCH",
+						string.Format("connection={0} userNum={1} roomKind={2} requestedMapNum={3} createSubmitted={4}",
+							Client.ConnectionId, currentAccount.UserNum, roomkindid, mapnum, createSubmitted ? 1 : 0));
+				}
+				if (createSubmitted)
 				{
 					return;
 				}
@@ -668,6 +695,13 @@ namespace AgentServer.Packet
 				return;
 			}
 			NormalRoom normalRoom = source.OrderBy((NormalRoom _) => Guid.NewGuid()).FirstOrDefault();
+			if (isR188607Atelier)
+			{
+				R188607DiagnosticLog.Write("ATELIER_QUICKJOIN_SELECTED_ROOM",
+					string.Format("connection={0} userNum={1} requestedRoomKind={2} requestedMapNum={3} selectedRoom={4} selectedRoomKind={5} selectedMapNum={6} roomServer={7}",
+						Client.ConnectionId, currentAccount.UserNum, roomkindid, mapnum,
+						normalRoom.ID, normalRoom.RoomKindID, normalRoom.MapNum, normalRoom.RoomServerID));
+			}
 			ServerStatus.ToRoomServer(new RM_PlayerEnterRoom(currentAccount, string.Empty, normalRoom.ID, normalRoom.RoomKindID, 0, 0, last), normalRoom.RoomServerID);
 		}
 
