@@ -18,17 +18,17 @@ const startup = read('AgentServer/AgentServer/Form1.cs');
 const packetWriter = read('AgentServer/LocalCommons.Network/PacketWriter.cs');
 const netPacket = read('AgentServer/LocalCommons.Network/NetPacket.cs');
 
-const r188607CtorStart = packet.indexOf('public CompetitionEvent_NextGameInfo(byte last, DateTime scheduleStart, DateTime scheduleEnd)');
+const r188607CtorStart = packet.indexOf('public CompetitionEvent_NextGameInfo(byte last, int scheduleRowId, DateTime scheduleStart, DateTime scheduleEnd)');
 const legacyCtorStart = packet.indexOf('public CompetitionEvent_NextGameInfo(byte last)', r188607CtorStart);
 ok(r188607CtorStart >= 0 && legacyCtorStart > r188607CtorStart,
    'R188607 direct raw381 serializer overload exists while legacy constructor remains');
 
 const raw381Body = packet.slice(r188607CtorStart, legacyCtorStart);
 const expectedFields = [
+  'ns.Write(scheduleRowId);',
   'ns.Write(0);',
   'ns.Write(0);',
-  'ns.Write(0);',
-  'ns.Write(Utility.ConvertToTimestamp(scheduleStart));',
+  'ns.Write(Utility.ConvertToTimestamp(scheduleStart));
   'ns.Write(Utility.ConvertToTimestamp(scheduleEnd));',
   'ns.WriteAnsiFixed_intSize(string.Empty);',
   'ns.Write(0);',
@@ -50,8 +50,9 @@ ok(!preamble.includes('ns.Write((short)0);') &&
    !preamble.includes('ns.Write((byte)0);'),
    'raw381 parser has no result/status preamble before schedule bounds');
 const headerWords = preamble.match(/ns\.Write\(0\);/g) || [];
-ok(firstTimestamp > 0 && headerWords.length === 3,
-   'raw381 begins with exactly two header Int32 values and one row-count Int32 before timestamps');
+ok(firstTimestamp > 0 && headerWords.length === 2 &&
+   preamble.includes('ns.Write(scheduleRowId);'),
+   'raw381 begins with the matched Schedule row ID, one header Int32, and one row-count Int32 before timestamps');
 ok(packet.slice(legacyCtorStart).includes('ns.Write(1);') &&
    packet.slice(legacyCtorStart).includes('Utility.ConvertToTimestamp(DateTime.Today)'),
    'legacy one-argument packet body remains untouched');
@@ -136,6 +137,9 @@ const senderEnd = login.indexOf('public static void Logout', senderStart);
 const sender = login.slice(senderStart, senderEnd);
 ok(sender.includes('Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase'),
    'schedule sender enforces the R188607 profile');
+ok(sender.includes('int scheduleRowId = SEASON_CHANNEL_SCHEDULE_ACK.GetR188607PrimaryRowId();') &&
+   sender.includes('new CompetitionEvent_NextGameInfo(last, scheduleRowId, scheduleStart, scheduleEnd)'),
+   'raw381 sender uses the primary row ID resolved from the same raw2117 Schedule serializer source');
 ok(sender.includes('DateTime scheduleStart = scheduleNow.Date.AddHours(scheduleNow.Hour);') &&
    sender.includes('DateTime scheduleEnd = scheduleStart.AddMinutes(59);'),
    'sender derives HH:00 through HH:59:00 from the current hour rather than hardcoding 04:00');
