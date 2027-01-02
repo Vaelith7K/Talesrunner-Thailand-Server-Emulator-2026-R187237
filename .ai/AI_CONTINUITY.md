@@ -3204,3 +3204,11 @@ Next: user must build/restart RoomServer from this branch, then test normal/Park
 - QWORD2-only raw561 writer is inside Party Channel room UI update code. Context is confirmed; request semantic is not. Nearby `onRecvGuildMatchSearchingPartyStartACK` callback string is insufficient to equate it with SearchingPartyStart. Separate QWORD2 + length-prefixed 8-byte writer at `0x1415149DF` is another shape.
 - The 11-byte raw561 frame remains ambiguous between QWORD2 and QWORD4 from length alone; timing/context favors QWORD4 but does not prove body content.
 - Detailed report updated with caller table and explicit proof boundary. No source/DB/Client/resource/opcode/config changes, no build, no tests executed, no live Client proof. User had stopped servers; no restart requested. G01 Atelier remains implementation priority.
+
+## 2027-01-02 — R188607 raw561 tag-6 parser update (static source readback only)
+
+- Client caller proof: `_bindBtnOpenOccupationRankUI` sends tag6 command1 start=1/count=10, then command0 my-guild rank. Server adapter corrected to full QWORD tag6 validation, command DWORD at packet offset10, command0 body12, command1 body20 (start/count offsets14/18).
+- Tag6 command2 corrected for parser positions only (UInt16 length at offsets14/15, body=18+length, trailing count at16+length) but stays withheld because search DB contract is unknown.
+- Source commit `57d33ac2d01f81f97d5dc74f659bf9d6099740e0`; static acceptance script added at `tools/tests/r188607_guildmatch_occupation_rank_raw561_contract_acceptance.js`, commit `0d1a5859a830d90881ae7b105c98c78acae384ba`.
+- QWORD2 Party Channel and QWORD4 lobby-init variants remain fail-closed/unhandled; no semantics or ACKs invented. QWORD4 likely matches the 11-byte raw561 frame after raw1378, but frame body was not captured.
+- GitHub readback confirms source/test text. JS test not run, no C# build or live test/deployment. No DB/Client/resource/opcode changes. G01 Atelier remains active priority; GuildMatch remains a separate side track.
