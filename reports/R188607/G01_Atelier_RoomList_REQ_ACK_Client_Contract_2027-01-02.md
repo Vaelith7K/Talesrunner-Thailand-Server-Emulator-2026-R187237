@@ -104,3 +104,27 @@ After the AgentServer build containing these two diagnostics is running, capture
 - existing PartyUserInfo/SeasonChannelSchedule/PlayerCount traces.
 
 Only investigate this RoomList path further when the request's RoomKind is actually an Atelier stage kind. Otherwise keep it separate from the main Atelier card-eligibility investigation.
+
+## 2027-01-02 correction — the raw1015 request belongs to the ranking page, not Atelier RoomList
+
+This section supersedes the earlier Request interpretation above. The raw991 ACK parser and Server type-0 row-width comparison remain valid as a packet-format comparison, but the raw1015 request must not be treated as an Atelier stage-list request.
+
+### Exact Client owner / caller
+
+- RTTI at the vtable containing callback 0x1413155E0 resolves to CTRRankPageDialogBase and derived CTRRankSportsDialogPage.
+- Its SearchBt control is resolved by callback 0x1413155E0, then invokes wrapper 0x141315E90.
+- Nearby resource strings include INPUT_NICKNAME_IN_SEARCHEDIT, nickname%d, RankBtn, Weekly, Monthly and RANKING_FARM_SUB_MESSAGE.
+- The one direct callsite to raw1015 writer 0x140720AB0 is 0x1413160EC.
+- In this sender path, the DWORD comes from this+0x60. The period/category setter 0x141315E30 explicitly sets this+0x60=14 and resets page index this+0x50=0; the DWORD is therefore the ranking page size (14), not an Atelier RoomKind.
+- The last BYTE is this+0x2C, which is set by ranking filter controls (including Weekly and Monthly) and resets the ranking page index.
+- The search text is obtained from the child object at this+0x20, virtual slot +0x28; the string is used by the nickname-search field.
+- The first BYTE originates from the ranking page object at this+0x28; its exact category meaning remains neutral in this report.
+
+### Correct scope
+
+- This Request is part of the ranking page's SearchBt/nickname search, not the ten local Atelier SelectMode entries.
+- The current Server fixed-width parser mismatch is an independent R188607 ranking/search protocol issue. Park it outside G01 Atelier; do not use it to change RoomKinds392–402, stage availability or the EventChannel schedule.
+- Do not infer a dependency from the nearby raw1015 log timing during EventChannel initialization. It may be a separate ranking UI request in the same lobby session.
+- The raw991 ACK contract section remains a standalone parser/serializer comparison; it does not establish that raw991 drives Atelier card visibility.
+
+The corrected active Atelier frontier is in .ai/NEXT_TASKS.md; exact stage-entry predicates are documented in G01_Atelier_RoomInfo_Entry_Eligibility_Conditions_2027-01-02.md.
