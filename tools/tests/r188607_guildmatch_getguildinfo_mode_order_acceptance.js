@@ -47,6 +47,14 @@ check(protocol.includes('bodyBytes == 8') &&
 check(protocol.includes('PendingGuildMatchGetGuildInfoSequences.Dequeue()') &&
       protocol.includes('Handle_GetGuildInfoRequestCore(client, new byte[3], pendingLast, 1378, 1447, "R188607")'),
   'mode selector drains pending requests and replays an empty-body raw1378 using its original sequence');
+check(protocol.includes('lock (account.GuildMatchWaitingRoomLock)') &&
+      protocol.indexOf('lock (account.GuildMatchWaitingRoomLock)') < protocol.indexOf('account.GuildMatchType = 4') &&
+      protocol.indexOf('account.GuildMatchType = 4') < protocol.indexOf('PendingGuildMatchGetGuildInfoSequences.Dequeue()'),
+  'mode cache publication and queue drain occur under the same lock');
+check(getGuild.includes('modeBecameReady') &&
+      getGuild.includes('matchType = account.GuildMatchType') &&
+      getGuild.includes('Handle_GetGuildInfoRequestCore(client, packet, last, requestWire, ackWire, profileName)'),
+  'core rechecks mode under the queue lock and retries immediately if mode became ready before enqueue');
 check(protocol.includes('bodyBytes == 10') &&
       protocol.includes('R188607_GUILDMATCH_WORD2_QWORD2_WITHHELD') &&
       protocol.includes('bodyBytes == 11') &&
