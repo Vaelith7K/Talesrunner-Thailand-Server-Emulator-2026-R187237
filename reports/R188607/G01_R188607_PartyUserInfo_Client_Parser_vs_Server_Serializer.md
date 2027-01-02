@@ -1098,3 +1098,35 @@ R188607 now has an overload that reads both PartyType and EventType:
 - it writes zero into the Account SubPartyType when no active SubParty mapping exists, rather than retaining a value from an older event.
 
 The legacy overload remains for non-R188607 profiles. The wire serializer itself is unchanged. This DB result set provides scalar fields only and does not define the Client parser's nested byte-pair maps, footer DWORDs or second keyed collection; do not claim the populated serializer is now compatible.
+
+## 27. Reconfirmed direct TypeID47 consumer and separation from stage-card eligibility — 2027-01-02
+
+### 27.1 First collection has a direct EventType34 → TypeID47 point consumer
+
+- The first top-level PartyUserInfo collection is keyed by the row's BYTE `eventType`; the two following DWORDs are retained as the key's `point` and `accPoint` values in the Client pair store at `CNetClientManager+0x96F0`.
+- Client method `0x14016E940` is a TypeID47-side consumer: it reads the currently selected EventType from `this+0x1E8`, looks up that key in `CNetClientManager+0x96F0`, and takes the first DWORD from the pair for the point display/property update path.
+- The TypeID47 constructor/setting path already uses `useCompetitionEvent` as the selected active event number; current known R188607 value is 34. Thus a PartyUserInfo first-collection row with `eventType=34` supplies the point data that the TypeID47 page reads.
+- The request/ACK route is raw327 / logical358. The ACK header PartyType/SubPartyType is read before the first-collection loop and stored at manager `+0x9788/+0x978A`; PartyType148 passes the previously recovered TypeID47 gate.
+
+### 27.2 The remaining collections are separate state updates, not proven Join-card gates
+
+- The `+0x2158` event-manager vtable resolves to `CTRNetEventHandler` wrapper `0x141625C40`. It conditionally forwards data to the optional CTRLobbyUI listener at `CTRLobbyUI+0x2D00+0x30`, slot `+0x40`.
+- Independently of that optional listener, the wrapper merges the second parsed collection into a Client global state model at `0x142B045F0+0x40`; two footer DWORDs are copied into the payload for keyed record 20001 at offsets `+0x48/+0x4C`.
+- The wrapper also submits four fixed MissionMsgDispatcher type-1 pairs `(48,1)`, `(27,1)`, `(28,1)`, `(93,1)`. Those update/replay the generic Client mission/condition state path. They are not RoomKind IDs and must not be inserted into the Atelier stage or RoomKind tables.
+- The current evidence establishes PartyUserInfo's direct TypeID47 use for the EventType34 point pair and its separate Mission/global-state side effects. It does **not** establish that the nested collections or the four message IDs decide whether Join_1…Join_10 exist or are eligible.
+
+### 27.3 Exact Server comparison and remaining uncertainty
+
+- Current `CompetitionEventHandle.competitionEvent_partyUserInfo` reads result columns `partyType`, `eventType`, `SubPartyType`, `point`, `accPoint`, `rewardLevel`, and `ReceivedSeasonPassRewardLevel`; for R188607 it selects the outgoing header SubPartyType only from the active EventType34/effective PartyType row, but preserves every returned event row in the list.
+- Current `CompetitionEvent_PartyUserInfo` writes the initial row fields `eventType`, `point`, `accPoint`, then widens `rewardLevel` into the DWORD that Client reads as `nestedCount`. It then writes `ReceivedSeasonPassRewardLevel` as a DWORD, another DWORD zero, and one final DWORD after all rows.
+- Client instead expects `nestedCount` BYTE key/value pairs plus one trailing BYTE per first-level row, then two footer DWORDs and a separately counted second collection. The C# model has no corresponding pair-list fields, trailing flag or second top-level collection model.
+- The zero-row Server branch writes exactly three DWORD zeros after the first count, which matches the Client's two footer DWORDs plus a zero second-collection count. This is structural layout parity for the empty path only.
+- For a populated row, the first three row fields align with the TypeID47 point pair, but the remaining serialized data is not the Client's nested grammar. The actual runtime row count and values for the affected user are not present in the current analysis workspace; do not assume that the procedure returns zero rows or that `rewardLevel` equals the required nested count.
+
+### 27.4 G01 decision
+
+- Keep PartyUserInfo as a confirmed source for TypeID47 EventType34 point data; do not conflate its payload with raw1409 PartyInfo, raw1453 TodayGame, raw2117 SeasonChannelSchedule, raw694 PlayerCount or raw207 QuickJoin.
+- The populated serializer mismatch needs a later source-backed correction for point/reward/mission state. It is not yet a proven gate for the ten Atelier stage entries. Do not add guessed nested key/value pairs or alter reward levels to zero.
+- The immediate stage-list investigation remains the Server-backed predicates consuming the raw2117 schedule/list and the local Atelier RoomInfo rows. The later room-entry metadata (RoomKindInfo/MapInfo/PlayerCount) remains a separate playability gate.
+
+Verification: current Server source was fetched from the active branch and compared against the SHA-verified Client disassembly and existing report evidence. No production Server change, DB mutation, C# build, AgentServer restart or live Client test was performed in this addendum.
