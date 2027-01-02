@@ -15493,3 +15493,10 @@ Correct method: extract the exact Type47/2025 Atelier business predicates (IDs, 
 - Detailed report: `reports/R188607/G01_R188607_PublicFarm_PRF1_ProfileEnvelope_Fix_2027-01-03.md`, commit `c7f8610391c91741f6508282d205ee11dc0540e4`.
 - `.ai/NEXT_TASKS.md` updated; consolidated future test batch needs **both AgentServer and RoomServer** due this AgentServer correction plus RoomServer ACK serializers. Sequence: Join_7 ordinary room/raw888 81 bytes → Private Farm75 → Guild Farm76 → new Public Farm create → join existing Public Farm.
 - User's Servers remain shut down. No test/restart/build request now. No SQL or DB changes, no Client/resource modifications, no GoalIn test. No build, Node script execution, or live runtime acceptance was performed.
+
+## 2027-01-03 — Public Farm test assertion corrected to the actual serializer type
+
+- Verified declaration and AgentServer callsite from source: file RM_CreatePublicFarmRoom_Player.cs declares and constructs RM_CreatePublicFarmRoom_PlayerInfo, not RM_CreatePublicFarmRoom_Player. The source fix itself was correct; one newly-authored static-test assertion had the shortened type name.
+- Corrected the assertion to new RM_CreatePublicFarmRoom_PlayerInfo(currentAccount, roomsetting, FarmUniqueNum, last), updated report wording, and refreshed NEXT_TASKS. Test correction commit 4836e39324e3729b188ece64e86455c2b9ddea0a; report commit 6fde2ae77c3cc792eefafddf862576919b1125ff; NEXT_TASKS correction commit 2cf5eb34f80a3e7c95a3b42d27e4b2e4fd3e1438.
+- Final in-memory source/readback validation passed 14/14 across the public producer marker and profile bytes, actual AgentServer callsite/opcode, other three producers, common RoomServer parser guards, RoomServer dispatch, Farm handler, SendFarmInfo extension placement, test source and report.
+- This remains static inspection only. The Node script was not executed, no .NET SDK is available in this environment for a C# Release build, no AgentServer/RoomServer restart or live Farm/Room test was performed. User's Servers remain off.
