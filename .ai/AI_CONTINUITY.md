@@ -3185,3 +3185,12 @@ Next: user must build/restart RoomServer from this branch, then test normal/Park
 - Farm raw1886 requests are translated and raw1105 responses are submitted; this is not proof of a room join. There is no raw824 in recent packets.
 - Report: `reports/R188607/GuildMatch_R188607_AgentLog_Raw561_Length_and_Raw1378_ACK_Gates_2027-01-02.md` (commit fdb782ca047d6d94ad8fe695fdf3276d340c78a9); WORKLOG commit 5af14db73b27b9ef57b9d8b17480ea3a30cc1a30.
 - Next evidence: AgentServer application log for 19:55:58.7–19:56:00 and RoomServer log for 19:55:45–19:56:15. Keep this separate from G01 Atelier; do not change DB or packet parser without Client writer evidence.
+
+
+## 2027-01-02 — Client GuildMatch writer contract cross-check (no server restart required)
+
+- Client exe `trgame_unpacked(1).exe` SHA `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. raw1378 writer VA `0x140707E50` writes only 2-byte opcode then submits; empty body/3-byte frame is confirmed.
+- raw561 Client tag-6 writers at VAs `0x140709940`, `0x140709B20`, `0x140709DC0` use an 8-byte value-6 header; command starts at packet offset 10. AgentServer parser currently reads command at offset8 and expects command0/1 body lengths 10/18, two bytes early/short. Apparent two-byte mismatch; do not patch only the min length.
+- Distinct raw561 variants at VAs `0x1410FF61F` / `0x1411790C3` send 8-byte value4/value2 body; either matches observed 11-byte frame. Exact variant cannot be distinguished because the current diagnostic capture is metadata-only.
+- No source/DB/Client/resource changes. User has shut servers down; no new runtime capture requested. Next static action: map raw561 qword2/qword4 callsites and all tag-6 subcommands, then define exact parser contracts. Raw1378 no-ACK condition still needs server app-log rejection detail on a future ordinary test, unless persisted logs are available.
+- Detailed report updated: `reports/R188607/GuildMatch_R188607_AgentLog_Raw561_Length_and_Raw1378_ACK_Gates_2027-01-02.md` (commit 68127cad01d114c15a0beeb2df2f5143ef292e2a); WORKLOG commit a38be6e1767fb23ef777f2e83deae8e081fbc44e.
