@@ -58,11 +58,21 @@ namespace AgentServer.Packet.Send
 			foreach (ScheduleEntry entry in entries)
 			{
 				// Client parser 0x1407B3180 reads the Int32 row ID before its three strings.
-				// This is the original row order and is shared by all Client profiles.
 				ns.Write(entry.Id);
 				ns.WriteAnsiFixed_intSize(entry.Start);
-				ns.WriteAnsiFixed_intSize(entry.End);
-				ns.WriteAnsiFixed_intSize(entry.Kinds);
+				if (useR188607WireLayout)
+				{
+					// R188607 SelectMode splits string #2 by comma and searches for
+					// MapImg{RoomKindID} keys. EndDate belongs in string #3.
+					ns.WriteAnsiFixed_intSize(BuildR188607MapImageKeys(entry.Kinds));
+					ns.WriteAnsiFixed_intSize(entry.End);
+				}
+				else
+				{
+					// Keep the established legacy order unchanged for other profiles.
+					ns.WriteAnsiFixed_intSize(entry.End);
+					ns.WriteAnsiFixed_intSize(entry.Kinds);
+				}
 			}
 			Log.Information(
 				"SeasonChannelSchedule profileLayout={ProfileLayout} activeEventType={EventType} source={Source} entries={Count} first={First} autoAddedAtelierKinds={AutoAdded}",
@@ -93,6 +103,46 @@ namespace AgentServer.Packet.Send
 		}
 
 		private const string AtelierRoomKinds = "392,393,394,395,396,397,398,399,400,402";
+
+		private static string BuildR188607MapImageKeys(string roomKinds)
+		{
+			List<string> values = new List<string>();
+			HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+			if (string.IsNullOrWhiteSpace(roomKinds))
+			{
+				return string.Empty;
+			}
+
+			foreach (string token in roomKinds.Split(','))
+			{
+				string value = token.Trim();
+				if (value.Length == 0)
+				{
+					continue;
+				}
+
+				string mapImageKey;
+				if (value.StartsWith("MapImg", StringComparison.Ordinal))
+				{
+					mapImageKey = value;
+				}
+				else if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int roomKindId))
+				{
+					mapImageKey = "MapImg" + roomKindId.ToString(CultureInfo.InvariantCulture);
+				}
+				else
+				{
+					// Preserve nonnumeric operator tokens; do not silently discard data.
+					mapImageKey = value;
+				}
+
+				if (seen.Add(mapImageKey))
+				{
+					values.Add(mapImageKey);
+				}
+			}
+			return string.Join(",", values);
+		}
 
 		private static string AppendRoomKinds(string current, string additional)
 		{
