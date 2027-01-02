@@ -132,7 +132,7 @@ namespace RoomServer.Packet
 						password.Length, normalRoom.HasPassword, normalRoom.IsStepOn, normalRoom.ItemType);
 					User.SendAsync(new GameRoom_GoodsInfo(normalRoom, last));
 					User.SendAsync(new GameRoom_EnterRoomOK(last));
-					User.SendAsync(new GameRoom_SendRoomInfo(normalRoom, last, User.RoomPos));
+					User.SendAsync(new GameRoom_SendRoomInfo(normalRoom, User.ProtocolProfileId, last, User.RoomPos));
 					try
 					{
 						User.SendAsync(new GameRoom_SendPlayerInfo(User, normalRoom.RoomKindID, last));
