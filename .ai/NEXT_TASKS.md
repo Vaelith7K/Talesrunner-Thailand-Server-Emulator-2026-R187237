@@ -47,3 +47,9 @@
 - Type155, Auction, SeasonPass and unrelated systems.
 
 **No database mutation is justified from current Client eligibility evidence.**
+
+## Parked separate protocol issue — Royal Rumble ChannelInfo
+
+- raw1463/logical1811 + raw350/logical2055 is not the Atelier stage-card path. Client sender 0x1407296B0 is called from CTRCompetitionChannelRoomModeUI, whose openUI data uses gui/lobby/RoyalRumble/* and controls RumbleTime / CompetitionChannelMapListDlg.
+- Client request is Int32 count + count Int32 IDs; current LobbyHandle reads only the first Int32 and discards the ID array. Client raw350 parser accepts status0 only, then reads two Int64 time fields; current Server serializer sends status1 plus three Int32 zeros, entering the Client failure callback.
+- This mismatch is recorded in reports/R188607/R188607_RoyalRumble_ChannelInfo_Request_ACK_Contract_2027-01-02.md. It is a real separate compatibility issue but has no proven dependency on TypeID47 Atelier. Do not fix or source its timestamps in G01.
