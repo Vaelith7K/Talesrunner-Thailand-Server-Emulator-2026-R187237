@@ -1079,7 +1079,7 @@ namespace RoomServer.Structuring
 					Client.SendAsync(new GameRoom_EnterRoomOK(last));
 					if (RoomKindID != 75 && RoomKindID != 76)
 					{
-						Client.SendAsync(new GameRoom_SendRoomInfo(this, last, Client.RoomPos));
+						Client.SendAsync(new GameRoom_SendRoomInfo(this, Client.ProtocolProfileId, last, Client.RoomPos));
 					}
 					else
 					{
