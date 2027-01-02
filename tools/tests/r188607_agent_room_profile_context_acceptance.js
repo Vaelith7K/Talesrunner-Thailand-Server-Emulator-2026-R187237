@@ -42,7 +42,7 @@ function orderedProfileEnvelope(source, label, nextField) {
 check('public-farm-create-envelope-carries-prf1-before-farm-fields',
   orderedProfileEnvelope(publicFarm, 'publicFarm', 'ns.Write(FarmUniqueNum);'));
 check('agent-public-farm-create-route-uses-public-farm-envelope-producer',
-  agentFarmHandler.includes('new RM_CreatePublicFarmRoom_Player(currentAccount, roomsetting, FarmUniqueNum, last)') &&
+  agentFarmHandler.includes('new RM_CreatePublicFarmRoom_PlayerInfo(currentAccount, roomsetting, FarmUniqueNum, last)') &&
   publicFarm.includes('ns.WriteOP(RMProtocol.RM_EnterPublicFarm_PlayerInfo_REQ);'));
 check('private-farm-create-envelope-carries-prf1-before-farm-fields',
   orderedProfileEnvelope(privateFarm, 'privateFarm', 'ns.Write(FarmUniqueNum);'));
