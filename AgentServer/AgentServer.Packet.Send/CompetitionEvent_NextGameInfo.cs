@@ -16,9 +16,19 @@ namespace AgentServer.Packet.Send
 		/// offsets +0x9708/+0x9710 consumed by the Atelier ScheduleInfo renderer.
 		/// </summary>
 		public CompetitionEvent_NextGameInfo(byte last, DateTime scheduleStart, DateTime scheduleEnd)
+			: this(last, 0, scheduleStart, scheduleEnd)
+		{
+		}
+
+		/// <summary>
+		/// R188607 per-stage consumer uses the first raw381 DWORD to select the
+		/// matching row ID from the raw2117 Schedule list. Caller supplies the ID
+		/// from the same Schedule source used by SEASON_CHANNEL_SCHEDULE_ACK.
+		/// </summary>
+		public CompetitionEvent_NextGameInfo(byte last, int scheduleRowId, DateTime scheduleStart, DateTime scheduleEnd)
 		{
 			ns.WriteOP(Opcodes.eServer_COMPETITION_EVENT_NEXT_GAMEINFO_ACK);
-			ns.Write(0);                 // schedule header field 1
+			ns.Write(scheduleRowId);     // must match raw2117 row ID at Client row+0x60
 			ns.Write(0);                 // schedule header field 2
 			ns.Write(0);                 // schedule record count
 			ns.Write(Utility.ConvertToTimestamp(scheduleStart));
