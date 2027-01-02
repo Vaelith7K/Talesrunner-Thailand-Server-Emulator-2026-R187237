@@ -398,6 +398,13 @@ namespace AgentServer.Network.Connections
 							ushort diagnosticRawOpcode = Profile.Tx.Resolve(logicalOpcode, out diagnosticMapApplied);
 							TrackR188607Packet("TX_SUBMITTED", "NetPacket", diagnosticRawOpcode, logicalOpcode,
 								diagnosticMapApplied, payload.Length, framedPacket.Length);
+							if (logicalOpcode == (ushort)Opcodes.eServer_ROOM_LIST_ACK)
+							{
+								R188607DiagnosticLog.Write("ROOM_LIST_ACK_TX",
+									string.Format("connection={0} userNum={1} logical={2} raw={3} map={4} payloadBytes={5} payloadHex={6}",
+										ConnectionId, CurrentAccount.UserNum, logicalOpcode, diagnosticRawOpcode,
+										diagnosticMapApplied, payload.Length, BitConverter.ToString(payload)));
+							}
 							if (logicalOpcode == (ushort)Opcodes.eServer_SEASON_CHANNEL_SCHEDULE_ACK ||
 								logicalOpcode == (ushort)Opcodes.eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_ACK)
 							{
