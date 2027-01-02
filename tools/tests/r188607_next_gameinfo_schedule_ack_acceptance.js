@@ -29,7 +29,7 @@ const expectedFields = [
   'ns.Write(scheduleRowId);',
   'ns.Write(0);',
   'ns.Write(0);',
-  'ns.Write(Utility.ConvertToTimestamp(scheduleStart));
+  'ns.Write(Utility.ConvertToTimestamp(scheduleStart));',
   'ns.Write(Utility.ConvertToTimestamp(scheduleEnd));',
   'ns.WriteAnsiFixed_intSize(string.Empty);',
   'ns.Write(0);',
