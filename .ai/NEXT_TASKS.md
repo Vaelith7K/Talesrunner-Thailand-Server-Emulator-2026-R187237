@@ -1,6 +1,14 @@
-# CURRENT G01 NEXT ACTION — Correlate Atelier Join MapNum with the selected server room (2027-01-02)
+# CURRENT G01 NEXT ACTION — Validate the post-fix R188607 room-entry ACK (2027-01-03)
 
 **Controlling instruction:** Treat R188607 Client and game resources as complete/correct. Read Client for business conditions/contracts only. Do not investigate GUI rendering/resource defects or modify Client assets.
+
+## Latest runtime result — QuickJoin crosswalk is verified for Join_7
+
+- New readback from `diagnostics-20270102(2).log` (repeated in (3)/(4)) captures one same-connection Join_7 test: `raw207/logical63` → `roomKind=398`, `requestedMapNum=5314`; RoomKindInfo exists with Channel61; PlayerCount is 1–8; no eligible existing room was found; AgentServer submitted empty-room creation with `createdMapNum=5314`; connection then reached `inGame=True`, room ID `1906928209`.
+- Official `atelier_roominfo.txt` defines Join_7 / RoomKind398 → MapNum5314. The requested and created map are identical. Do not keep investigating or modify the AgentServer RoomKind→MapNum crosswalk based on this test.
+- The raw888 ACK in this test was 65 bytes because the test occurred at 15:46 Bangkok, before the common 16-byte ACK patch was committed at 16:15 Bangkok. The 65-byte observation is pre-patch evidence, not a failed test of the current code. The post-patch expected generic room ACK size is 81 bytes.
+- Detailed update: `reports/R188607/G01_Atelier_Runtime_Map_Assignment_and_QuickJoin_Trace_2027-01-02.md` (commit `54db7bbf03a9e1282e8fab09df605e5d7dca50ed`).
+- raw1453 TodayGame was also traced to `CTREventChannelRenewalManager` and the separate `CTRRewardItem_MultiViewDlg` model; the resource's Class20001 is Renewal “Lobby”, while Atelier uses the normal EventChannel TeamIndex148 configuration. No direct dependency on TypeID47 Atelier eligibility was found. Keep the malformed TodayGame ACK issue separate; see `reports/R188607/G01_Atelier_Raw1453_TodayGame_Renewal_Manager_Scope_Exclusion_2027-01-03.md` (commit `b2d082be79272997795c569fc4faffff51bcd501`).
 
 ## Latest runtime result
 
@@ -43,19 +51,19 @@ Join_7/8/9 deliberately reuse MapNum5314. The three similar thumbnails on the ri
 
 ## Next actions
 
-1. Build AgentServer Release from the latest branch and restart it; no DB changes are needed.
-2. Open Atelier and click one stage whose MapNum appears wrong. The intentional disconnect after the click is not the current diagnostic target.
-3. Correlate `NEXT_GAMEINFO_ACK_TX scheduleRowId` with `SeasonChannelSchedule row id`; then correlate `ATELIER_QUICKJOIN_REQUEST roomKind/requestedMapNum` with `ATELIER_QUICKJOIN_SELECTED_ROOM selectedMapNum` or `ATELIER_QUICKJOIN_CREATE_ROOM createdMapNum`.
-4. If request RoomKind/MapNum matches the official pair and the selected/created room MapNum matches too, the Server crosswalk is not the source of the displayed-map mismatch. Only then identify the specific local Join entry whose title/image association looks wrong; do not invent a DB fix.
-5. Do not begin another race/GoalIn test until the missing MapInfo records are checked independently.
+1. The user has stopped all Servers. No action is required from the user now; do not ask for another Client test until ready.
+2. The immediate validation target is the already-committed R188607 shared `ENTER_ROOM_ACK` extension in RoomServer. When testing resumes, build/restart RoomServer from this branch; AgentServer need not be rebuilt solely for the ACK serializer change.
+3. Enter one ordinary Atelier stage (Join_7 / RoomKind398 is already proven to request MapNum5314 and create MapNum5314). Check that generic raw888 payloadBytes is 81 (previous pre-patch sample was 65), that RoomServer processes the room messages for room `1906928209` or the new test's room ID, and that the Client accepts the room-entry ACK.
+4. If generic room entry succeeds, test Farm Kind75/76 separately; their `SendFarmInfo` serializer places the same 16-byte extension before the Farm-specific block. Capture its serialized byte count and RoomServer log.
+5. Keep normal race/GoalIn disabled until the seven Atelier `tblMapInfo` rows for maps 5314, 5315, 80301, 80302, 5316, 5317 and 5318 are independently confirmed. No map seed or DB mutation follows from the QuickJoin trace.
 
 ## Keep separate
 
 - raw2117: Schedule row list; current runtime payload now confirms numeric RoomKind CSV in string #2.
 - raw381: Schedule selector/time bounds; new TX diagnostics now make the first DWORD visible.
 - raw694: PlayerCount Min/Max; runtime confirms 1–8 for the ten RoomKinds.
-- raw207: one selected-stage QuickJoin request; now instrumented to capture its exact pair and chosen room.
-- raw1453 TodayGame, raw327 PartyUserInfo nested mission/global state, raw1015 ranking search, raw350 Royal Rumble remain separate.
+- raw207: Join_7/RoomKind398 → requested MapNum5314 → created MapNum5314 is runtime-verified; no Agent crosswalk correction is needed for this sample.
+- raw1453 TodayGame is scoped to the EventChannelRenewal manager path; no direct TypeID47 Atelier gate was found. Its malformed ACK remains a separate issue. raw327 PartyUserInfo nested mission/global state, raw1015 ranking search, and raw350 Royal Rumble remain separate.
 
 **No DB mutation or MapInfo seed is justified by the current screenshot/log alone.**
 
