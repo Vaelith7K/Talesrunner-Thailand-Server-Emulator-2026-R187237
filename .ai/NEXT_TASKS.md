@@ -1,80 +1,66 @@
-# CURRENT G01 NEXT ACTION — Verify R188607 Schedule row-key / RoomKind status contract at runtime (2027-01-02)
+# CURRENT G01 NEXT ACTION — Correlate Atelier Join MapNum with the selected server room (2027-01-02)
 
-**Controlling instruction:** Treat R188607 Client and game resources as complete/correct. Read Client code for business conditions, status predicates and parser contracts; compare with Server/DB. No GUI/render/resource investigation or Client modification.
+**Controlling instruction:** Treat R188607 Client and game resources as complete/correct. Read Client for business conditions/contracts only. Do not investigate GUI rendering/resource defects or modify Client assets.
 
-## Confirmed Type47 / Atelier conditions
+## Latest runtime result
 
-- TypeID47 is 2025 Atelier. `useCompetitionEvent=34` is ClientVisible; PartyType148 passes the strict Client gate `147 < PartyType < 150`.
-- The ten local RoomInfo entries are Join_1…Join_10 → RoomKinds392–400/402 and maps5314/5315/80301/80302/5316/5317/5314/5314/5314/5318. The only explicit per-button Client entry rule is Join_2 running distance >=0.
-- The Client builds those ten base records locally from RoomInfo. Server RoomKind data is overlaid later; PlayerCount is already populated and acknowledged for all ten RoomKinds at Min1/Max8 from the operator-applied reversible test. Do not reapply or modify those rows.
-- raw207 QuickJoin is sent only after a selected Join action. AgentServer requires RoomKindInfo to create the room; the tested RoomKindInfo 54/61/3 values are candidate values, while seven Atelier MapInfo rows remain missing and block safe race start/GoalIn. Do not start a race or guess MapInfo.
+- User screenshot shows the Atelier page and ten local stage slots; the user confirms the intentional stage click caused the subsequent game/connection close and does not regard that close as a new lobby-page issue.
+- `diagnostics-20270102(1).log` confirms `useCompetitionEvent=34` ClientVisible, and raw2117/logical2125 payload 93 bytes with rowCount1, rowId1, Start `2026-01-01 00:00:00`, string #2 numeric RoomKind CSV `392,393,394,395,396,397,398,399,400,402`, string #3 End `2099-12-31 23:59:59`.
+- `PLAYERCOUNT_REQUEST_HANDLED` confirms all ten RoomKinds 392–400/402 with Min=1 / Max=8.
+- raw207/logical63 was received at `15:33:24.003`; Server then sent room-inner/game-state packets and was inGame with a room ID before the remote Client closed the connection at `15:33:24.995`. User states this was expected from the deliberate test click; do not misclassify as a lobby crash.
+- This diagnostic file has no raw381 payload event, so the displayed `15:00 ~ 15:59` label is consistent with the test time but does not independently prove which row ID was sent in raw381.
 
-## Newly confirmed raw2117 / raw381 stage-status contract
+## Official RoomKind / MapNum pairs
 
-- raw2117/logical2125 Client parser `0x1407B3180` stores each row as Int32 rowId followed by three length-prefixed strings; rowId is retained at row+0x60.
-- raw381/logical546 direct parser `0x140762200` writes its first Int32 to `CNetClientManager+0x9700`, and start/end timestamps to `+0x9708/+0x9710`.
-- SelectMode updater `0x140D4EA20` compares Manager+0x9700 to each parsed Schedule row+0x60. It invokes per-room updater `0x140D50DD0` only for an exact row-ID match. Before this patch the Server sent raw381 key 0 while raw2117 emitted row ID1: this prevented the row from being selected.
-- `0x140D50DD0` splits Schedule row string #2 on commas and checks the plain numeric RoomKindID token (example `392`) against the token list. If that token is absent, the corresponding RoomKind status processing is skipped. Therefore string #2 must carry numeric RoomKind CSV, not EndDate.
-- The Client also resolves `MapImg1`…`MapImg10` from the local Join control index; those are UI control names and are not RoomKind IDs. Do not convert RoomKind392 into `MapImg392`.
-- R188607 raw2117 rows now serialize as `rowId, Start, numeric RoomKind CSV, End`; non-R188607 profiles retain the previous `rowId, Start, End, Kinds` layout.
-- R188607 raw381 now takes the primary row ID from `SEASON_CHANNEL_SCHEDULE_ACK.GetR188607PrimaryRowId()` (first valid override row, otherwise the same default ID1) instead of hardcoded zero. `LoginTrafficManager` passes and logs that same ID.
-- Detailed report: `reports/R188607/G01_Atelier_SeasonSchedule_Client_JoinState_Contract_2027-01-02.md` (commit `92953001ce56061723c594a2a53e99ba9d56f252`).
+Rechecked against Research `script/eventchannel/winter2025/atelier_roominfo.txt` (SHA `e4de55a02815115cf80631a8c03d3fd855dd3290`). Server `TryGetR188607AtelierMapNum` matches all ten exactly:
+
+| Join | RoomKind | MapNum |
+|---|---:|---:|
+| Join_1 | 392 | 5314 |
+| Join_2 | 393 | 5315 |
+| Join_3 | 394 | 80301 |
+| Join_4 | 395 | 80302 |
+| Join_5 | 396 | 5316 |
+| Join_6 | 397 | 5317 |
+| Join_7 | 398 | 5314 |
+| Join_8 | 399 | 5314 |
+| Join_9 | 400 | 5314 |
+| Join_10 | 402 | 5318 |
+
+Join_7/8/9 deliberately reuse MapNum5314. The three similar thumbnails on the right of the user's screenshot may be consistent with this local data; do not change the map crosswalk based on repetition alone.
+
+## New R188607-only diagnostics committed
+
+- `NEXT_GAMEINFO_ACK_TX`: records raw381 logical payload hex and first DWORD `scheduleRowId` after write submission.
+- `ATELIER_QUICKJOIN_REQUEST`: logs decoded RoomKind, requested MapNum, three neutral byte flags, tail DWORD, RoomKindInfo Channel, PlayerCount Min/Max, counts of existing rooms / exact MapNum rooms / eligible rooms, and a compact room preview without room names.
+- `ATELIER_QUICKJOIN_SELECTED_ROOM`: records the existing room selected and its actual MapNum.
+- `ATELIER_QUICKJOIN_NO_MATCH`: records whether no-room fallback creation was submitted.
+- `ATELIER_QUICKJOIN_CREATE_ROOM`: records actual MapNum/Channel/Min/Max resolved for the new Atelier room.
+- No QuickJoin filter, MapNum crosswalk, room-creation condition, DB value, MapInfo row, or packet behavior was changed. Diagnostics are R188607 Atelier-only.
+- Report: `reports/R188607/G01_Atelier_Runtime_Map_Assignment_and_QuickJoin_Trace_2027-01-02.md` (commit `5e80c373775bf509faa740b3c6c599b0a3d45c6a`).
+- Source commits: `4e968d03b566b4144d9a66036e6a384c4618eab7`, `bb3e0fc5617e0bba17d771265e4db82aea19421e`, `9ec0236ebc5e0b5523e100df09228d9454ddb395`; acceptance source `57f298b59acce62d4012b60193eae77c61c5b1b1`.
+- Focused GitHub source assertions passed 8/8. The acceptance script itself and C# build have not been executed.
 
 ## Next actions
 
-1. Build AgentServer Release and restart AgentServer; do not change DB or RoomServer metadata for this test.
-2. Verify same-session `R188607_NEXT_GAMEINFO scheduleRowId=...` matches `SeasonChannelSchedule row id=...` and that the raw2117 second string is the numeric RoomKind CSV.
-3. If the Client stage status still does not update, continue tracing only the remaining predicates inside `0x140D50DD0` and correlate the exact RoomInfo record fields to the data consumed. Do not infer required token strings from control names alone.
-4. Keep raw1453 TodayGame, raw327 PartyUserInfo nested mission/global state, raw991 ranking RoomList and raw350 Royal Rumble separate unless a direct Client data dependency is proven.
-5. Only after one false/missing predicate is identified should a minimal R188607 Server/DB correction be considered. Any tunable event parameters need a separate detailed report.
+1. Build AgentServer Release from the latest branch and restart it; no DB changes are needed.
+2. Open Atelier and click one stage whose MapNum appears wrong. The intentional disconnect after the click is not the current diagnostic target.
+3. Correlate `NEXT_GAMEINFO_ACK_TX scheduleRowId` with `SeasonChannelSchedule row id`; then correlate `ATELIER_QUICKJOIN_REQUEST roomKind/requestedMapNum` with `ATELIER_QUICKJOIN_SELECTED_ROOM selectedMapNum` or `ATELIER_QUICKJOIN_CREATE_ROOM createdMapNum`.
+4. If request RoomKind/MapNum matches the official pair and the selected/created room MapNum matches too, the Server crosswalk is not the source of the displayed-map mismatch. Only then identify the specific local Join entry whose title/image association looks wrong; do not invent a DB fix.
+5. Do not begin another race/GoalIn test until the missing MapInfo records are checked independently.
 
-## Keep protocol paths separate
+## Keep separate
 
-- raw2117: SeasonChannelSchedule row list and numeric RoomKind allowlist.
-- raw381: separate schedule row selector plus hour bounds; the first DWORD must match the raw2117 row ID.
-- raw694: PlayerCount Min/Max map for post-selection room status/QuickJoin.
-- raw207: selected-stage QuickJoin request.
-- raw1453: TodayGame nested parser defect remains unlinked to the ten Join eligibility condition.
-- raw327: PartyType gate and EventType34 point pair are proven; populated nested mission/global state is a separate serializer contract issue.
-- raw1015 is the ranking-page SearchBt request, unrelated to Atelier. raw1463/raw350 is Royal Rumble, parked separately.
+- raw2117: Schedule row list; current runtime payload now confirms numeric RoomKind CSV in string #2.
+- raw381: Schedule selector/time bounds; new TX diagnostics now make the first DWORD visible.
+- raw694: PlayerCount Min/Max; runtime confirms 1–8 for the ten RoomKinds.
+- raw207: one selected-stage QuickJoin request; now instrumented to capture its exact pair and chosen room.
+- raw1453 TodayGame, raw327 PartyUserInfo nested mission/global state, raw1015 ranking search, raw350 Royal Rumble remain separate.
 
-## Existing evidence to reuse
+**No DB mutation or MapInfo seed is justified by the current screenshot/log alone.**
 
-- Jan 2 same-connection PartyUserInfo PartyType148, SeasonChannelSchedule row id1 / full RoomKinds, PlayerCount ACK with the ten rows, PartyInfo and TodayGame request sequence.
-- Detailed reports:
-  - `reports/R188607/G01_Atelier_RoomInfo_Entry_Eligibility_Conditions_2027-01-02.md`
-  - `reports/R188607/G01_Atelier_SeasonSchedule_Client_JoinState_Contract_2027-01-02.md`
-  - `reports/R188607/G01_Atelier_TodayGame_ACK_Client_Condition_Contract_2027-01-02.md`
-  - `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md`
-- Do not request duplicate logs until the current build/runtime capture can discriminate the row ID and numeric RoomKind string fields.
+## Out of scope
 
-## Explicitly out of scope
-
-- GUI Manager/render flags, viewport sync, Z-order, dialog visibility, resource mounting or integrity.
-- Client EXE patch/repack, resource edits or debugger setup for the user.
+- GUI/render flags, viewport, Z-order, resource mounting or integrity investigation.
+- Client EXE/resource modification or debugger setup.
 - Type155, Auction, SeasonPass and unrelated systems.
-
-**No DB mutation is justified from the current Schedule contract evidence.**
-
-## PartyUserInfo update — confirmed TypeID47 point input, nested state is separate
-
-- raw327/logical358 first collection is keyed by EventType and carries point/accPoint. TypeID47 method `0x14016E940` reads selected EventType from `this+0x1E8`, looks it up in `CNetClientManager+0x96F0`, and uses the first DWORD as its displayed point value. With `useCompetitionEvent=34`, a row keyed EventType34 is the point input for Atelier.
-- Header PartyType/SubPartyType is read before rows; PartyType148 passes the strict TypeID47 gate when the Client receives the ACK.
-- The separate callback `CTRNetEventHandler` slot `+0x2158` resolves to wrapper `0x141625C40`; it conditionally invokes an optional CTRLobbyUI listener and independently merges the second map/footer values into Client global state. It also posts MissionMsgDispatcher type-1 pairs `(48,1),(27,1),(28,1),(93,1)`. Those IDs belong to Client mission/condition state, not RoomKinds.
-- Current populated Server serializer is structurally incompatible after the first three row fields: it writes rewardLevel as nestedCount and does not emit the nested BYTE-pair list / trailing BYTE / second map grammar. The empty branch's three DWORD zeros match the two footer DWORDs plus zero second-list count only. The affected user's actual procedure rowCount/value is not known from a currently available live payload.
-- This is a confirmed point/reward/mission-state contract issue, but no direct evidence makes it the visibility/eligibility gate for Join_1…Join_10. Do not patch the serializer with guessed zero counts/pairs and do not insert IDs48/27/28/93 as RoomKinds.
-- Detailed update: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md` §27 (commit `f258ce5b3cf895557154dc708f4310a769b7cd10`).
-
-## Explicitly out of scope
-
-- GUI Manager render flags, viewport sync, Z-order, Dialog visibility, resource mounting/integrity.
-- Client EXE patch/repack, resource edits, or debugger setup.
-- Type155, Auction, SeasonPass and unrelated systems.
-
-**No database mutation is justified from current Client eligibility evidence.**
-
-## Parked separate protocol issue — Royal Rumble ChannelInfo
-
-- raw1463/logical1811 + raw350/logical2055 is not the Atelier stage-card path. Client sender 0x1407296B0 is called from CTRCompetitionChannelRoomModeUI, whose openUI data uses gui/lobby/RoyalRumble/* and controls RumbleTime / CompetitionChannelMapListDlg.
-- Client request is Int32 count + count Int32 IDs; current LobbyHandle reads only the first Int32 and discards the ID array. Client raw350 parser accepts status0 only, then reads two Int64 time fields; current Server serializer sends status1 plus three Int32 zeros, entering the Client failure callback.
-- This mismatch is recorded in reports/R188607/R188607_RoyalRumble_ChannelInfo_Request_ACK_Contract_2027-01-02.md. It is a real separate compatibility issue but has no proven dependency on TypeID47 Atelier. Do not fix or source its timestamps in G01.
