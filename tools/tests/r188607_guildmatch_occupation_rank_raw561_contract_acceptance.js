@@ -1,7 +1,7 @@
 'use strict';
 
 // Static source-contract checks for the R188607 raw561 tag-6 Occupation Rank requests.
-// This deliberately does not authorize unknown QWORD2/QWORD4 GuildMatch variants.
+// The QWORD4 lobby mode selector is handled separately; unknown WORD2 variants remain fail-closed.
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
